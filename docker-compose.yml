@@ -1,0 +1,20 @@
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: renaissance-crm-database
+    environment:
+      POSTGRES_DB: renaissance_crm
+      POSTGRES_USER: crm_dev
+      POSTGRES_PASSWORD: local_crm_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - renaissance_crm_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm_dev -d renaissance_crm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  renaissance_crm_data:

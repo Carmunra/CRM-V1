@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renaissance CRM</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #17212b; }
+    main { max-width: 720px; margin: 12vh auto; padding: 32px; }
+    section { padding: 28px; background: white; border: 1px solid #e2e7ec; border-radius: 12px; }
+    h1 { margin-top: 0; }
+    #status { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <h1>Renaissance CRM</h1>
+      <p>Base local do sistema comercial.</p>
+      <p>API: <span id="status">verificando...</span></p>
+    </section>
+  </main>
+  <script>
+    fetch('/api/health')
+      .then(response => {
+        if (!response.ok) throw new Error('API indisponível');
+        return response.json();
+      })
+      .then(data => {
+        document.querySelector('#status').textContent = data.status === 'ok'
+          ? 'conectada'
+          : 'resposta inesperada';
+      })
+      .catch(() => {
+        document.querySelector('#status').textContent = 'indisponível';
+      });
+  </script>
+</body>
+</html>
