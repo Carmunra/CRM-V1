@@ -1,6 +1,6 @@
 # MVP Comercial — escopo e fluxo de informações
 
-**Estado:** proposta para revisão com Jonathan; não aprovada para implementação.
+**Estado:** proposta para revisão; não aprovada para implementação.
 **Primeira operação:** Renaissance. Reuso para Prime Beauty será decidido depois.
 **Objetivo:** permitir que o comercial cadastre clientes, acompanhe oportunidades em um Kanban e gere propostas comerciais vinculadas a essas oportunidades.
 

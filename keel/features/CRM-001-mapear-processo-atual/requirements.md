@@ -1,7 +1,7 @@
 # CRM-001 — Mapear processo comercial e fechar escopo
 
 Fonte: `keel/backlog.md` (CRM-001/002); `docs/MVP Comercial - Escopo e Fluxo.md` ("Decisão proposta para o MVP", "Fluxo mínimo de ponta a ponta", "Dados mínimos propostos por etapa", "Decisões para confirmar antes da implementação"). Nível: standard.
-Status: escopo revisado e confirmado na conversa em 2026-11-23; aprovação Keel não registrada, conforme orientação do usuário.
+Status: escopo revisado na conversa em 2026-11-23; não há registro de aprovação Keel para esta história.
 
 ## Objetivo e escopo
 
@@ -34,7 +34,7 @@ Manter dois conceitos independentes:
 1. **Status do cadastro:** Lead → Cliente. Muda manualmente pelo vendedor quando o primeiro pedido é confirmado.
 2. **Etapa comercial:** Primeiro Contato → Em conversa → Negociação → Proposta Enviada. É o avanço do relacionamento de captação.
 
-O cliente mantém o histórico de conversas após a conversão. Cada proposta fica vinculada ao cliente e acompanha seus próprios valores e versões; assim, várias compras/propostas não disputam uma única etapa no card do cliente. O Kanban acompanha Leads e o relacionamento; propostas posteriores ficam listadas no cadastro do Cliente. Jonathan confirmou esta organização na conversa de 2026-11-23.
+O cliente mantém o histórico de conversas após a conversão. Cada proposta fica vinculada ao cliente e acompanha seus próprios valores e versões; assim, várias compras/propostas não disputam uma única etapa no card do cliente. O Kanban acompanha Leads e o relacionamento; propostas posteriores ficam listadas no cadastro do Cliente. Esta organização foi registrada na conversa de 2026-11-23.
 
 ## Regras e critérios de aceite
 

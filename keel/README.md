@@ -14,13 +14,13 @@ node keel/bin/flow.mjs status CRM-1-primeiro-fluxo
 Preencha `requirements.md` com a história original, fontes, regras e critérios observáveis. Após confirmar o documento com o usuário, registre:
 
 ```powershell
-node keel/bin/flow.mjs approve CRM-1-primeiro-fluxo requirements Jonathan
+node keel/bin/flow.mjs approve CRM-1-primeiro-fluxo requirements "Codex após confirmação explícita"
 ```
 
 Preencha `tasks.md` com tarefas pequenas e comandos de teste reais, confirme com o usuário e registre:
 
 ```powershell
-node keel/bin/flow.mjs approve CRM-1-primeiro-fluxo tasks Jonathan
+node keel/bin/flow.mjs approve CRM-1-primeiro-fluxo tasks "Codex após confirmação explícita"
 node keel/bin/flow.mjs ready CRM-1-primeiro-fluxo
 ```
 
