@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Renaissance.Api.Auth;
 using Renaissance.Api.Clients;
 using Renaissance.Api.Data;
+using Renaissance.Api.Opportunities;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -21,6 +22,7 @@ builder.Services.AddScoped<IDatabaseReadiness, DatabaseReadiness>();
 builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<UserAccountService>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<OpportunityService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddAntiforgery(options =>
@@ -135,6 +137,7 @@ app.MapGet("/api/ready", async (IDatabaseReadiness database, CancellationToken c
 
 app.MapCrmAuthEndpoints();
 app.MapClientEndpoints();
+app.MapOpportunityEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {

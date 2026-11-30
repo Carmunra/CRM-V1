@@ -9,10 +9,13 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Opportunity> Opportunities => Set<Opportunity>();
+    public DbSet<OpportunityStageEvent> OpportunityStageEvents => Set<OpportunityStageEvent>();
+    public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        EnsureAuditLogsAppendOnly();
+        EnsureAppendOnlyCollections();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -20,17 +23,23 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
-        EnsureAuditLogsAppendOnly();
+        EnsureAppendOnlyCollections();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    private void EnsureAuditLogsAppendOnly()
+    private void EnsureAppendOnlyCollections()
     {
         if (ChangeTracker.Entries<AuditLog>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
-        {
             throw new InvalidOperationException("Audit logs are append-only and cannot be changed or deleted.");
-        }
+
+        if (ChangeTracker.Entries<OpportunityStageEvent>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Opportunity stage events are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<OpportunityInteraction>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Opportunity interactions are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -135,6 +144,113 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(client => client.Status);
             entity.HasIndex(client => client.CompanyName);
         });
+
+
+        modelBuilder.Entity<OpportunityStageEvent>(entity =>
+        {
+            entity.ToTable("oportunidade_etapas", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_oportunidade_etapas_action",
+                    "acao IN ('StageChanged', 'Paused', 'Resumed', 'Closed')");
+                table.HasCheckConstraint("ck_oportunidade_etapas_paused_data",
+                    "acao <> 'Paused' OR (follow_up_date IS NOT NULL AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
+                table.HasCheckConstraint("ck_oportunidade_etapas_closed_data",
+                    "acao <> 'Closed' OR (motivo_encerramento IS NOT NULL AND length(trim(motivo_encerramento)) > 0 AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
+            });
+            entity.HasKey(stageEvent => stageEvent.Id);
+            entity.Property(stageEvent => stageEvent.Id).HasColumnName("id");
+            entity.Property(stageEvent => stageEvent.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(stageEvent => stageEvent.FromStage).HasColumnName("etapa_anterior")
+                .HasConversion<string>().HasMaxLength(30);
+            entity.Property(stageEvent => stageEvent.ToStage).HasColumnName("etapa_nova")
+                .HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(stageEvent => stageEvent.Action).HasColumnName("acao").HasMaxLength(20)
+                .IsRequired().HasDefaultValue("StageChanged");
+            entity.Property(stageEvent => stageEvent.Feedback).HasColumnName("feedback").HasMaxLength(4000);
+            entity.Property(stageEvent => stageEvent.FollowUpDate).HasColumnName("follow_up_date");
+            entity.Property(stageEvent => stageEvent.ClosureReason).HasColumnName("motivo_encerramento").HasMaxLength(4000);
+            entity.Property(stageEvent => stageEvent.UserId).HasColumnName("usuario_id");
+            entity.Property(stageEvent => stageEvent.OccurredAt).HasColumnName("ocorrido_em");
+            entity.HasOne(stageEvent => stageEvent.Opportunity)
+                .WithMany()
+                .HasForeignKey(stageEvent => stageEvent.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(stageEvent => stageEvent.User)
+                .WithMany()
+                .HasForeignKey(stageEvent => stageEvent.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(stageEvent => new { stageEvent.OpportunityId, stageEvent.OccurredAt });
+        });
+
+        modelBuilder.Entity<OpportunityInteraction>(entity =>
+        {
+            entity.ToTable("oportunidade_interacoes", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_oportunidade_interacoes_canal",
+                    "canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+                table.HasCheckConstraint("ck_oportunidade_interacoes_feedback",
+                    "length(trim(feedback_texto)) > 0");
+            });
+            entity.HasKey(interaction => interaction.Id);
+            entity.Property(interaction => interaction.Id).HasColumnName("id");
+            entity.Property(interaction => interaction.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(interaction => interaction.UserId).HasColumnName("vendedor_id");
+            entity.Property(interaction => interaction.Channel).HasColumnName("canal_contato")
+                .HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(interaction => interaction.StageAtMoment).HasColumnName("etapa_no_momento")
+                .HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(interaction => interaction.FeedbackText).HasColumnName("feedback_texto")
+                .HasMaxLength(4000).IsRequired();
+            entity.Property(interaction => interaction.CreatedAt).HasColumnName("criado_em");
+            entity.HasOne(interaction => interaction.Opportunity)
+                .WithMany()
+                .HasForeignKey(interaction => interaction.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(interaction => interaction.User)
+                .WithMany()
+                .HasForeignKey(interaction => interaction.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(interaction => new
+            {
+                interaction.OpportunityId,
+                interaction.CreatedAt,
+                interaction.Id
+            });
+        });
+
+        modelBuilder.Entity<Opportunity>(entity =>
+        {
+            entity.ToTable("oportunidades", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_oportunidades_etapa",
+                    "etapa IN ('Prospecting', 'Outreach', 'Conversation', 'ProposalSent', 'Negotiation', 'Won', 'Paused', 'Closed')");
+                table.HasCheckConstraint("ck_oportunidades_encerrada_motivo",
+                    "etapa <> 'Closed' OR (motivo_encerramento IS NOT NULL AND length(trim(motivo_encerramento)) > 0)");
+            });            entity.HasKey(opportunity => opportunity.Id);
+            entity.Property(opportunity => opportunity.Id).HasColumnName("id");
+            entity.Property(opportunity => opportunity.ClientId).HasColumnName("cliente_id");
+            entity.Property(opportunity => opportunity.ResponsibleUserId).HasColumnName("vendedor_id");
+            entity.Property(opportunity => opportunity.Title).HasColumnName("titulo").HasMaxLength(200).IsRequired();
+            entity.Property(opportunity => opportunity.DestinationCountry).HasColumnName("pais_destino").HasMaxLength(100);
+            entity.Property(opportunity => opportunity.FollowUpDate).HasColumnName("follow_up_date");
+            entity.Property(opportunity => opportunity.ClosedReason).HasColumnName("motivo_encerramento").HasMaxLength(4000);
+            entity.Property(opportunity => opportunity.Stage).HasColumnName("etapa")
+                .HasConversion<string>().HasMaxLength(30).IsRequired().HasDefaultValue(OpportunityStage.Prospecting)
+                .IsConcurrencyToken();
+            entity.Property(opportunity => opportunity.CreatedAt).HasColumnName("criado_em");
+            entity.Property(opportunity => opportunity.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(opportunity => opportunity.Client)
+                .WithMany()
+                .HasForeignKey(opportunity => opportunity.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(opportunity => opportunity.ResponsibleUser)
+                .WithMany()
+                .HasForeignKey(opportunity => opportunity.ResponsibleUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(opportunity => opportunity.ClientId);
+            entity.HasIndex(opportunity => opportunity.ResponsibleUserId);
+            entity.HasIndex(opportunity => new { opportunity.Stage, opportunity.CreatedAt });
+        });
     }
 }
 
@@ -212,6 +328,74 @@ public sealed class Client
     public ClientStatus Status { get; set; } = ClientStatus.Lead;
     public Guid ResponsibleUserId { get; set; }
     public User? ResponsibleUser { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+
+public sealed class OpportunityStageEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OpportunityId { get; set; }
+    public Opportunity? Opportunity { get; set; }
+    public OpportunityStage? FromStage { get; set; }
+    public required OpportunityStage ToStage { get; set; }
+    public string Action { get; set; } = "StageChanged";
+    public string? Feedback { get; set; }
+    public DateOnly? FollowUpDate { get; set; }
+    public string? ClosureReason { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum OpportunityContactChannel
+{
+    Email,
+    Phone,
+    WhatsApp,
+    LinkedIn,
+    Meeting,
+    Other
+}
+
+public sealed class OpportunityInteraction
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OpportunityId { get; set; }
+    public Opportunity? Opportunity { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public OpportunityContactChannel Channel { get; set; }
+    public OpportunityStage StageAtMoment { get; set; }
+    public required string FeedbackText { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum OpportunityStage
+{
+    Prospecting,
+    Outreach,
+    Conversation,
+    ProposalSent,
+    Negotiation,
+    Won,
+    Paused,
+    Closed
+}
+
+public sealed class Opportunity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ClientId { get; set; }
+    public Client? Client { get; set; }
+    public Guid ResponsibleUserId { get; set; }
+    public User? ResponsibleUser { get; set; }
+    public required string Title { get; set; }
+    public string? DestinationCountry { get; set; }
+    public DateOnly? FollowUpDate { get; set; }
+    public string? ClosedReason { get; set; }
+    public OpportunityStage Stage { get; set; } = OpportunityStage.Prospecting;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

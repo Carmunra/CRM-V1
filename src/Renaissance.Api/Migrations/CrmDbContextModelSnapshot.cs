@@ -244,6 +244,193 @@ namespace Renaissance.Api.Migrations
                     b.ToTable("configuracoes_empresa", "core");
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Data.Opportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("ClosedReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("motivo_encerramento");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("DestinationCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pais_destino");
+
+                    b.Property<DateOnly?>("FollowUpDate")
+                        .HasColumnType("date")
+                        .HasColumnName("follow_up_date");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendedor_id");
+
+                    b.Property<string>("Stage")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Prospecting")
+                        .HasColumnName("etapa");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("ResponsibleUserId");
+
+                    b.HasIndex("Stage", "CreatedAt");
+
+                    b.ToTable("oportunidades", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_oportunidades_encerrada_motivo", "etapa <> 'Closed' OR (motivo_encerramento IS NOT NULL AND length(trim(motivo_encerramento)) > 0)");
+
+                            t.HasCheckConstraint("ck_oportunidades_etapa", "etapa IN ('Prospecting', 'Outreach', 'Conversation', 'ProposalSent', 'Negotiation', 'Won', 'Paused', 'Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.OpportunityInteraction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal_contato");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("FeedbackText")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("feedback_texto");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<string>("StageAtMoment")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("etapa_no_momento");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendedor_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OpportunityId", "CreatedAt", "Id");
+
+                    b.ToTable("oportunidade_interacoes", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_oportunidade_interacoes_canal", "canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+
+                            t.HasCheckConstraint("ck_oportunidade_interacoes_feedback", "length(trim(feedback_texto)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.OpportunityStageEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("StageChanged")
+                        .HasColumnName("acao");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("motivo_encerramento");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("feedback");
+
+                    b.Property<DateOnly?>("FollowUpDate")
+                        .HasColumnType("date")
+                        .HasColumnName("follow_up_date");
+
+                    b.Property<string>("FromStage")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("etapa_anterior");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorrido_em");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<string>("ToStage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("etapa_nova");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.ToTable("oportunidade_etapas", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_oportunidade_etapas_action", "acao IN ('StageChanged', 'Paused', 'Resumed', 'Closed')");
+
+                            t.HasCheckConstraint("ck_oportunidade_etapas_closed_data", "acao <> 'Closed' OR (motivo_encerramento IS NOT NULL AND length(trim(motivo_encerramento)) > 0 AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
+
+                            t.HasCheckConstraint("ck_oportunidade_etapas_paused_data", "acao <> 'Paused' OR (follow_up_date IS NOT NULL AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -328,6 +515,63 @@ namespace Renaissance.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.Opportunity", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "ResponsibleUser")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+
+                    b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.OpportunityInteraction", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Opportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Opportunity");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.OpportunityStageEvent", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Opportunity", "Opportunity")
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Opportunity");
+
+                    b.Navigation("User");
                 });
 #pragma warning restore 612, 618
         }

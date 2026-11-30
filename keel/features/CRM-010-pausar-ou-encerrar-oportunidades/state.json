@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "CRM-010",
+  "level": "with-design",
+  "approvals": {
+    "requirements": {
+      "by": "Jonathan Dantas",
+      "at": "2026-11-27T16:11:49.618Z",
+      "hash": "f4e38c04fef2b09d078921ca0df7cd46080cd4d6d4b7485814a43a1fbcee5c5b"
+    },
+    "design": {
+      "by": "Jonathan Dantas",
+      "at": "2026-11-27T16:11:49.771Z",
+      "hash": "f84a7ef574837700161652f9d9714ad21078184a96ac9e5d6dbc9b78028759bd"
+    },
+    "tasks": {
+      "by": "Jonathan Dantas",
+      "at": "2026-11-27T18:36:42.245Z",
+      "hash": "c8dcbca779a90d57ee8cb8956a5459885cb2ef84d6fdd9cb8d7a5e81d8137af9"
+    }
+  },
+  "createdAt": "2026-11-27T15:58:27.092Z"
+}
