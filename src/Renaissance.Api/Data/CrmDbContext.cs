@@ -277,7 +277,12 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         modelBuilder.Entity<Proposal>(entity =>
         {
             entity.ToTable("propostas", "comercial", table =>
-                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'"));
+            {
+                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
+                table.HasCheckConstraint("ck_propostas_desconto_nonnegative", "desconto_usd >= 0");
+                table.HasCheckConstraint("ck_propostas_frete_nonnegative", "frete_usd >= 0");
+                table.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
+            });
             entity.HasKey(proposal => proposal.Id);
             entity.Property(proposal => proposal.Id).HasColumnName("id");
             entity.Property(proposal => proposal.OpportunityId).HasColumnName("oportunidade_id");
@@ -285,6 +290,11 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
             entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
             entity.Property(proposal => proposal.PendingApproval).HasColumnName("aprovacao_pendente").HasDefaultValue(false);
+            entity.Property(proposal => proposal.DiscountAmount).HasColumnName("desconto_usd").HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(proposal => proposal.FreightAmount).HasColumnName("frete_usd").HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(proposal => proposal.ValidUntil).HasColumnName("validade_ate");
+            entity.Property(proposal => proposal.CommercialTerms).HasColumnName("condicoes_comerciais").HasMaxLength(2000);
+            entity.Property(proposal => proposal.Language).HasColumnName("idioma").HasMaxLength(2).IsRequired().HasDefaultValue("PT");
             entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
             entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)

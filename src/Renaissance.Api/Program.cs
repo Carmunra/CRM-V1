@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Renaissance.Api.Auth;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Clients;
+using Renaissance.Api.Company;
 using Renaissance.Api.Data;
 using Renaissance.Api.Opportunities;
 using Renaissance.Api.Proposals;
@@ -26,6 +27,7 @@ builder.Services.AddScoped<UserAccountService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<OpportunityService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<CompanySettingsService>();
 builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -143,6 +145,7 @@ app.MapCrmAuthEndpoints();
 app.MapClientEndpoints();
 app.MapOpportunityEndpoints();
 app.MapCatalogEndpoints();
+app.MapCompanySettingsEndpoints();
 app.MapProposalEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))

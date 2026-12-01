@@ -8,6 +8,11 @@ public sealed class Proposal
     public string Currency { get; set; } = "USD";
     public int Revision { get; set; } = 1;
     public bool PendingApproval { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal FreightAmount { get; set; }
+    public DateOnly? ValidUntil { get; set; }
+    public string? CommercialTerms { get; set; }
+    public string Language { get; set; } = "PT";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<ProposalItem> Items { get; } = [];

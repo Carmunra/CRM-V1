@@ -28,7 +28,7 @@
     .workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
     .panel { padding: 22px; background: white; border: 1px solid #e2e7ec; border-radius: 12px; box-shadow: 0 4px 14px #17212b08; }
     .panel h2 { margin: 0 0 16px; font-size: 1.15rem; }
-    #client-form, #catalog-form { display: grid; gap: 12px; }
+    #client-form, #catalog-form, #company-form { display: grid; gap: 12px; }
     .workspace.single-column { grid-template-columns: 1fr; }
     .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .form-actions { display: flex; gap: 8px; }
@@ -98,6 +98,7 @@
         <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">Clientes</button>
         <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">Funil</button>
         <button id="catalog-tab" type="button" aria-controls="catalog-workspace" aria-selected="false">Catálogo</button>
+        <button id="company-tab" type="button" aria-controls="company-workspace" aria-selected="false" hidden>Empresa emitente</button>
       </nav>
       <div id="workspace" class="workspace">
         <section class="panel" aria-labelledby="form-title">
@@ -238,6 +239,33 @@
           </div>
         </section>
       </section>
+      <section id="company-workspace" class="workspace single-column" aria-label="Dados da empresa emitente" hidden>
+        <section class="panel" aria-labelledby="company-form-title">
+          <h2 id="company-form-title">Dados da empresa emitente</h2>
+          <p class="muted">Estes dados são congelados em cada versão emitida da proposta comercial.</p>
+          <form id="company-form">
+            <div class="grid-two">
+              <label>Razão social<input name="legalName" required maxlength="200"></label>
+              <label>Nome fantasia (opcional)<input name="tradeName" maxlength="200"></label>
+            </div>
+            <div class="grid-two">
+              <label>CNPJ / Tax ID (opcional)<input name="taxId" maxlength="40"></label>
+              <label>Inscrição estadual (opcional)<input name="stateRegistration" maxlength="40"></label>
+            </div>
+            <label>Endereço completo (opcional)<input name="address" maxlength="500"></label>
+            <div class="grid-two">
+              <label>Telefone (opcional)<input name="phone" maxlength="40"></label>
+              <label>E-mail de contato (opcional)<input name="contactEmail" type="email" maxlength="254"></label>
+            </div>
+            <label>Dados bancários internacionais (opcional)<textarea name="internationalBankDetails" rows="3" maxlength="1000"></textarea></label>
+            <label>URL do logo (opcional)<input name="logoUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+            <p id="company-form-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button id="save-company-settings" type="submit">Salvar emitente</button>
+            </div>
+          </form>
+        </section>
+      </section>
       <dialog id="pause-dialog" aria-labelledby="pause-dialog-title">
         <form id="pause-form">
           <h2 id="pause-dialog-title">Pausar oportunidade</h2>
@@ -267,6 +295,21 @@
           <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
           <form id="proposal-form">
             <div id="proposal-items"></div>
+            <div class="grid-two">
+              <label>Desconto em USD<input name="discountAmount" type="number" min="0" step="0.01" value="0"></label>
+              <label>Frete em USD<input name="freightAmount" type="number" min="0" step="0.01" value="0"></label>
+            </div>
+            <div class="grid-two">
+              <label>Validade (opcional)<input name="validUntil" type="date"></label>
+              <label>Idioma do PDF
+                <select name="language">
+                  <option value="PT">Português (PT)</option>
+                  <option value="EN">English (EN)</option>
+                  <option value="ES">Español (ES)</option>
+                </select>
+              </label>
+            </div>
+            <label>Condições comerciais (opcional)<textarea name="commercialTerms" rows="3" maxlength="2000"></textarea></label>
             <div class="actions">
               <button type="button" class="secondary" id="add-proposal-item">Adicionar item</button>
               <button type="submit" id="save-proposal">Salvar rascunho</button>
@@ -309,6 +352,8 @@
     const catalogFormNotice = document.querySelector('#catalog-form-notice');
     const catalogRows = document.querySelector('#catalog-rows');
     const catalogEmpty = document.querySelector('#catalog-empty');
+    const companyForm = document.querySelector('#company-form');
+    const companyFormNotice = document.querySelector('#company-form-notice');
     const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
     let proposalDrafts = [];
     let proposalOpportunity = null;
@@ -330,6 +375,30 @@
       if (response.ok) csrfToken = (await response.json()).csrfToken;
     }
 
+    function canManageCompanySettings() {
+      return Boolean(currentUser?.isGlobalMaster ||
+        (currentUser?.department === 'ADM' && currentUser?.profile === 'ADMINISTRATIVO'));
+    }
+
+    async function loadCompanySettings() {
+      companyFormNotice.textContent = '';
+      companyForm.reset();
+      const response = await fetch('/api/company-settings');
+      if (response.status === 404) {
+        companyFormNotice.textContent = 'Nenhum dado de empresa emitente cadastrado ainda.';
+        return;
+      }
+      if (!response.ok) {
+        companyFormNotice.textContent = 'Não foi possível carregar os dados da empresa emitente.';
+        return;
+      }
+      const settings = await response.json();
+      for (const fieldName of ['legalName', 'tradeName', 'taxId', 'stateRegistration', 'address', 'phone', 'contactEmail', 'internationalBankDetails', 'logoUrl']) {
+        const input = companyForm.elements.namedItem(fieldName);
+        if (input) input.value = settings[fieldName] ?? '';
+      }
+    }
+
     async function showAccount(user) {
       currentUser = user;
       loginPanel.hidden = true;
@@ -339,11 +408,22 @@
       const workspace = document.querySelector('#workspace');
       const salesTabs = document.querySelector('#sales-tabs');
       const accessNotice = document.querySelector('#access-notice');
+      const companyTab = document.querySelector('#company-tab');
+      const companyWorkspace = document.querySelector('#company-workspace');
+      companyTab.hidden = !canManageCompanySettings();
       if (!(user.isGlobalMaster || user.department === 'VENDAS')) {
         workspace.hidden = true;
         salesTabs.hidden = true;
         document.querySelector('#opportunity-workspace').hidden = true;
         document.querySelector('#catalog-workspace').hidden = true;
+        if (canManageCompanySettings()) {
+          accessNotice.hidden = true;
+          companyWorkspace.hidden = false;
+          await readCsrf();
+          await loadCompanySettings();
+          return;
+        }
+        companyWorkspace.hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'O diretório de clientes está disponível para usuários ativos do departamento VENDAS.';
         return;
@@ -356,6 +436,7 @@
       await loadOpportunitySalesUsers();
       resetCatalogForm();
       await loadCatalog();
+      if (canManageCompanySettings()) await loadCompanySettings();
       await selectSalesView('pipeline');
     }
 
@@ -746,7 +827,24 @@
       } else if (editable) {
         addProposalItem(null, true);
       }
-      document.querySelector('#proposal-total').textContent = draft ? `Total salvo: ${proposalMoney.format(draft.total)}` : '';
+      const discountInput = proposalForm.elements.namedItem('discountAmount');
+      const freightInput = proposalForm.elements.namedItem('freightAmount');
+      const validUntilInput = proposalForm.elements.namedItem('validUntil');
+      const languageSelect = proposalForm.elements.namedItem('language');
+      const termsInput = proposalForm.elements.namedItem('commercialTerms');
+      discountInput.value = draft?.discountAmount ?? 0;
+      freightInput.value = draft?.freightAmount ?? 0;
+      validUntilInput.value = draft?.validUntil ?? '';
+      languageSelect.value = draft?.language ?? 'PT';
+      termsInput.value = draft?.commercialTerms ?? '';
+      discountInput.readOnly = !editable;
+      freightInput.readOnly = !editable;
+      validUntilInput.readOnly = !editable;
+      languageSelect.disabled = !editable;
+      termsInput.readOnly = !editable;
+      document.querySelector('#proposal-total').textContent = draft
+        ? `Subtotal: ${proposalMoney.format(draft.subtotal)} · Desconto: ${proposalMoney.format(draft.discountAmount)} · Frete: ${proposalMoney.format(draft.freightAmount)} · Total salvo: ${proposalMoney.format(draft.total)}`
+        : '';
       if (proposalForm.hidden) proposalNotice.textContent = 'Nenhum rascunho nesta oportunidade.';
     }
 
@@ -770,6 +868,11 @@
         quantity: Number(row.querySelector('[name="quantity"]').value),
         unitPrice: row.querySelector('[name="unitPrice"]').value === '' ? null : Number(row.querySelector('[name="unitPrice"]').value)
       }));
+      const discountAmount = proposalForm.elements.namedItem('discountAmount').value === '' ? 0 : Number(proposalForm.elements.namedItem('discountAmount').value);
+      const freightAmount = proposalForm.elements.namedItem('freightAmount').value === '' ? 0 : Number(proposalForm.elements.namedItem('freightAmount').value);
+      const validUntil = proposalForm.elements.namedItem('validUntil').value || null;
+      const language = proposalForm.elements.namedItem('language').value || 'PT';
+      const commercialTerms = proposalForm.elements.namedItem('commercialTerms').value;
       proposalSelect.disabled = true;
       save.disabled = true;
       proposalNotice.textContent = '';
@@ -778,7 +881,7 @@
         const response = await fetch(id ? `/api/proposals/${id}` : `/api/opportunities/${opportunity.id}/proposals`, {
           method: id ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-          body: JSON.stringify({ items, revision: draft?.revision })
+          body: JSON.stringify({ items, revision: draft?.revision, discountAmount, freightAmount, validUntil, commercialTerms, language })
         });
         const payload = await response.json().catch(() => null);
         if (proposalOpportunity !== opportunity) return;
@@ -989,14 +1092,18 @@
       const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
       const showCatalog = view === 'catalog';
+      const showCompany = view === 'company';
       document.querySelector('#workspace').hidden = !showClients;
       document.querySelector('#opportunity-workspace').hidden = !showPipeline;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
+      document.querySelector('#company-workspace').hidden = !showCompany;
       document.querySelector('#clients-tab').setAttribute('aria-selected', String(showClients));
       document.querySelector('#pipeline-tab').setAttribute('aria-selected', String(showPipeline));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
+      document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
       if (showPipeline) await loadOpportunities();
       if (showCatalog) await loadCatalog();
+      if (showCompany) await loadCompanySettings();
     }
 
     function renderClients() {
@@ -1217,6 +1324,28 @@
     document.querySelector('#clients-tab').addEventListener('click', () => selectSalesView('clients'));
     document.querySelector('#pipeline-tab').addEventListener('click', () => selectSalesView('pipeline'));
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
+    document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
+    companyForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      companyFormNotice.textContent = '';
+      const button = document.querySelector('#save-company-settings');
+      button.disabled = true;
+      const payload = Object.fromEntries(new FormData(companyForm).entries());
+      try {
+        const response = await fetch('/api/company-settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar os dados do emitente.');
+        companyFormNotice.textContent = 'Dados da empresa emitente salvos.';
+      } catch (error) {
+        companyFormNotice.textContent = error.message || 'Não foi possível salvar os dados do emitente.';
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.querySelector('#refresh-catalog').addEventListener('click', loadCatalog);
     document.querySelector('#cancel-catalog-edit').addEventListener('click', resetCatalogForm);
     catalogForm.addEventListener('submit', async event => {

@@ -4,11 +4,33 @@ using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Proposals;
 
-public sealed record SaveProposalRequest(ProposalItemInput?[]? Items, int? Revision = null);
+public sealed record SaveProposalRequest(
+    ProposalItemInput?[]? Items,
+    int? Revision = null,
+    decimal? DiscountAmount = null,
+    decimal? FreightAmount = null,
+    DateOnly? ValidUntil = null,
+    string? CommercialTerms = null,
+    string? Language = null);
+
 public sealed record ProposalItemInput(Guid? Id, string? Description, decimal Quantity, decimal? UnitPrice = null, Guid? CatalogProductId = null);
 public sealed record ProposalItemView(Guid Id, Guid? CatalogProductId, string Description, int Quantity, decimal UnitPrice, decimal? EvaluatedMinimumPrice);
-public sealed record ProposalView(Guid Id, Guid OpportunityId, Guid ClientId, Guid ResponsibleUserId, string Currency,
-    int Revision, bool PendingApproval, decimal Subtotal, decimal Total, IReadOnlyList<ProposalItemView> Items);
+public sealed record ProposalView(
+    Guid Id,
+    Guid OpportunityId,
+    Guid ClientId,
+    Guid ResponsibleUserId,
+    string Currency,
+    int Revision,
+    bool PendingApproval,
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal FreightAmount,
+    decimal Total,
+    DateOnly? ValidUntil,
+    string? CommercialTerms,
+    string Language,
+    IReadOnlyList<ProposalItemView> Items);
 
 public sealed class ProposalValidationException(string message) : Exception(message);
 public sealed class ProposalRevisionConflictException : Exception { }
@@ -16,6 +38,7 @@ public sealed class ProposalRevisionConflictException : Exception { }
 public sealed class ProposalService(CrmDbContext db)
 {
     private const decimal MaximumUnitPrice = 9_999_999_999_999_999.99m;
+    private static readonly string[] SupportedLanguages = ["PT", "EN", "ES"];
 
     public async Task<IReadOnlyList<ProposalView>?> ListAsync(Guid opportunityId, CancellationToken cancellationToken)
     {
@@ -49,8 +72,17 @@ public sealed class ProposalService(CrmDbContext db)
         var catalog = await LoadCatalogProductsAsync(request.Items, cancellationToken);
         var proposal = new Proposal { OpportunityId = opportunityId, ResponsibleUserId = opportunity.ResponsibleUserId };
         var items = PrepareItems(proposal, request.Items, catalog);
+        var subtotal = ComputeSubtotal(items);
+        var terms = ValidateCommercialTerms(request, subtotal, defaultDiscount: 0m, defaultFreight: 0m, defaultLanguage: "PT");
+
         proposal.Items.AddRange(items);
+        proposal.DiscountAmount = terms.DiscountAmount;
+        proposal.FreightAmount = terms.FreightAmount;
+        proposal.ValidUntil = terms.ValidUntil;
+        proposal.CommercialTerms = terms.CommercialTerms;
+        proposal.Language = terms.Language;
         proposal.PendingApproval = HasItemBelowFloor(proposal.Items);
+
         var view = ToView(proposal, opportunity.ClientId);
         db.Proposals.Add(proposal);
         await db.SaveChangesAsync(cancellationToken);
@@ -70,6 +102,14 @@ public sealed class ProposalService(CrmDbContext db)
 
         var catalog = await LoadCatalogProductsAsync(request.Items, cancellationToken);
         var updated = PrepareItems(proposal, request.Items, catalog);
+        var subtotal = ComputeSubtotal(updated);
+        var terms = ValidateCommercialTerms(
+            request,
+            subtotal,
+            defaultDiscount: proposal.DiscountAmount,
+            defaultFreight: proposal.FreightAmount,
+            defaultLanguage: proposal.Language);
+
         var clientId = await GetClientIdAsync(proposal.OpportunityId, cancellationToken);
         var existing = proposal.Items.ToDictionary(item => item.Id);
         var retained = updated.Select(item => item.Id).ToHashSet();
@@ -95,6 +135,11 @@ public sealed class ProposalService(CrmDbContext db)
             saved.Position = item.Position;
         }
 
+        proposal.DiscountAmount = terms.DiscountAmount;
+        proposal.FreightAmount = terms.FreightAmount;
+        proposal.ValidUntil = request.ValidUntil ?? proposal.ValidUntil;
+        proposal.CommercialTerms = request.CommercialTerms is null ? proposal.CommercialTerms : terms.CommercialTerms;
+        proposal.Language = terms.Language;
         proposal.PendingApproval = HasItemBelowFloor(proposal.Items);
         proposal.UpdatedAt = DateTimeOffset.UtcNow;
         proposal.Revision++;
@@ -130,6 +175,38 @@ public sealed class ProposalService(CrmDbContext db)
         items.Any(item => item.CatalogProductId is not null &&
             item.EvaluatedMinimumPrice is { } floor &&
             item.UnitPrice < floor);
+
+    private static ValidatedTerms ValidateCommercialTerms(
+        SaveProposalRequest request,
+        decimal subtotal,
+        decimal defaultDiscount,
+        decimal defaultFreight,
+        string defaultLanguage)
+    {
+        var discount = request.DiscountAmount ?? defaultDiscount;
+        if (discount < 0 || discount > MaximumUnitPrice || discount != decimal.Round(discount, 2))
+            throw new ProposalValidationException("Informe um desconto não negativo em USD com até duas casas decimais.");
+        if (discount > subtotal)
+            throw new ProposalValidationException("O desconto não pode exceder o subtotal da proposta.");
+
+        var freight = request.FreightAmount ?? defaultFreight;
+        if (freight < 0 || freight > MaximumUnitPrice || freight != decimal.Round(freight, 2))
+            throw new ProposalValidationException("Informe um frete não negativo em USD com até duas casas decimais.");
+
+        var total = subtotal - discount + freight;
+        if (total > decimal.MaxValue / 100m)
+            throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
+
+        var language = request.Language is null ? defaultLanguage : request.Language.Trim().ToUpperInvariant();
+        if (!SupportedLanguages.Contains(language, StringComparer.Ordinal))
+            throw new ProposalValidationException("Selecione um idioma válido para a proposta (PT, EN ou ES).");
+
+        var commercialTerms = string.IsNullOrWhiteSpace(request.CommercialTerms) ? null : request.CommercialTerms.Trim();
+        if (commercialTerms?.Length > 2000)
+            throw new ProposalValidationException("As condições comerciais devem ter até 2000 caracteres.");
+
+        return new ValidatedTerms(discount, freight, request.ValidUntil, commercialTerms, language);
+    }
 
     private static List<ProposalItem> PrepareItems(
         Proposal proposal,
@@ -179,6 +256,18 @@ public sealed class ProposalService(CrmDbContext db)
         return result;
     }
 
+    private static decimal ComputeSubtotal(IEnumerable<ProposalItem> items)
+    {
+        var subtotal = 0m;
+        foreach (var item in items)
+        {
+            subtotal += item.Quantity * item.UnitPrice;
+            if (subtotal > decimal.MaxValue / 100m)
+                throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
+        }
+        return subtotal;
+    }
+
     private static ProposalView ToView(Proposal proposal, Guid clientId)
     {
         var items = proposal.Items.OrderBy(item => item.Position)
@@ -191,14 +280,32 @@ public sealed class ProposalService(CrmDbContext db)
                 item.EvaluatedMinimumPrice))
             .ToArray();
         // Leave room in decimal's coefficient for both cents digits.
-        var total = 0m;
-        foreach (var item in items)
-        {
-            total += item.Quantity * item.UnitPrice;
-            if (total > decimal.MaxValue / 100m)
-                throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
-        }
-        return new ProposalView(proposal.Id, proposal.OpportunityId, clientId, proposal.ResponsibleUserId,
-            proposal.Currency, proposal.Revision, proposal.PendingApproval, total, total, items);
+        var subtotal = ComputeSubtotal(proposal.Items);
+        var total = subtotal - proposal.DiscountAmount + proposal.FreightAmount;
+        if (total > decimal.MaxValue / 100m)
+            throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
+        return new ProposalView(
+            proposal.Id,
+            proposal.OpportunityId,
+            clientId,
+            proposal.ResponsibleUserId,
+            proposal.Currency,
+            proposal.Revision,
+            proposal.PendingApproval,
+            subtotal,
+            proposal.DiscountAmount,
+            proposal.FreightAmount,
+            total,
+            proposal.ValidUntil,
+            proposal.CommercialTerms,
+            proposal.Language,
+            items);
     }
+
+    private sealed record ValidatedTerms(
+        decimal DiscountAmount,
+        decimal FreightAmount,
+        DateOnly? ValidUntil,
+        string? CommercialTerms,
+        string Language);
 }

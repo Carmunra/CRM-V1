@@ -548,6 +548,11 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CommercialTerms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("condicoes_comerciais");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -557,6 +562,28 @@ namespace Renaissance.Api.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("moeda");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("desconto_usd");
+
+                    b.Property<decimal>("FreightAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("frete_usd");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasDefaultValue("PT")
+                        .HasColumnName("idioma");
 
                     b.Property<Guid>("OpportunityId")
                         .HasColumnType("uuid")
@@ -583,6 +610,10 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("validade_ate");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OpportunityId");
@@ -591,6 +622,12 @@ namespace Renaissance.Api.Migrations
 
                     b.ToTable("propostas", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_propostas_desconto_nonnegative", "desconto_usd >= 0");
+
+                            t.HasCheckConstraint("ck_propostas_frete_nonnegative", "frete_usd >= 0");
+
+                            t.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
+
                             t.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
                         });
                 });
