@@ -59,14 +59,58 @@ Rotas autenticadas pela policy `sales`:
 
 Os tipos aceitos pela API são `Clinic`, `Pharmacy`, `Wholesaler`, `Distributor` e `Reseller`. Status: `Lead` e `Customer`. URLs de site e Instagram são normalizadas para HTTPS quando enviados sem protocolo; o Instagram também aceita identificador iniciado por `@`.
 
+## Oportunidades, catálogo e propostas comerciais
+
+Além do diretório de clientes, a versão do MVP Comercial entrega:
+
+- **Empresa emitente (`core.configuracoes_empresa`):**
+  - `GET /api/company-settings` consulta os dados do emitente (usuário autenticado).
+  - `PUT /api/company-settings` cadastra/atualiza razão social, nome fantasia, CNPJ/Tax ID, endereço, contatos, dados bancários internacionais e URL de logo (policy `administrator`: `ADM`/`ADMINISTRATIVO` e master global; grava auditoria).
+- **Catálogo comercial (`comercial.catalogo_produtos`):**
+  - `GET /api/catalog/products` e `GET /api/catalog/products/{id}` (policy `sales`).
+  - `POST /api/catalog/products` e `PUT /api/catalog/products/{id}` (policy `commercial-manager` + master global), validando preços positivos em USD com até 2 casas decimais e `minimumPrice <= referencePrice`.
+- **Oportunidades e Kanban (`comercial.oportunidades`, `oportunidade_etapas`, `oportunidade_interacoes`):**
+  - `GET /api/opportunities/search`, `GET /api/opportunities/{id}`, `POST /api/opportunities`, `POST /api/opportunities/{id}/stage`, `/pause`, `/resume`, `/close`, `/interactions` e `/timeline` (policy `sales`).
+- **Propostas, aprovação, versões imutáveis, PDF e acompanhamento (`comercial.propostas`, `proposta_itens`, `proposta_versoes`, `proposta_eventos`):**
+  - `GET/POST /api/opportunities/{opportunityId}/proposals` e `GET/PUT /api/proposals/{id}` com itens de catálogo ou livres em USD, desconto fixo, frete, validade, condições comerciais, idioma (`PT`, `EN`, `ES`), cálculo no servidor (`Total = Subtotal - Desconto + Frete`) e revisão otimista (`409`).
+  - `POST /api/proposals/{id}/approval` (policy `commercial-manager`): aprova ou recusa rascunhos abaixo do preço mínimo com observação obrigatória e auditoria; editar o rascunho invalida a aprovação anterior.
+  - `GET/POST /api/proposals/{id}/versions` e `GET /api/proposal-versions/{versionId}`: emite versões sequenciais imutáveis (`v1`, `v2`, ...) com snapshot completo do emitente, cliente, oportunidade e itens + idempotência.
+  - `GET /api/proposal-versions/{versionId}/pdf` (policy `sales`): gera PDF 1.4 (`application/pdf`) em `PT`, `EN` ou `ES` exclusivamente a partir do snapshot congelado.
+  - `POST /api/proposal-versions/{versionId}/send` e `/outcome`: registra envio manual (data + canal) e resultado comercial (`Pending`, `Accepted`, `Rejected`) na versão e na linha do tempo da oportunidade, sem mover o Kanban automaticamente nem acionar Financeiro/Logística.
+
 ## Compilar e testar
 
 ```powershell
 dotnet build Renaissance.Crm.sln --no-restore -m:1
 dotnet test Renaissance.Crm.sln --no-restore -m:1
+node --test keel/tests/*.test.mjs
 ```
 
-A suíte cobre login, autorização, persistência do modelo de clientes, validação HTTP do cadastro, edição compartilhada, conversão de status, trilha de auditoria e presença do formulário/diretório na página. Use os resultados da execução real; teste que não termina ou não conecta ao `testhost` não conta como aprovado. A verificação da migration exige PostgreSQL disponível.
+A suíte cobre login, autorização, persistência e API de clientes, oportunidades/Kanban, catálogo, rascunhos, aprovação gerencial, versões imutáveis, PDF em PT/EN/ES, envio manual, resultado comercial e o fluxo ponta a ponta do MVP (`MvpEndToEndTests`). Use os resultados da execução real; teste que não termina ou não conecta ao `testhost` não conta como aprovado. A verificação da migration em banco real exige PostgreSQL disponível.
+
+## Backup e restauração (PostgreSQL Docker)
+
+Com o serviço `database` em execução (`docker compose up -d database`), crie um backup lógico em arquivo comprimido:
+
+```powershell
+$timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+docker compose exec -T database pg_dump -U $env:CRM_POSTGRES_USER -d $env:CRM_POSTGRES_DB -Fc > "backup-renaissance-$timestamp.dump"
+```
+
+Para restaurar em um banco vazio (preservando os schemas `core` e `comercial`):
+
+```powershell
+Get-Content -Raw -Encoding Byte "backup-renaissance-$timestamp.dump" | docker compose exec -T database pg_restore -U $env:CRM_POSTGRES_USER -d $env:CRM_POSTGRES_DB --clean --if-exists
+```
+
+Guarde os dumps fora do repositório (nunca faça commit de arquivos `.dump` ou `.sql` com dados reais).
+
+## Limitações observadas no MVP Comercial
+
+- **Escopo funcional:** proposta comercial é uma cotação; Invoice final, fila financeira, confirmação de pagamento, reserva de estoque, cubagem, Packing List, expedição, validação sanitária, RH e Jurídico ficam para etapas posteriores do backlog.
+- **PDF nativo (.NET puro):** o gerador `ProposalPdfRenderer` produz PDF 1.4 corporativo sem dependências externas e não faz download remoto da `LogoUrl` no servidor (evitando SSRF e dependência de rede); a marca é exibida no cabeçalho com emblema tipográfico e dados de `core.configuracoes_empresa`.
+- **Fuso horário na pausa:** `OpportunityService.PauseAsync` compara `followUpDate` com a data local do servidor (`DateTime.Now`), enquanto os demais registros utilizam UTC.
+- **Validação em ambiente real:** os testes automatizados executam em `TestServer` com EF Core InMemory; aplicar as migrations no PostgreSQL 16 do Docker e percorrer a interface no navegador deve ser confirmado no ambiente com Docker ativo.
 
 ## Encerrar
 

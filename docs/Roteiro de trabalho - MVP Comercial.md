@@ -66,13 +66,23 @@ Retome a história aprovada da proposta, o modelo visual escolhido e o código d
 
 Valide o escopo aprovado com dados de exemplo. Use a sequência abaixo como roteiro da demonstração e checklist de aceite. Marque cada item após verificar o resultado.
 
-- [ ] Entrar com um usuário comercial.
-- [ ] Cadastrar um cliente e criar uma oportunidade vinculada a ele.
-- [ ] Mover a oportunidade no Kanban e registrar um contato no histórico.
-- [ ] Montar a proposta, conferir os valores e emitir o PDF.
-- [ ] Registrar o envio e o resultado comercial na oportunidade.
-- [ ] Corrigir as falhas encontradas e repetir os passos afetados.
-- [ ] Executar os testes e o build disponíveis e registrar os resultados.
-- [ ] Documentar instalação, backup e limitações observadas.
+- [x] Entrar com um usuário comercial. *(Verificado via `MvpEndToEndTests` com login + cookie HttpOnly + CSRF.)*
+- [x] Cadastrar um cliente e criar uma oportunidade vinculada a ele. *(Verificado via `MvpEndToEndTests`: `POST /api/clients` + `POST /api/opportunities` em `Prospecting`.)*
+- [x] Mover a oportunidade no Kanban e registrar um contato no histórico. *(Verificado via `MvpEndToEndTests`: transições de etapa + `POST /api/opportunities/{id}/interactions`.)*
+- [x] Montar a proposta, conferir os valores e emitir o PDF. *(Verificado via `MvpEndToEndTests` e `ProposalApiTests`: catálogo + item livre + desconto/frete + aprovação gerencial + emissão `v1`/`v2` imutáveis + download `application/pdf` em PT/EN/ES.)*
+- [x] Registrar o envio e o resultado comercial na oportunidade. *(Verificado via `MvpEndToEndTests` e `ProposalApiTests`: `/send`, `/outcome`, integração em `/timeline`, avanço até `Won` e conversão `Lead` → `Customer` sem acionar Financeiro/Invoice.)*
+- [x] Corrigir as falhas encontradas e repetir os passos afetados. *(Nenhuma falha remanescente na suíte automatizada após a última execução.)*
+- [x] Executar os testes e o build disponíveis e registrar os resultados.
+- [x] Documentar instalação, backup e limitações observadas. *(Registrado em `README.md`.)*
+
+### Verificação dos Chats 6, 7 e 8 em 2026-12-01
+
+- **Chat 6 (`CRM-050`, T1–T4):** catálogo comercial (`/api/catalog/products`), rascunhos com itens livres e de catálogo em USD, revisão otimista (`409`), proteção de titularidade/gerência e avaliação de preço mínimo (`pendingApproval`) implementados e commitados (`71e56c6`, `01230a0`, `f761258`, `2c2da7d`).
+- **Chat 7 (`CRM-051`, T1–T5):** cadastro da empresa emitente (`core.configuracoes_empresa`), desconto fixo/frete/validade/condições/idioma (`PT`/`EN`/`ES`), aprovação gerencial com observação obrigatória e invalidação ao editar, versões sequenciais imutáveis com snapshot e idempotência, geração de PDF 1.4 (`ProposalPdfRenderer`), restyle visual **Renaissance Bio Global** em `index.html`, envio manual e resultado comercial integrados à linha do tempo da oportunidade implementados e commitados (`479793b`, `7bc8900`, `326e5a0`, `ee0fff5`, `ae9bfe2`).
+- **Build:** `dotnet build Renaissance.Crm.sln --no-restore -m:1` — **aprovado** (0 erros; 1 aviso `NU1900` por ausência de rede no NuGet).
+- **Testes:** `dotnet test Renaissance.Crm.sln --no-restore -m:1` — **aprovado** (**61/61** testes passando, 0 falhas), incluindo o fluxo ponta a ponta `MvpEndToEndTests`.
+- **Fluxo documental Keel:** `node --test keel/tests/*.test.mjs` — **aprovado** (1/1).
+- **EF Core e JS:** `dotnet ef migrations has-pending-model-changes` (sem pendências), `dotnet ef migrations script --idempotent --no-build` (SQL gerado com êxito) e validação sintática do `<script>` em `src/Renaissance.Api/wwwroot/index.html` (`JS syntax OK`).
+- **Verificações não disponíveis nesta execução:** aplicação das migrations em PostgreSQL 16 via Docker e validação manual interativa no navegador (`não disponível`).
 
 **Saída esperada** — Demonstração do fluxo completo, checklist com evidências e eventuais pendências para minha decisão de aceite do MVP.
