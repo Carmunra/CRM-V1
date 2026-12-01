@@ -212,7 +212,59 @@ public sealed class OpportunityService(CrmDbContext db)
                 item.User!.Name,
                 item.CreatedAt));
 
-        return stageEvents.Concat(interactions)
+        var proposalEventEntities = await db.ProposalTrackingEvents.AsNoTracking()
+            .Where(item => item.OpportunityId == opportunityId)
+            .ToListAsync(cancellationToken);
+        var proposalVersionIds = proposalEventEntities.Select(item => item.ProposalVersionId).Distinct().ToArray();
+        var proposalUserIds = proposalEventEntities.Select(item => item.UserId).Distinct().ToArray();
+        var versionCodes = proposalVersionIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await db.ProposalVersions.AsNoTracking()
+                .Where(version => proposalVersionIds.Contains(version.Id))
+                .ToDictionaryAsync(version => version.Id, version => version.PublicCode, cancellationToken);
+        var proposalAuthors = proposalUserIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Users.AsNoTracking()
+                .Where(user => proposalUserIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
+        var proposalEvents = proposalEventEntities.Select(item =>
+        {
+            var code = versionCodes.GetValueOrDefault(item.ProposalVersionId, item.ProposalVersionId.ToString("N")[..8]);
+            var author = proposalAuthors.GetValueOrDefault(item.UserId, string.Empty);
+            if (item.EventType == "Sent")
+            {
+                var summary = $"{code} · Enviada em {item.SentAt:yyyy-MM-dd HH:mm} UTC";
+                if (!string.IsNullOrWhiteSpace(item.Notes)) summary += $" · {item.Notes}";
+                return new OpportunityTimelineItemResponse(
+                    item.Id,
+                    "ProposalSent",
+                    item.Channel?.ToString(),
+                    summary,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    author,
+                    item.OccurredAt);
+            }
+            var outcomeSummary = $"{code} · Resultado: {item.Outcome}";
+            if (!string.IsNullOrWhiteSpace(item.Notes)) outcomeSummary += $" · {item.Notes}";
+            return new OpportunityTimelineItemResponse(
+                item.Id,
+                "ProposalOutcome",
+                null,
+                outcomeSummary,
+                null,
+                null,
+                null,
+                null,
+                null,
+                author,
+                item.OccurredAt);
+        });
+
+        return stageEvents.Concat(interactions).Concat(proposalEvents)
             .OrderBy(item => item.OccurredAt)
             .ThenBy(item => item.Id)
             .ToArray();

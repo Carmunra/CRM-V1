@@ -3,102 +3,260 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Renaissance CRM</title>
+  <title>Renaissance Bio · Global Operations CRM</title>
   <style>
-    :root { color-scheme: light; font-family: Inter, Arial, sans-serif; color: #17212b; background: #f3f6f8; }
+    :root {
+      color-scheme: light;
+      --forest: #102b25;
+      --forest-dark: #0c211d;
+      --forest-soft: #214a3a;
+      --gold: #be9e6c;
+      --gold-pale: #f8f3e9;
+      --ink: #1b2924;
+      --muted: #75857c;
+      --line: #e7eae5;
+      --bg: #f5f7f4;
+      --white: #ffffff;
+      --red: #ca6258;
+      --orange: #cf954b;
+      --green: #31816a;
+      --blue: #5e8db0;
+      --shadow: 0 9px 32px rgba(19, 46, 36, .045);
+      --radius: 17px;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font-size: 13px; }
     button, input, select, textarea { font: inherit; }
-    button { border: 0; border-radius: 8px; padding: 10px 15px; background: #183b56; color: white; font-weight: 700; cursor: pointer; }
-    button:disabled { opacity: .6; cursor: wait; }
-    input, select, textarea { width: 100%; padding: 10px 11px; border: 1px solid #bdc7d1; border-radius: 7px; background: white; color: inherit; }
-    label { display: grid; gap: 6px; font-size: .88rem; font-weight: 700; }
-    .muted { color: #647381; font-size: .92rem; }
-    .notice { min-height: 1.3em; color: #a12828; }
+    button, .btn-link {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid var(--forest); border-radius: 9px; padding: 10px 15px;
+      background: var(--forest); color: #fff; font-weight: 680; font-size: 12px;
+      cursor: pointer; text-decoration: none; transition: .16s;
+    }
+    button:hover, .btn-link:hover { background: #1a4d3d; border-color: #1a4d3d; }
+    button:disabled { opacity: .55; cursor: wait; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #e2e8e1; border-radius: 9px;
+      background: #fff; color: var(--ink); outline: none; transition: .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #9bbba5; box-shadow: 0 0 0 3px #8ab09c21; }
+    label { display: grid; gap: 6px; font-size: 11px; font-weight: 700; color: #56715d; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .notice { min-height: 1.3em; color: #ae524a; font-size: 12px; font-weight: 600; }
     [hidden] { display: none !important; }
-    #login { width: min(100% - 32px, 420px); margin: 10vh auto; padding: 32px; background: white; border: 1px solid #e2e7ec; border-radius: 14px; box-shadow: 0 12px 36px #17212b12; }
-    h1 { margin: 0 0 8px; font-size: 1.55rem; }
-    #login-form { display: grid; gap: 12px; margin-top: 24px; }
-    #login-form button { margin-top: 6px; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px max(24px, calc((100vw - 1180px) / 2)); background: #183b56; color: white; }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    header p { margin: 4px 0 0; color: #d5e1e9; }
-    header button { background: #ffffff20; border: 1px solid #ffffff70; }
-    main { width: min(100% - 32px, 1180px); margin: 28px auto; }
-    .workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
-    .panel { padding: 22px; background: white; border: 1px solid #e2e7ec; border-radius: 12px; box-shadow: 0 4px 14px #17212b08; }
-    .panel h2 { margin: 0 0 16px; font-size: 1.15rem; }
-    #client-form, #catalog-form { display: grid; gap: 12px; }
+    .eyebrow { color: #947847; text-transform: uppercase; letter-spacing: 2.2px; font-size: 10px; font-weight: 800; }
+
+    /* Login */
+    #login {
+      width: min(100% - 32px, 440px); margin: 9vh auto; padding: 0; overflow: hidden;
+      background: #fff; border: 1px solid #e9ede8; border-radius: 18px;
+      box-shadow: 0 24px 64px rgba(16, 43, 37, .11);
+    }
+    .login-banner {
+      background: linear-gradient(150deg, #13352c, #0a201c 80%); color: #fff;
+      padding: 28px 32px; border-bottom: 2px solid var(--gold);
+      display: flex; align-items: center; gap: 14px;
+    }
+    .login-body { padding: 28px 32px 30px; }
+    .login-body h1 { font-family: Georgia, Times, serif; font-weight: 400; font-size: 26px; margin: 4px 0 6px; color: #1b372a; }
+    #login-form { display: grid; gap: 14px; margin-top: 20px; }
+    #login-form button { margin-top: 6px; width: 100%; }
+
+    /* App Shell (Renaissance Bio Global) */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 247px; min-width: 247px;
+      background: linear-gradient(165deg, #13352c, #0a201c 78%);
+      color: #e8f1eb; padding: 26px 14px 16px;
+      position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; z-index: 20;
+    }
+    .brand-logo {
+      padding: 4px 14px 20px; display: flex; align-items: center; gap: 12px;
+      border-bottom: 1px solid #ffffff18; margin-bottom: 16px;
+    }
+    .brand-emblem {
+      width: 34px; height: 40px; flex-shrink: 0; display: grid; place-items: center;
+      border: 1px solid #d5bf9180; color: #ded0b1; font-size: 27px; line-height: 1;
+      font-family: Georgia, serif; transform: skew(-7deg);
+    }
+    .brand-title { font-size: 13px; letter-spacing: 2.1px; font-weight: 600; color: #fff; font-family: Georgia, serif; white-space: nowrap; }
+    .brand-desc { font-size: 9px; letter-spacing: 3.3px; color: #c4b898; margin-top: 4px; }
+    .sidebar-kicker { font-size: 9px; letter-spacing: 1.5px; font-weight: 750; color: #9bb1a4; margin: 12px 14px 8px; text-transform: uppercase; }
+    .sales-tabs { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow: auto; }
+    .sales-tabs button {
+      border: 0; background: transparent; color: #bdd0c5; width: 100%;
+      justify-content: flex-start; text-align: left; padding: 11px 14px;
+      border-radius: 9px; font-weight: 560; font-size: 12px;
+    }
+    .sales-tabs button:hover { color: #fff; background: #ffffff0e; border-color: transparent; }
+    .sales-tabs button[aria-selected="true"] {
+      background: #e1d0a624; color: #fff; box-shadow: inset 2px 0 var(--gold); font-weight: 680;
+    }
+    .sales-tabs button[aria-selected="false"] { background: transparent; color: #bdd0c5; }
+    .sidebar-foot { border-top: 1px solid #ffffff20; padding: 16px 12px 0; }
+    .sidebar-status { display: flex; align-items: center; gap: 8px; color: #c9ddd0; font-size: 11px; margin-bottom: 10px; }
+    .dot-live { width: 7px; height: 7px; background: #81cba1; box-shadow: 0 0 0 3px #81cba122; border-radius: 50%; }
+    .credit { font-size: 9px; color: #90ada1; line-height: 1.65; letter-spacing: .3px; }
+    .credit b { color: #e0d2ad; }
+
+    .main-area { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    header.topbar {
+      background: #fff; min-height: 73px; padding: 12px 34px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      border-bottom: 1px solid #e5eae6; position: sticky; top: 0; z-index: 15;
+    }
+    .breadcrumb { display: flex; align-items: center; gap: 10px; }
+    .crumb-brand { font-size: 11px; font-weight: 700; color: #a3a9a4; }
+    .crumb-divider { color: #bec7c1; }
+    .crumb-current { font-weight: 720; color: var(--ink); font-size: 13px; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .account-meta { text-align: right; }
+    #account-label { margin: 0; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .avatar {
+      background: #e0ece5; color: #26513b; border-radius: 50%; width: 34px; height: 34px;
+      display: grid; place-items: center; font-weight: 800; font-size: 11px; flex-shrink: 0;
+    }
+    header.topbar button#logout { background: #fff; color: #354d41; border: 1px solid #dfe5df; padding: 8px 13px; }
+    header.topbar button#logout:hover { background: #f5f7f4; border-color: #b4c9b7; }
+
+    main { width: 100%; max-width: 1600px; padding: 30px 34px 48px; margin: 0 auto; }
+    .page-intro { margin-bottom: 22px; }
+    .page-intro h2 { font-family: Georgia, Times, serif; font-size: 28px; font-weight: 400; letter-spacing: -.6px; margin: 5px 0 4px; color: #1b372a; }
+    .workspace { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel {
+      padding: 23px; background: #fff; border: 1px solid #e9ede8;
+      border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0;
+    }
+    .panel h2 { margin: 0 0 14px; font-family: Georgia, Times, serif; font-weight: 400; font-size: 21px; color: #1b372a; }
+    #client-form, #catalog-form, #company-form, #proposal-form, #proposal-approval-form { display: grid; gap: 12px; }
+    #proposal-form fieldset { border: 1px solid #e7eae5; border-radius: 12px; padding: 14px; margin: 0 0 10px; background: #fafcf9; display: grid; gap: 10px; }
     .workspace.single-column { grid-template-columns: 1fr; }
     .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .form-actions { display: flex; gap: 8px; }
-    .secondary { background: #e8edf1; color: #263746; }
-    .directory-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .form-actions, .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .secondary { background: #fff; color: #354d41; border: 1px solid #dfe5df; }
+    .secondary:hover { background: #f5f7f4; border-color: #b4c9b7; }
+    .gold-btn { background: var(--gold-pale); color: #8c7043; border: 1px solid #ebdfc8; }
+    .gold-btn:hover { background: #f2e8d4; border-color: #d5bf91; }
+    .directory-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
     .directory-head h2 { margin: 0; }
     .directory-head input { max-width: 300px; }
-    .sales-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
-    .sales-tabs button[aria-selected="false"] { background: #e8edf1; color: #263746; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 620px; }
-    th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf1; text-align: left; vertical-align: top; }
-    th { color: #647381; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
-    td { font-size: .9rem; }
-    td button { padding: 7px 10px; }
-    .badge { display: inline-block; padding: 4px 8px; border-radius: 99px; background: #e8f1f7; color: #183b56; font-size: .8rem; font-weight: 700; }
-    #empty { padding: 28px 10px; text-align: center; }
-    .opportunity-workspace { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 22px; align-items: start; }
+    th, td { padding: 13px 12px; border-bottom: 1px solid #f0f2ee; text-align: left; vertical-align: middle; }
+    th { color: #91a095; font-size: 10px; text-transform: uppercase; letter-spacing: .75px; font-weight: 800; background: #fbfcfa; border-bottom: 1px solid var(--line); }
+    td { font-size: 12px; }
+    tbody tr:hover { background: #fafcf9; }
+    td button { padding: 7px 11px; font-size: 11px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 30px;
+      background: var(--gold-pale); color: #8c7043; border: 1px solid #ebdfc8;
+      font-size: 10px; font-weight: 780;
+    }
+    #empty, #catalog-empty { padding: 28px 10px; text-align: center; }
+    .opportunity-workspace { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
     .opportunity-workspace form { display: grid; gap: 12px; }
-    .pipeline-board { display: grid; grid-template-columns: repeat(8, minmax(210px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
-    .pipeline-column { min-width: 210px; min-height: 220px; padding: 16px; border: 1px solid #dce4ea; border-radius: 10px; background: #f8fafb; }
-    .pipeline-column h3 { display: flex; justify-content: space-between; margin: 0 0 14px; font-size: 1rem; }
+    .pipeline-board { display: grid; grid-template-columns: repeat(8, minmax(215px, 1fr)); gap: 12px; overflow-x: auto; padding: 4px 1px 14px; }
+    .pipeline-column { min-width: 215px; min-height: 280px; padding: 13px; border: 1px solid #e4eae3; border-radius: 12px; background: #edf1ed; }
+    .pipeline-column h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 13px; font-size: 12px; font-weight: 770; color: #455e4c; }
+    .pipeline-column h3 .badge { background: #dbe4dc; color: #54705a; border: 0; border-radius: 6px; padding: 3px 8px; }
     .card-list { display: grid; gap: 10px; }
-    .opportunity-card { padding: 14px; border: 1px solid #dce4ea; border-radius: 9px; background: white; box-shadow: 0 2px 8px #17212b0a; }
-    .opportunity-card h4 { margin: 0 0 6px; }
-    .opportunity-card p { margin: 6px 0 0; }
-    .opportunity-card button { width: 100%; margin-top: 12px; }
-    #pause-dialog { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 12px; padding: 24px; box-shadow: 0 20px 60px #10213233; }
-    #pause-dialog::backdrop { background: #15253588; }
-    #pause-form { display: grid; gap: 12px; }
-    #pause-form h2 { margin: 0; }
+    .opportunity-card { padding: 14px; border: 1px solid #e6ebe5; border-radius: 11px; background: #fff; box-shadow: 0 2px 8px #15362208; }
+    .opportunity-card h4 { margin: 0 0 6px; font-size: 13px; color: #1b372a; }
+    .opportunity-card p { margin: 5px 0 0; font-size: 11px; }
+    .opportunity-card button { width: 100%; margin-top: 8px; padding: 8px 10px; font-size: 11px; }
+    #pause-dialog, #close-dialog { width: min(490px, calc(100vw - 32px)); border: 1px solid #e7eae5; border-radius: 16px; padding: 26px; box-shadow: 0 28px 80px #06181133; }
+    #pause-dialog::backdrop, #close-dialog::backdrop, #opportunity-details-dialog::backdrop { background: #071b14a1; }
+    #pause-form, #close-form { display: grid; gap: 12px; }
+    #pause-form h2, #close-form h2, #opportunity-details-dialog h2 { font-family: Georgia, Times, serif; font-weight: 400; color: #1b372a; margin: 0; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
-    #opportunity-details-dialog { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 0; border-radius: 12px; padding: 24px; box-shadow: 0 20px 60px #10213233; }
-    #opportunity-details-dialog::backdrop { background: #15253588; }
+    #opportunity-details-dialog { width: min(940px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid #e7eae5; border-radius: 16px; padding: 26px; box-shadow: 0 28px 80px #06181133; }
     #interaction-form { display: grid; gap: 12px; margin: 18px 0 24px; }
     .timeline { display: grid; gap: 10px; padding: 0; list-style: none; }
-    .timeline li { padding: 14px; border: 1px solid #dce4ea; border-radius: 9px; background: #f8fafb; }
+    .timeline li { padding: 14px; border: 1px solid #e6ebe5; border-radius: 11px; background: #fafcf9; }
     .timeline li p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .version-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
     .pipeline-filters { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)) auto; gap: 10px; align-items: end; margin: 8px 0 18px; }
     .pipeline-filters .form-actions { flex-wrap: wrap; }
-    @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
-    @media (max-width: 850px) { .opportunity-workspace { grid-template-columns: 1fr; } }
-    @media (max-width: 850px) { .pipeline-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 520px) { header { padding: 16px; } .grid-two { grid-template-columns: 1fr; } .directory-head { align-items: stretch; flex-direction: column; } .directory-head input { max-width: none; } .sales-tabs button { flex: 1; } }
+    .footer-legal { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #96a49a; font-size: 10px; padding: 26px 0 4px; border-top: 1px solid #e9ede8; margin-top: 28px; }
+    .footer-legal strong { color: #56715d; }
+    @media (max-width: 960px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; min-width: 0; height: auto; position: static; padding: 16px; }
+      .sales-tabs { flex-direction: row; flex-wrap: wrap; }
+      .sales-tabs button { width: auto; }
+      .sidebar-foot { display: none; }
+      .workspace, .opportunity-workspace { grid-template-columns: 1fr; }
+      main { padding: 20px 16px 36px; }
+      header.topbar { padding: 12px 16px; }
+    }
+    @media (max-width: 640px) {
+      .grid-two, .pipeline-filters { grid-template-columns: 1fr; }
+      .directory-head { align-items: stretch; flex-direction: column; }
+      .directory-head input { max-width: none; }
+    }
   </style>
 </head>
 <body>
   <section id="login" aria-labelledby="title">
-    <h1 id="title">Renaissance CRM</h1>
-    <p class="muted">Acesse com sua conta corporativa.</p>
-    <form id="login-form">
-      <label for="email">E-mail<input id="email" name="email" type="email" autocomplete="username" required maxlength="254"></label>
-      <label for="password">Senha<input id="password" name="password" type="password" autocomplete="current-password" required></label>
-      <button id="submit" type="submit">Entrar</button>
-    </form>
-    <p id="login-notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="login-banner">
+      <div class="brand-emblem">R</div>
+      <div>
+        <div class="brand-title">RENAISSANCE</div>
+        <div class="brand-desc">BIO GLOBAL</div>
+      </div>
+    </div>
+    <div class="login-body">
+      <div class="eyebrow">GLOBAL OPERATIONS CRM</div>
+      <h1 id="title">Renaissance CRM</h1>
+      <p class="muted">Acesse com sua conta corporativa.</p>
+      <form id="login-form">
+        <label for="email">E-mail<input id="email" name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label for="password">Senha<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+        <button id="submit" type="submit">Entrar</button>
+      </form>
+      <p id="login-notice" class="notice" role="status" aria-live="polite"></p>
+    </div>
   </section>
 
-  <div id="dashboard" hidden>
-    <header>
-      <div><h1>Renaissance CRM</h1><p id="account-label" class="muted"></p></div>
-      <button id="logout" type="button">Sair</button>
-    </header>
-    <main>
-      <p id="access-notice" class="notice" role="status" hidden></p>
+  <div id="dashboard" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand-logo">
+        <div class="brand-emblem">R</div>
+        <div>
+          <div class="brand-title">RENAISSANCE</div>
+          <div class="brand-desc">BIO GLOBAL</div>
+        </div>
+      </div>
+      <div class="sidebar-kicker">OPERAÇÕES COMERCIAIS</div>
       <nav id="sales-tabs" class="sales-tabs" aria-label="Área comercial" hidden>
-        <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">Clientes</button>
-        <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">Funil</button>
-        <button id="catalog-tab" type="button" aria-controls="catalog-workspace" aria-selected="false">Catálogo</button>
+        <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">Funil Comercial</button>
+        <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">Clientes &amp; Distribuidores</button>
+        <button id="catalog-tab" type="button" aria-controls="catalog-workspace" aria-selected="false">Catálogo de Produtos</button>
+        <button id="company-tab" type="button" aria-controls="company-workspace" aria-selected="false" hidden>Empresa Emitente</button>
       </nav>
+      <div class="sidebar-foot">
+        <div class="sidebar-status"><span class="dot-live"></span> Operação conectada</div>
+        <div class="credit">RENAISSANCE BIO GLOBAL<br><b>KRIOS TECH</b> · CRM Corporativo</div>
+      </div>
+    </aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb">
+          <span class="crumb-brand">Operações Globais</span>
+          <span class="crumb-divider">/</span>
+          <span class="crumb-current" id="view-breadcrumb">Funil Comercial</span>
+        </div>
+        <div class="top-actions">
+          <div class="account-meta"><p id="account-label" class="muted"></p></div>
+          <div id="user-avatar" class="avatar">RB</div>
+          <button id="logout" type="button">Sair</button>
+        </div>
+      </header>
+      <main>
+        <p id="access-notice" class="notice" role="status" hidden></p>
       <div id="workspace" class="workspace">
         <section class="panel" aria-labelledby="form-title">
           <h2 id="form-title">Novo cliente</h2>
@@ -238,6 +396,33 @@
           </div>
         </section>
       </section>
+      <section id="company-workspace" class="workspace single-column" aria-label="Dados da empresa emitente" hidden>
+        <section class="panel" aria-labelledby="company-form-title">
+          <h2 id="company-form-title">Dados da empresa emitente</h2>
+          <p class="muted">Estes dados são congelados em cada versão emitida da proposta comercial.</p>
+          <form id="company-form">
+            <div class="grid-two">
+              <label>Razão social<input name="legalName" required maxlength="200"></label>
+              <label>Nome fantasia (opcional)<input name="tradeName" maxlength="200"></label>
+            </div>
+            <div class="grid-two">
+              <label>CNPJ / Tax ID (opcional)<input name="taxId" maxlength="40"></label>
+              <label>Inscrição estadual (opcional)<input name="stateRegistration" maxlength="40"></label>
+            </div>
+            <label>Endereço completo (opcional)<input name="address" maxlength="500"></label>
+            <div class="grid-two">
+              <label>Telefone (opcional)<input name="phone" maxlength="40"></label>
+              <label>E-mail de contato (opcional)<input name="contactEmail" type="email" maxlength="254"></label>
+            </div>
+            <label>Dados bancários internacionais (opcional)<textarea name="internationalBankDetails" rows="3" maxlength="1000"></textarea></label>
+            <label>URL do logo (opcional)<input name="logoUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+            <p id="company-form-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button id="save-company-settings" type="submit">Salvar emitente</button>
+            </div>
+          </form>
+        </section>
+      </section>
       <dialog id="pause-dialog" aria-labelledby="pause-dialog-title">
         <form id="pause-form">
           <h2 id="pause-dialog-title">Pausar oportunidade</h2>
@@ -263,16 +448,45 @@
           <h3 id="proposals-title">Propostas</h3>
           <label>Rascunho<select id="proposal-select"></select></label>
           <p id="proposal-approval-badge" class="badge" hidden>Pendente de aprovação da gerência comercial</p>
+          <p id="proposal-approval-details" class="muted" hidden></p>
+          <form id="proposal-approval-form" hidden>
+            <label>Observação da gerência comercial<textarea name="notes" rows="2" maxlength="2000" required></textarea></label>
+            <div class="form-actions">
+              <button type="button" id="approve-proposal-price">Aprovar preço</button>
+              <button type="button" class="secondary" id="reject-proposal-price">Recusar preço</button>
+            </div>
+          </form>
           <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
           <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
           <form id="proposal-form">
             <div id="proposal-items"></div>
+            <div class="grid-two">
+              <label>Desconto em USD<input name="discountAmount" type="number" min="0" step="0.01" value="0"></label>
+              <label>Frete em USD<input name="freightAmount" type="number" min="0" step="0.01" value="0"></label>
+            </div>
+            <div class="grid-two">
+              <label>Validade (opcional)<input name="validUntil" type="date"></label>
+              <label>Idioma do PDF
+                <select name="language">
+                  <option value="PT">Português (PT)</option>
+                  <option value="EN">English (EN)</option>
+                  <option value="ES">Español (ES)</option>
+                </select>
+              </label>
+            </div>
+            <label>Condições comerciais (opcional)<textarea name="commercialTerms" rows="3" maxlength="2000"></textarea></label>
             <div class="actions">
               <button type="button" class="secondary" id="add-proposal-item">Adicionar item</button>
               <button type="submit" id="save-proposal">Salvar rascunho</button>
+              <button type="button" id="issue-proposal-version" hidden>Emitir nova versão</button>
             </div>
           </form>
           <p id="proposal-total"></p>
+          <section id="proposal-versions-section" aria-labelledby="proposal-versions-title" hidden>
+            <h4 id="proposal-versions-title">Versões emitidas</h4>
+            <p id="proposal-versions-empty" class="muted" hidden>Nenhuma versão emitida para este rascunho.</p>
+            <ol id="proposal-versions-list" class="timeline"></ol>
+          </section>
         </section>
         <form id="interaction-form">
           <h3>Registrar contato</h3>
@@ -282,7 +496,12 @@
         </form>
         <section aria-labelledby="timeline-title"><h3 id="timeline-title">Histórico</h3><ol id="opportunity-timeline" class="timeline"></ol><p id="timeline-empty" class="muted" hidden>Nenhum registro nesta oportunidade.</p></section>
       </dialog>
-    </main>
+      <div class="footer-legal">
+        <span><strong>RENAISSANCE BIO GLOBAL</strong> · CRM Comercial</span>
+        <span><strong>KRIOS TECH</strong> · Arquitetura Corporativa</span>
+      </div>
+      </main>
+    </div>
   </div>
 
   <script>
@@ -309,6 +528,8 @@
     const catalogFormNotice = document.querySelector('#catalog-form-notice');
     const catalogRows = document.querySelector('#catalog-rows');
     const catalogEmpty = document.querySelector('#catalog-empty');
+    const companyForm = document.querySelector('#company-form');
+    const companyFormNotice = document.querySelector('#company-form-notice');
     const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
     let proposalDrafts = [];
     let proposalOpportunity = null;
@@ -330,20 +551,57 @@
       if (response.ok) csrfToken = (await response.json()).csrfToken;
     }
 
+    function canManageCompanySettings() {
+      return Boolean(currentUser?.isGlobalMaster ||
+        (currentUser?.department === 'ADM' && currentUser?.profile === 'ADMINISTRATIVO'));
+    }
+
+    async function loadCompanySettings() {
+      companyFormNotice.textContent = '';
+      companyForm.reset();
+      const response = await fetch('/api/company-settings');
+      if (response.status === 404) {
+        companyFormNotice.textContent = 'Nenhum dado de empresa emitente cadastrado ainda.';
+        return;
+      }
+      if (!response.ok) {
+        companyFormNotice.textContent = 'Não foi possível carregar os dados da empresa emitente.';
+        return;
+      }
+      const settings = await response.json();
+      for (const fieldName of ['legalName', 'tradeName', 'taxId', 'stateRegistration', 'address', 'phone', 'contactEmail', 'internationalBankDetails', 'logoUrl']) {
+        const input = companyForm.elements.namedItem(fieldName);
+        if (input) input.value = settings[fieldName] ?? '';
+      }
+    }
+
     async function showAccount(user) {
       currentUser = user;
       loginPanel.hidden = true;
       dashboard.hidden = false;
       const masterLabel = user.isGlobalMaster ? ' · MASTER GLOBAL' : '';
       document.querySelector('#account-label').textContent = `${user.name} · ${user.department} / ${user.profile}${masterLabel}`;
+      const initials = (user.name || 'RB').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() || '').join('') || 'RB';
+      document.querySelector('#user-avatar').textContent = initials;
       const workspace = document.querySelector('#workspace');
       const salesTabs = document.querySelector('#sales-tabs');
       const accessNotice = document.querySelector('#access-notice');
+      const companyTab = document.querySelector('#company-tab');
+      const companyWorkspace = document.querySelector('#company-workspace');
+      companyTab.hidden = !canManageCompanySettings();
       if (!(user.isGlobalMaster || user.department === 'VENDAS')) {
         workspace.hidden = true;
         salesTabs.hidden = true;
         document.querySelector('#opportunity-workspace').hidden = true;
         document.querySelector('#catalog-workspace').hidden = true;
+        if (canManageCompanySettings()) {
+          accessNotice.hidden = true;
+          companyWorkspace.hidden = false;
+          await readCsrf();
+          await loadCompanySettings();
+          return;
+        }
+        companyWorkspace.hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'O diretório de clientes está disponível para usuários ativos do departamento VENDAS.';
         return;
@@ -356,6 +614,7 @@
       await loadOpportunitySalesUsers();
       resetCatalogForm();
       await loadCatalog();
+      if (canManageCompanySettings()) await loadCompanySettings();
       await selectSalesView('pipeline');
     }
 
@@ -738,15 +997,57 @@
         (!!draft && currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL');
       proposalItems.replaceChildren();
       proposalForm.hidden = !draft && !editable;
-      document.querySelector('#proposal-approval-badge').hidden = !draft?.pendingApproval;
+      const approvalBadge = document.querySelector('#proposal-approval-badge');
+      const approvalDetails = document.querySelector('#proposal-approval-details');
+      const approvalForm = document.querySelector('#proposal-approval-form');
+      const statusLabels = {
+        Pending: 'Pendente de aprovação da gerência comercial',
+        Approved: 'Preço abaixo do mínimo aprovado pela gerência',
+        Rejected: 'Preço abaixo do mínimo recusado pela gerência'
+      };
+      const approvalLabel = draft ? statusLabels[draft.approvalStatus] : '';
+      approvalBadge.hidden = !approvalLabel;
+      approvalBadge.textContent = approvalLabel || '';
+      if (draft?.approvalDecidedAt && draft?.approvalNotes) {
+        const decidedDate = new Date(draft.approvalDecidedAt).toLocaleString('pt-BR');
+        approvalDetails.textContent = `${draft.approvalDecidedByName || 'Gerência'} em ${decidedDate}: ${draft.approvalNotes}`;
+        approvalDetails.hidden = false;
+      } else {
+        approvalDetails.textContent = '';
+        approvalDetails.hidden = true;
+      }
+      const canDecideApproval = Boolean(draft && canManageCatalog() && (draft.approvalStatus === 'Pending' || draft.approvalStatus === 'Rejected'));
+      approvalForm.hidden = !canDecideApproval;
+      if (!canDecideApproval) approvalForm.reset();
       document.querySelector('#add-proposal-item').hidden = !editable;
       document.querySelector('#save-proposal').hidden = !editable;
+      const issueButton = document.querySelector('#issue-proposal-version');
+      issueButton.hidden = !(draft && editable && !draft.pendingApproval);
       if (draft) {
         for (const item of draft.items) addProposalItem(item, editable);
-      } else if (editable) {
-        addProposalItem(null, true);
+        loadProposalVersions(draft.id);
+      } else {
+        document.querySelector('#proposal-versions-section').hidden = true;
+        if (editable) addProposalItem(null, true);
       }
-      document.querySelector('#proposal-total').textContent = draft ? `Total salvo: ${proposalMoney.format(draft.total)}` : '';
+      const discountInput = proposalForm.elements.namedItem('discountAmount');
+      const freightInput = proposalForm.elements.namedItem('freightAmount');
+      const validUntilInput = proposalForm.elements.namedItem('validUntil');
+      const languageSelect = proposalForm.elements.namedItem('language');
+      const termsInput = proposalForm.elements.namedItem('commercialTerms');
+      discountInput.value = draft?.discountAmount ?? 0;
+      freightInput.value = draft?.freightAmount ?? 0;
+      validUntilInput.value = draft?.validUntil ?? '';
+      languageSelect.value = draft?.language ?? 'PT';
+      termsInput.value = draft?.commercialTerms ?? '';
+      discountInput.readOnly = !editable;
+      freightInput.readOnly = !editable;
+      validUntilInput.readOnly = !editable;
+      languageSelect.disabled = !editable;
+      termsInput.readOnly = !editable;
+      document.querySelector('#proposal-total').textContent = draft
+        ? `Subtotal: ${proposalMoney.format(draft.subtotal)} · Desconto: ${proposalMoney.format(draft.discountAmount)} · Frete: ${proposalMoney.format(draft.freightAmount)} · Total salvo: ${proposalMoney.format(draft.total)}`
+        : '';
       if (proposalForm.hidden) proposalNotice.textContent = 'Nenhum rascunho nesta oportunidade.';
     }
 
@@ -756,6 +1057,217 @@
       renderProposal();
     });
     reloadProposal.addEventListener('click', () => loadProposals(proposalOpportunity, proposalSelect.value));
+    async function submitProposalApproval(decision) {
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
+      if (!draft) return;
+      const approvalForm = document.querySelector('#proposal-approval-form');
+      const notes = approvalForm.elements.namedItem('notes').value.trim();
+      if (!notes) {
+        proposalNotice.textContent = 'Informe uma observação para registrar a decisão gerencial.';
+        return;
+      }
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      try {
+        const response = await fetch(`/api/proposals/${draft.id}/approval`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ decision, notes, revision: draft.revision })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível registrar a decisão gerencial.');
+        const index = proposalDrafts.findIndex(item => item.id === payload.id);
+        if (index !== -1) proposalDrafts[index] = payload;
+        approvalForm.reset();
+        const pendingLabel = payload.pendingApproval ? ' · Pendente de aprovação' : '';
+        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}${pendingLabel}`;
+        renderProposal();
+        proposalNotice.textContent = decision === 'Approved' ? 'Aprovação gerencial registrada.' : 'Recusa gerencial registrada.';
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      }
+    }
+    document.querySelector('#approve-proposal-price').addEventListener('click', () => submitProposalApproval('Approved'));
+    document.querySelector('#reject-proposal-price').addEventListener('click', () => submitProposalApproval('Rejected'));
+
+    async function loadProposalVersions(proposalId) {
+      const section = document.querySelector('#proposal-versions-section');
+      const list = document.querySelector('#proposal-versions-list');
+      const emptyMessage = document.querySelector('#proposal-versions-empty');
+      section.hidden = false;
+      list.replaceChildren();
+      emptyMessage.hidden = true;
+      const response = await fetch(`/api/proposals/${proposalId}/versions`);
+      if (!response.ok) return;
+      const versions = await response.json();
+      if (proposalSelect.value !== proposalId) return;
+      emptyMessage.hidden = versions.length > 0;
+      const draft = proposalDrafts.find(item => item.id === proposalId);
+      const canTrack = Boolean(draft && (currentUser.isGlobalMaster || currentUser.id === draft.responsibleUserId ||
+        (currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL')));
+      const outcomeLabels = { Pending: 'Pendente', Accepted: 'Aceita', Rejected: 'Recusada' };
+      for (const version of versions) {
+        const entry = document.createElement('li');
+        const heading = document.createElement('strong');
+        const issuedAt = new Date(version.issuedAt).toLocaleString('pt-BR');
+        heading.textContent = `v${version.versionNumber} · ${version.publicCode} · ${proposalMoney.format(version.total)} (${version.language})`;
+        const meta = document.createElement('p');
+        meta.className = 'muted';
+        meta.textContent = `Emitida por ${version.issuedByName} em ${issuedAt} · Cliente congelado: ${version.snapshot.client.companyName} · Emitente: ${version.snapshot.issuer.legalName}`;
+        const statusParts = [];
+        if (version.lastSentAt && version.lastSentChannel)
+          statusParts.push(`Enviada via ${version.lastSentChannel} em ${new Date(version.lastSentAt).toLocaleString('pt-BR')}`);
+        if (version.commercialOutcome)
+          statusParts.push(`Resultado: ${outcomeLabels[version.commercialOutcome] || version.commercialOutcome}`);
+        const trackingStatus = document.createElement('p');
+        trackingStatus.className = 'muted';
+        trackingStatus.textContent = statusParts.join(' · ');
+        trackingStatus.hidden = statusParts.length === 0;
+
+        const actions = document.createElement('div');
+        actions.className = 'version-actions';
+        const pdfLink = document.createElement('a');
+        pdfLink.className = 'btn-link gold-btn';
+        pdfLink.href = `/api/proposal-versions/${version.id}/pdf`;
+        pdfLink.target = '_blank';
+        pdfLink.rel = 'noopener';
+        pdfLink.textContent = 'Baixar PDF';
+        actions.append(pdfLink);
+        entry.append(heading, meta, trackingStatus, actions);
+
+        if (canTrack) {
+          const sendForm = document.createElement('form');
+          sendForm.className = 'grid-two';
+          sendForm.style.marginTop = '10px';
+          const channelLabel = document.createElement('label');
+          channelLabel.textContent = 'Canal do envio';
+          const channelSelect = document.createElement('select');
+          channelSelect.name = 'channel';
+          for (const [val, label] of [['Email', 'E-mail'], ['WhatsApp', 'WhatsApp'], ['Phone', 'Telefone'], ['LinkedIn', 'LinkedIn'], ['Meeting', 'Reunião'], ['Other', 'Outros']])
+            channelSelect.add(new Option(label, val));
+          channelLabel.append(channelSelect);
+          const sentAtLabel = document.createElement('label');
+          sentAtLabel.textContent = 'Data/hora do envio';
+          const sentAtInput = document.createElement('input');
+          sentAtInput.name = 'sentAt';
+          sentAtInput.type = 'datetime-local';
+          sentAtInput.required = true;
+          sentAtInput.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+          sentAtLabel.append(sentAtInput);
+          const sendNotesLabel = document.createElement('label');
+          sendNotesLabel.textContent = 'Observação do envio (opcional)';
+          const sendNotesInput = document.createElement('input');
+          sendNotesInput.name = 'notes';
+          sendNotesInput.maxLength = 4000;
+          sendNotesLabel.append(sendNotesInput);
+          const sendBtn = document.createElement('button');
+          sendBtn.type = 'submit';
+          sendBtn.className = 'secondary';
+          sendBtn.textContent = 'Registrar envio';
+          sendForm.append(channelLabel, sentAtLabel, sendNotesLabel, sendBtn);
+          sendForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            sendBtn.disabled = true;
+            proposalNotice.textContent = '';
+            try {
+              const sentIso = new Date(sentAtInput.value).toISOString();
+              const res = await fetch(`/api/proposal-versions/${version.id}/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ sentAt: sentIso, channel: channelSelect.value, notes: sendNotesInput.value })
+              });
+              const payload = await res.json().catch(() => null);
+              if (!res.ok) throw new Error(payload?.error || 'Não foi possível registrar o envio.');
+              proposalNotice.textContent = `Envio manual da v${version.versionNumber} registrado.`;
+              await loadProposalVersions(proposalId);
+              await loadOpportunityDetails(proposalOpportunity.id);
+            } catch (error) {
+              proposalNotice.textContent = error.message;
+            } finally {
+              sendBtn.disabled = false;
+            }
+          });
+
+          const outcomeForm = document.createElement('form');
+          outcomeForm.className = 'grid-two';
+          outcomeForm.style.marginTop = '10px';
+          const outcomeLabel = document.createElement('label');
+          outcomeLabel.textContent = 'Resultado comercial';
+          const outcomeSelect = document.createElement('select');
+          outcomeSelect.name = 'outcome';
+          for (const [val, label] of [['Pending', 'Pendente'], ['Accepted', 'Aceita'], ['Rejected', 'Recusada']])
+            outcomeSelect.add(new Option(label, val));
+          if (version.commercialOutcome) outcomeSelect.value = version.commercialOutcome;
+          outcomeLabel.append(outcomeSelect);
+          const outcomeNotesLabel = document.createElement('label');
+          outcomeNotesLabel.textContent = 'Observação do resultado';
+          const outcomeNotesInput = document.createElement('input');
+          outcomeNotesInput.name = 'notes';
+          outcomeNotesInput.maxLength = 4000;
+          outcomeNotesLabel.append(outcomeNotesInput);
+          const outcomeBtn = document.createElement('button');
+          outcomeBtn.type = 'submit';
+          outcomeBtn.textContent = 'Registrar resultado';
+          outcomeForm.append(outcomeLabel, outcomeNotesLabel, outcomeBtn);
+          outcomeForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            outcomeBtn.disabled = true;
+            proposalNotice.textContent = '';
+            try {
+              const res = await fetch(`/api/proposal-versions/${version.id}/outcome`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ outcome: outcomeSelect.value, notes: outcomeNotesInput.value })
+              });
+              const payload = await res.json().catch(() => null);
+              if (!res.ok) throw new Error(payload?.error || 'Não foi possível registrar o resultado.');
+              proposalNotice.textContent = `Resultado comercial da v${version.versionNumber} registrado.`;
+              await loadProposalVersions(proposalId);
+              await loadOpportunityDetails(proposalOpportunity.id);
+            } catch (error) {
+              proposalNotice.textContent = error.message;
+            } finally {
+              outcomeBtn.disabled = false;
+            }
+          });
+          entry.append(sendForm, outcomeForm);
+        }
+        list.append(entry);
+      }
+    }
+
+    document.querySelector('#issue-proposal-version').addEventListener('click', async () => {
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
+      if (!draft) return;
+      const button = document.querySelector('#issue-proposal-version');
+      button.disabled = true;
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      try {
+        const idempotencyKey = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${draft.id}-${draft.revision}-${Date.now()}`;
+        const response = await fetch(`/api/proposals/${draft.id}/versions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ revision: draft.revision, idempotencyKey })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível emitir a versão da proposta.');
+        proposalNotice.textContent = `Versão v${payload.versionNumber} emitida (${payload.publicCode}).`;
+        await loadProposalVersions(draft.id);
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
     proposalForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -770,6 +1282,11 @@
         quantity: Number(row.querySelector('[name="quantity"]').value),
         unitPrice: row.querySelector('[name="unitPrice"]').value === '' ? null : Number(row.querySelector('[name="unitPrice"]').value)
       }));
+      const discountAmount = proposalForm.elements.namedItem('discountAmount').value === '' ? 0 : Number(proposalForm.elements.namedItem('discountAmount').value);
+      const freightAmount = proposalForm.elements.namedItem('freightAmount').value === '' ? 0 : Number(proposalForm.elements.namedItem('freightAmount').value);
+      const validUntil = proposalForm.elements.namedItem('validUntil').value || null;
+      const language = proposalForm.elements.namedItem('language').value || 'PT';
+      const commercialTerms = proposalForm.elements.namedItem('commercialTerms').value;
       proposalSelect.disabled = true;
       save.disabled = true;
       proposalNotice.textContent = '';
@@ -778,7 +1295,7 @@
         const response = await fetch(id ? `/api/proposals/${id}` : `/api/opportunities/${opportunity.id}/proposals`, {
           method: id ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-          body: JSON.stringify({ items, revision: draft?.revision })
+          body: JSON.stringify({ items, revision: draft?.revision, discountAmount, freightAmount, validUntil, commercialTerms, language })
         });
         const payload = await response.json().catch(() => null);
         if (proposalOpportunity !== opportunity) return;
@@ -815,7 +1332,9 @@
         const date = new Date(item.occurredAt).toLocaleString('pt-BR');
         heading.textContent = item.type === 'Interaction'
           ? `Contato · ${item.channel} · ${date}`
-          : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada' })[item.type] || 'Evento'} · ${date}`;
+          : item.type === 'ProposalSent'
+            ? `Proposta enviada · ${item.channel || ''} · ${date}`
+            : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada', ProposalOutcome: 'Resultado comercial da proposta' })[item.type] || 'Evento'} · ${date}`;
         const author = document.createElement('p');
         author.className = 'muted';
         author.textContent = `Por ${item.author}${item.stageAtMoment ? ` · Etapa: ${item.stageAtMoment}` : ''}`;
@@ -989,14 +1508,20 @@
       const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
       const showCatalog = view === 'catalog';
+      const showCompany = view === 'company';
       document.querySelector('#workspace').hidden = !showClients;
       document.querySelector('#opportunity-workspace').hidden = !showPipeline;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
+      document.querySelector('#company-workspace').hidden = !showCompany;
       document.querySelector('#clients-tab').setAttribute('aria-selected', String(showClients));
       document.querySelector('#pipeline-tab').setAttribute('aria-selected', String(showPipeline));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
+      document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
+      const crumbLabels = { clients: 'Clientes & Distribuidores', pipeline: 'Funil Comercial', catalog: 'Catálogo de Produtos', company: 'Empresa Emitente' };
+      document.querySelector('#view-breadcrumb').textContent = crumbLabels[view] || 'Funil Comercial';
       if (showPipeline) await loadOpportunities();
       if (showCatalog) await loadCatalog();
+      if (showCompany) await loadCompanySettings();
     }
 
     function renderClients() {
@@ -1217,6 +1742,28 @@
     document.querySelector('#clients-tab').addEventListener('click', () => selectSalesView('clients'));
     document.querySelector('#pipeline-tab').addEventListener('click', () => selectSalesView('pipeline'));
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
+    document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
+    companyForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      companyFormNotice.textContent = '';
+      const button = document.querySelector('#save-company-settings');
+      button.disabled = true;
+      const payload = Object.fromEntries(new FormData(companyForm).entries());
+      try {
+        const response = await fetch('/api/company-settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar os dados do emitente.');
+        companyFormNotice.textContent = 'Dados da empresa emitente salvos.';
+      } catch (error) {
+        companyFormNotice.textContent = error.message || 'Não foi possível salvar os dados do emitente.';
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.querySelector('#refresh-catalog').addEventListener('click', loadCatalog);
     document.querySelector('#cancel-catalog-edit').addEventListener('click', resetCatalogForm);
     catalogForm.addEventListener('submit', async event => {

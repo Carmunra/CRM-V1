@@ -16,6 +16,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
     public DbSet<CatalogProduct> CatalogProducts => Set<CatalogProduct>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
+    public DbSet<ProposalVersion> ProposalVersions => Set<ProposalVersion>();
+    public DbSet<ProposalTrackingEvent> ProposalTrackingEvents => Set<ProposalTrackingEvent>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -44,6 +46,14 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         if (ChangeTracker.Entries<OpportunityInteraction>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Opportunity interactions are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<ProposalVersion>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Proposal versions are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<ProposalTrackingEvent>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Proposal tracking events are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -277,7 +287,13 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         modelBuilder.Entity<Proposal>(entity =>
         {
             entity.ToTable("propostas", "comercial", table =>
-                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'"));
+            {
+                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
+                table.HasCheckConstraint("ck_propostas_desconto_nonnegative", "desconto_usd >= 0");
+                table.HasCheckConstraint("ck_propostas_frete_nonnegative", "frete_usd >= 0");
+                table.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
+                table.HasCheckConstraint("ck_propostas_status_aprovacao", "status_aprovacao IN ('NotRequired', 'Pending', 'Approved', 'Rejected')");
+            });
             entity.HasKey(proposal => proposal.Id);
             entity.Property(proposal => proposal.Id).HasColumnName("id");
             entity.Property(proposal => proposal.OpportunityId).HasColumnName("oportunidade_id");
@@ -285,11 +301,23 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
             entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
             entity.Property(proposal => proposal.PendingApproval).HasColumnName("aprovacao_pendente").HasDefaultValue(false);
+            entity.Property(proposal => proposal.ApprovalStatus).HasColumnName("status_aprovacao")
+                .HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(ProposalApprovalStatus.NotRequired);
+            entity.Property(proposal => proposal.ApprovalDecidedByUserId).HasColumnName("aprovacao_decidida_por_id");
+            entity.Property(proposal => proposal.ApprovalDecidedAt).HasColumnName("aprovacao_decidida_em");
+            entity.Property(proposal => proposal.ApprovalNotes).HasColumnName("aprovacao_observacao").HasMaxLength(2000);
+            entity.Property(proposal => proposal.DiscountAmount).HasColumnName("desconto_usd").HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(proposal => proposal.FreightAmount).HasColumnName("frete_usd").HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(proposal => proposal.ValidUntil).HasColumnName("validade_ate");
+            entity.Property(proposal => proposal.CommercialTerms).HasColumnName("condicoes_comerciais").HasMaxLength(2000);
+            entity.Property(proposal => proposal.Language).HasColumnName("idioma").HasMaxLength(2).IsRequired().HasDefaultValue("PT");
             entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
             entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ResponsibleUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ApprovalDecidedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(proposal => proposal.Items).WithOne().HasForeignKey(item => item.ProposalId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -316,6 +344,85 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(item => item.Position).HasColumnName("posicao");
             entity.HasOne<CatalogProduct>().WithMany().HasForeignKey(item => item.CatalogProductId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProposalVersion>(entity =>
+        {
+            entity.ToTable("proposta_versoes", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_proposta_versoes_numero", "numero_versao > 0");
+                table.HasCheckConstraint("ck_proposta_versoes_moeda", "moeda = 'USD'");
+                table.HasCheckConstraint("ck_proposta_versoes_idioma", "idioma IN ('PT', 'EN', 'ES')");
+                table.HasCheckConstraint("ck_proposta_versoes_subtotal", "subtotal > 0");
+                table.HasCheckConstraint("ck_proposta_versoes_desconto", "desconto_usd >= 0");
+                table.HasCheckConstraint("ck_proposta_versoes_frete", "frete_usd >= 0");
+                table.HasCheckConstraint("ck_proposta_versoes_total", "total >= 0");
+            });
+            entity.HasKey(version => version.Id);
+            entity.Property(version => version.Id).HasColumnName("id");
+            entity.Property(version => version.ProposalId).HasColumnName("proposta_id");
+            entity.Property(version => version.VersionNumber).HasColumnName("numero_versao");
+            entity.Property(version => version.PublicCode).HasColumnName("codigo_publico").HasMaxLength(60).IsRequired();
+            entity.Property(version => version.DraftRevision).HasColumnName("revisao_rascunho");
+            entity.Property(version => version.IdempotencyKey).HasColumnName("chave_idempotencia").HasMaxLength(100);
+            entity.Property(version => version.Currency).HasColumnName("moeda").HasMaxLength(3).IsRequired();
+            entity.Property(version => version.Language).HasColumnName("idioma").HasMaxLength(2).IsRequired();
+            entity.Property(version => version.Subtotal).HasColumnName("subtotal").HasPrecision(18, 2);
+            entity.Property(version => version.DiscountAmount).HasColumnName("desconto_usd").HasPrecision(18, 2);
+            entity.Property(version => version.FreightAmount).HasColumnName("frete_usd").HasPrecision(18, 2);
+            entity.Property(version => version.Total).HasColumnName("total").HasPrecision(18, 2);
+            entity.Property(version => version.SnapshotJson).HasColumnName("snapshot_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(version => version.IssuedByUserId).HasColumnName("emitida_por_id");
+            entity.Property(version => version.IssuedAt).HasColumnName("emitida_em");
+            entity.HasOne<Proposal>().WithMany().HasForeignKey(version => version.ProposalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(version => version.IssuedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(version => new { version.ProposalId, version.VersionNumber })
+                .IsUnique()
+                .HasDatabaseName("ux_proposta_versoes_proposta_numero");
+            entity.HasIndex(version => version.PublicCode)
+                .IsUnique()
+                .HasDatabaseName("ux_proposta_versoes_codigo_publico");
+            entity.HasIndex(version => new { version.ProposalId, version.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("chave_idempotencia IS NOT NULL")
+                .HasDatabaseName("ux_proposta_versoes_idempotencia");
+        });
+
+        modelBuilder.Entity<ProposalTrackingEvent>(entity =>
+        {
+            entity.ToTable("proposta_eventos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_proposta_eventos_tipo", "tipo_evento IN ('Sent', 'OutcomeRecorded')");
+                table.HasCheckConstraint("ck_proposta_eventos_canal",
+                    "canal_contato IS NULL OR canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+                table.HasCheckConstraint("ck_proposta_eventos_resultado",
+                    "resultado_comercial IS NULL OR resultado_comercial IN ('Pending', 'Accepted', 'Rejected')");
+                table.HasCheckConstraint("ck_proposta_eventos_sent_data",
+                    "tipo_evento <> 'Sent' OR (canal_contato IS NOT NULL AND enviado_em IS NOT NULL)");
+                table.HasCheckConstraint("ck_proposta_eventos_outcome_data",
+                    "tipo_evento <> 'OutcomeRecorded' OR resultado_comercial IS NOT NULL");
+            });
+            entity.HasKey(ev => ev.Id);
+            entity.Property(ev => ev.Id).HasColumnName("id");
+            entity.Property(ev => ev.ProposalVersionId).HasColumnName("proposta_versao_id");
+            entity.Property(ev => ev.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(ev => ev.EventType).HasColumnName("tipo_evento").HasMaxLength(30).IsRequired();
+            entity.Property(ev => ev.Channel).HasColumnName("canal_contato").HasConversion<string>().HasMaxLength(20);
+            entity.Property(ev => ev.SentAt).HasColumnName("enviado_em");
+            entity.Property(ev => ev.Outcome).HasColumnName("resultado_comercial").HasConversion<string>().HasMaxLength(20);
+            entity.Property(ev => ev.Notes).HasColumnName("observacao").HasMaxLength(4000);
+            entity.Property(ev => ev.UserId).HasColumnName("usuario_id");
+            entity.Property(ev => ev.OccurredAt).HasColumnName("ocorrido_em");
+            entity.HasOne<ProposalVersion>().WithMany().HasForeignKey(ev => ev.ProposalVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(ev => ev.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(ev => ev.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(ev => new { ev.ProposalVersionId, ev.OccurredAt });
+            entity.HasIndex(ev => new { ev.OpportunityId, ev.OccurredAt });
         });
     }
 }

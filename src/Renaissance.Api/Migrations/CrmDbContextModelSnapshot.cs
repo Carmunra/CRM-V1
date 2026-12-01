@@ -548,6 +548,32 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aprovacao_decidida_em");
+
+                    b.Property<Guid?>("ApprovalDecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aprovacao_decidida_por_id");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("aprovacao_observacao");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("NotRequired")
+                        .HasColumnName("status_aprovacao");
+
+                    b.Property<string>("CommercialTerms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("condicoes_comerciais");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -557,6 +583,28 @@ namespace Renaissance.Api.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("moeda");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("desconto_usd");
+
+                    b.Property<decimal>("FreightAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("frete_usd");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasDefaultValue("PT")
+                        .HasColumnName("idioma");
 
                     b.Property<Guid>("OpportunityId")
                         .HasColumnType("uuid")
@@ -583,7 +631,13 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("validade_ate");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovalDecidedByUserId");
 
                     b.HasIndex("OpportunityId");
 
@@ -591,7 +645,15 @@ namespace Renaissance.Api.Migrations
 
                     b.ToTable("propostas", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_propostas_desconto_nonnegative", "desconto_usd >= 0");
+
+                            t.HasCheckConstraint("ck_propostas_frete_nonnegative", "frete_usd >= 0");
+
+                            t.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
+
                             t.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
+
+                            t.HasCheckConstraint("ck_propostas_status_aprovacao", "status_aprovacao IN ('NotRequired', 'Pending', 'Approved', 'Rejected')");
                         });
                 });
 
@@ -649,6 +711,186 @@ namespace Renaissance.Api.Migrations
                             t.HasCheckConstraint("ck_proposta_itens_preco_minimo", "preco_minimo_avaliado IS NULL OR preco_minimo_avaliado > 0");
 
                             t.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalTrackingEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal_contato");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_evento");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("observacao");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorrido_em");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado_comercial");
+
+                    b.Property<Guid>("ProposalVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_versao_id");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_em");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.HasIndex("ProposalVersionId", "OccurredAt");
+
+                    b.ToTable("proposta_eventos", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposta_eventos_canal", "canal_contato IS NULL OR canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_outcome_data", "tipo_evento <> 'OutcomeRecorded' OR resultado_comercial IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_resultado", "resultado_comercial IS NULL OR resultado_comercial IN ('Pending', 'Accepted', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_sent_data", "tipo_evento <> 'Sent' OR (canal_contato IS NOT NULL AND enviado_em IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_tipo", "tipo_evento IN ('Sent', 'OutcomeRecorded')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moeda");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("desconto_usd");
+
+                    b.Property<int>("DraftRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao_rascunho");
+
+                    b.Property<decimal>("FreightAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("frete_usd");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("chave_idempotencia");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emitida_em");
+
+                    b.Property<Guid>("IssuedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("emitida_por_id");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("idioma");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_id");
+
+                    b.Property<string>("PublicCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("codigo_publico");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_versao");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedByUserId");
+
+                    b.HasIndex("PublicCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_codigo_publico");
+
+                    b.HasIndex("ProposalId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_idempotencia")
+                        .HasFilter("chave_idempotencia IS NOT NULL");
+
+                    b.HasIndex("ProposalId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_proposta_numero");
+
+                    b.ToTable("proposta_versoes", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposta_versoes_desconto", "desconto_usd >= 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_frete", "frete_usd >= 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_idioma", "idioma IN ('PT', 'EN', 'ES')");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_moeda", "moeda = 'USD'");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_numero", "numero_versao > 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_subtotal", "subtotal > 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_total", "total >= 0");
                         });
                 });
 
@@ -732,6 +974,11 @@ namespace Renaissance.Api.Migrations
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
                 {
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalDecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Renaissance.Api.Data.Opportunity", null)
                         .WithMany()
                         .HasForeignKey("OpportunityId")
@@ -756,6 +1003,42 @@ namespace Renaissance.Api.Migrations
                         .WithMany("Items")
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalTrackingEvent", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.ProposalVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalVersion", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
