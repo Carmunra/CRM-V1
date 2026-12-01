@@ -547,6 +547,123 @@ public sealed class ProposalApiTests
         Assert.Equal(190.00m, v2Snapshot.GetProperty("total").GetDecimal());
     }
 
+    [Fact]
+    public async Task Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var otherSeller = await factory.AddSalesUserAsync("pdf.other@example.test", UserProfiles.Commercial);
+        var admin = await factory.AddAdminUserAsync("pdf.admin@example.test");
+        var master = await factory.AddMasterUserAsync("pdf.master@example.test");
+        using var anonymousClient = factory.CreateClient();
+        using var ownerClient = factory.CreateClient();
+        using var otherClient = factory.CreateClient();
+        using var adminClient = factory.CreateClient();
+        using var masterClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(otherClient, otherSeller.Email);
+        await LoginAsync(adminClient, admin.Email);
+        await LoginAsync(masterClient, master.Email);
+
+        using var saveIssuer = await masterClient.PutAsJsonAsync("/api/company-settings", new
+        {
+            legalName = "Renaissance Bio Global LTDA",
+            tradeName = "Renaissance Bio Global",
+            taxId = "12.345.678/0001-99",
+            address = "Av. Paulista 1000, Sao Paulo",
+            phone = "+55 11 99999-0000",
+            contactEmail = "export@renaissancebio.test",
+            internationalBankDetails = "SWIFT: RBIOBRSP"
+        });
+        Assert.Equal(HttpStatusCode.OK, saveIssuer.StatusCode);
+
+        using var created = await ownerClient.PostAsJsonAsync($"/api/opportunities/{opportunity.Id}/proposals", new
+        {
+            items = new[] { new { description = "AURORA PN PRO", quantity = 10, unitPrice = 10.00m } },
+            discountAmount = 10.00m,
+            freightAmount = 20.00m,
+            validUntil = "2026-12-31",
+            commercialTerms = "FOB Miami · Wire transfer",
+            language = "EN"
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        var itemId = Assert.Single(draft.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var revision = draft.GetProperty("revision").GetInt32();
+
+        using var emitV1 = await ownerClient.PostAsJsonAsync($"/api/proposals/{proposalId}/versions", new
+        {
+            revision,
+            idempotencyKey = "pdf-v1"
+        });
+        Assert.Equal(HttpStatusCode.Created, emitV1.StatusCode);
+        var v1 = await emitV1.Content.ReadFromJsonAsync<JsonElement>();
+        var v1Id = v1.GetProperty("id").GetGuid();
+        var v1Code = v1.GetProperty("publicCode").GetString()!;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await adminClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/proposal-versions/{Guid.NewGuid()}/pdf")).StatusCode);
+
+        using var v1PdfResponse = await otherClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf");
+        Assert.Equal(HttpStatusCode.OK, v1PdfResponse.StatusCode);
+        Assert.Equal("application/pdf", v1PdfResponse.Content.Headers.ContentType?.MediaType);
+        var v1Bytes = await v1PdfResponse.Content.ReadAsByteArrayAsync();
+        var v1Text = System.Text.Encoding.Latin1.GetString(v1Bytes);
+        Assert.StartsWith("%PDF-1.4", v1Text, StringComparison.Ordinal);
+        Assert.Contains("%%EOF", v1Text, StringComparison.Ordinal);
+        Assert.Contains("COMMERCIAL PROPOSAL", v1Text, StringComparison.Ordinal);
+        Assert.Contains(v1Code, v1Text, StringComparison.Ordinal);
+        Assert.Contains("Renaissance Bio Global", v1Text, StringComparison.Ordinal);
+        Assert.Contains("Cliente de proposta", v1Text, StringComparison.Ordinal);
+        Assert.Contains("$110.00", v1Text, StringComparison.Ordinal);
+
+        using var updateIssuer = await masterClient.PutAsJsonAsync("/api/company-settings", new
+        {
+            legalName = "Prime Beauty International SA",
+            tradeName = "Prime Beauty",
+            contactEmail = "prime@example.test"
+        });
+        Assert.Equal(HttpStatusCode.OK, updateIssuer.StatusCode);
+
+        using var updateDraft = await ownerClient.PutAsJsonAsync($"/api/proposals/{proposalId}", new
+        {
+            revision,
+            items = new[] { new { id = itemId, description = "EXOCEAN Kit", quantity = 2, unitPrice = 135.00m } },
+            discountAmount = 0m,
+            freightAmount = 30.00m,
+            validUntil = "2027-01-15",
+            commercialTerms = "Pago 50% adelantado",
+            language = "ES"
+        });
+        Assert.Equal(HttpStatusCode.OK, updateDraft.StatusCode);
+        var v2Revision = (await updateDraft.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt32();
+
+        using var emitV2 = await ownerClient.PostAsJsonAsync($"/api/proposals/{proposalId}/versions", new
+        {
+            revision = v2Revision,
+            idempotencyKey = "pdf-v2"
+        });
+        Assert.Equal(HttpStatusCode.Created, emitV2.StatusCode);
+        var v2 = await emitV2.Content.ReadFromJsonAsync<JsonElement>();
+        var v2Id = v2.GetProperty("id").GetGuid();
+
+        var v1AgainText = System.Text.Encoding.Latin1.GetString(
+            await (await otherClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).Content.ReadAsByteArrayAsync());
+        Assert.Contains("Renaissance Bio Global", v1AgainText, StringComparison.Ordinal);
+        Assert.Contains("$110.00", v1AgainText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Prime Beauty", v1AgainText, StringComparison.Ordinal);
+
+        var v2PdfText = System.Text.Encoding.Latin1.GetString(
+            await (await otherClient.GetAsync($"/api/proposal-versions/{v2Id}/pdf")).Content.ReadAsByteArrayAsync());
+        Assert.StartsWith("%PDF-1.4", v2PdfText, StringComparison.Ordinal);
+        Assert.Contains("PROPUESTA COMERCIAL", v2PdfText, StringComparison.Ordinal);
+        Assert.Contains("Prime Beauty", v2PdfText, StringComparison.Ordinal);
+        Assert.Contains("EXOCEAN Kit", v2PdfText, StringComparison.Ordinal);
+        Assert.Contains("$300.00", v2PdfText, StringComparison.Ordinal);
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));
@@ -629,6 +746,26 @@ public sealed class ProposalApiTests
                 Department = UserDepartments.Sales,
                 Profile = profile,
                 IsActive = true
+            };
+            user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user;
+        }
+
+        public async Task<User> AddAdminUserAsync(string email)
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+            var user = new User
+            {
+                Name = "Administrador Comum",
+                Email = email,
+                PasswordHash = string.Empty,
+                Department = UserDepartments.Admin,
+                Profile = UserProfiles.Administrator,
+                IsActive = true,
+                IsGlobalMaster = false
             };
             user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
             db.Users.Add(user);

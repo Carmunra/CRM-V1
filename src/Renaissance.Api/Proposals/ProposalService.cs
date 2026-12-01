@@ -316,6 +316,19 @@ public sealed class ProposalService(CrmDbContext db)
         return ToVersionView(version, issuerNames);
     }
 
+    public async Task<(byte[] Bytes, string FileName)?> RenderVersionPdfAsync(
+        Guid versionId,
+        CancellationToken cancellationToken)
+    {
+        var version = await db.ProposalVersions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
+        if (version is null) return null;
+        var snapshot = JsonSerializer.Deserialize<ProposalVersionSnapshot>(version.SnapshotJson, SnapshotJsonOptions)
+            ?? throw new InvalidOperationException("Stored proposal version snapshot is invalid.");
+        var bytes = ProposalPdfRenderer.Render(snapshot);
+        return (bytes, $"{version.PublicCode}.pdf");
+    }
+
     public async Task<IssuedVersionResult?> IssueVersionAsync(
         Guid proposalId,
         Guid actorId,

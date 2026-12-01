@@ -78,6 +78,13 @@ public static class ProposalEndpoints
             var version = await service.GetVersionAsync(versionId, cancellationToken);
             return version is null ? Results.NotFound() : Results.Ok(version);
         });
+        versions.MapGet("/pdf", async (Guid versionId, ProposalService service, CancellationToken cancellationToken) =>
+        {
+            var rendered = await service.RenderVersionPdfAsync(versionId, cancellationToken);
+            return rendered is null
+                ? Results.NotFound()
+                : Results.File(rendered.Value.Bytes, "application/pdf", rendered.Value.FileName);
+        });
     }
 
     private static async Task<IResult> SaveAsync(Func<Task<ProposalView?>> save, Func<ProposalView, IResult> response)
