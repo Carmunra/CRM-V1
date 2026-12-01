@@ -1,0 +1,54 @@
+using Renaissance.Api.Auth;
+
+namespace Renaissance.Api.Catalog;
+
+public static class CatalogEndpoints
+{
+    public static void MapCatalogEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var catalog = endpoints.MapGroup("/api/catalog/products");
+
+        catalog.MapGet("", async (CatalogService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.ListAsync(cancellationToken)))
+            .RequireAuthorization(AuthorizationPolicies.Sales);
+
+        catalog.MapGet("/{id:guid}", async (Guid id, CatalogService service, CancellationToken cancellationToken) =>
+        {
+            var product = await service.GetAsync(id, cancellationToken);
+            return product is null ? Results.NotFound() : Results.Ok(product);
+        }).RequireAuthorization(AuthorizationPolicies.Sales);
+
+        catalog.MapPost("", async (
+            SaveCatalogProductRequest request,
+            CatalogService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var created = await service.CreateAsync(request, cancellationToken);
+                return Results.Created($"/api/catalog/products/{created.Id}", created);
+            }
+            catch (CatalogValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.CommercialManager);
+
+        catalog.MapPut("/{id:guid}", async (
+            Guid id,
+            SaveCatalogProductRequest request,
+            CatalogService service,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await service.UpdateAsync(id, request, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (CatalogValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.CommercialManager);
+    }
+}

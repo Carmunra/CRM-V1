@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Catalog;
+using Renaissance.Api.Proposals;
 
 namespace Renaissance.Api.Data;
 
@@ -12,6 +14,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityStageEvent> OpportunityStageEvents => Set<OpportunityStageEvent>();
     public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
+    public DbSet<CatalogProduct> CatalogProducts => Set<CatalogProduct>();
+    public DbSet<Proposal> Proposals => Set<Proposal>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -250,6 +254,68 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(opportunity => opportunity.ClientId);
             entity.HasIndex(opportunity => opportunity.ResponsibleUserId);
             entity.HasIndex(opportunity => new { opportunity.Stage, opportunity.CreatedAt });
+        });
+
+        modelBuilder.Entity<CatalogProduct>(entity =>
+        {
+            entity.ToTable("catalogo_produtos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
+            });
+            entity.HasKey(product => product.Id);
+            entity.Property(product => product.Id).HasColumnName("id");
+            entity.Property(product => product.Name).HasColumnName("nome").HasMaxLength(240).IsRequired();
+            entity.Property(product => product.ReferencePrice).HasColumnName("preco_referencia").HasPrecision(18, 2);
+            entity.Property(product => product.MinimumPrice).HasColumnName("preco_minimo").HasPrecision(18, 2);
+            entity.Property(product => product.CreatedAt).HasColumnName("criado_em");
+            entity.Property(product => product.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasIndex(product => product.Name);
+        });
+
+        modelBuilder.Entity<Proposal>(entity =>
+        {
+            entity.ToTable("propostas", "comercial", table =>
+                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'"));
+            entity.HasKey(proposal => proposal.Id);
+            entity.Property(proposal => proposal.Id).HasColumnName("id");
+            entity.Property(proposal => proposal.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(proposal => proposal.ResponsibleUserId).HasColumnName("vendedor_id");
+            entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
+            entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
+            entity.Property(proposal => proposal.PendingApproval).HasColumnName("aprovacao_pendente").HasDefaultValue(false);
+            entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
+            entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ResponsibleUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(proposal => proposal.Items).WithOne().HasForeignKey(item => item.ProposalId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProposalItem>(entity =>
+        {
+            entity.ToTable("proposta_itens", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
+                table.HasCheckConstraint("ck_proposta_itens_preco", "preco_unitario > 0");
+                table.HasCheckConstraint("ck_proposta_itens_preco_minimo", "preco_minimo_avaliado IS NULL OR preco_minimo_avaliado > 0");
+                table.HasCheckConstraint("ck_proposta_itens_catalogo_piso",
+                    "(catalogo_produto_id IS NULL AND preco_minimo_avaliado IS NULL) OR (catalogo_produto_id IS NOT NULL AND preco_minimo_avaliado IS NOT NULL)");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.ProposalId).HasColumnName("proposta_id");
+            entity.Property(item => item.CatalogProductId).HasColumnName("catalogo_produto_id");
+            entity.Property(item => item.Description).HasColumnName("descricao").HasMaxLength(240);
+            entity.Property(item => item.Quantity).HasColumnName("quantidade");
+            entity.Property(item => item.UnitPrice).HasColumnName("preco_unitario").HasPrecision(18, 2);
+            entity.Property(item => item.EvaluatedMinimumPrice).HasColumnName("preco_minimo_avaliado").HasPrecision(18, 2);
+            entity.Property(item => item.Position).HasColumnName("posicao");
+            entity.HasOne<CatalogProduct>().WithMany().HasForeignKey(item => item.CatalogProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

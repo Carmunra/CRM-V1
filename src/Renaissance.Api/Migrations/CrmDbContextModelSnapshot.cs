@@ -23,6 +23,51 @@ namespace Renaissance.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Renaissance.Api.Catalog.CatalogProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<decimal>("MinimumPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preco_minimo");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("nome");
+
+                    b.Property<decimal>("ReferencePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preco_referencia");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.ToTable("catalogo_produtos", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -496,6 +541,117 @@ namespace Renaissance.Api.Migrations
                     b.ToTable("usuarios", "core");
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moeda");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<bool>("PendingApproval")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("aprovacao_pendente");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendedor_id");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revisao");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("ResponsibleUserId");
+
+                    b.ToTable("propostas", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CatalogProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalogo_produto_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("descricao");
+
+                    b.Property<decimal?>("EvaluatedMinimumPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preco_minimo_avaliado");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("posicao");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preco_unitario");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CatalogProductId");
+
+                    b.HasIndex("ProposalId");
+
+                    b.ToTable("proposta_itens", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposta_itens_catalogo_piso", "(catalogo_produto_id IS NULL AND preco_minimo_avaliado IS NULL) OR (catalogo_produto_id IS NOT NULL AND preco_minimo_avaliado IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_proposta_itens_preco", "preco_unitario > 0");
+
+                            t.HasCheckConstraint("ck_proposta_itens_preco_minimo", "preco_minimo_avaliado IS NULL OR preco_minimo_avaliado > 0");
+
+                            t.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.AuditLog", b =>
                 {
                     b.HasOne("Renaissance.Api.Data.User", "User")
@@ -572,6 +728,40 @@ namespace Renaissance.Api.Migrations
                     b.Navigation("Opportunity");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalItem", b =>
+                {
+                    b.HasOne("Renaissance.Api.Catalog.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogProductId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renaissance.Api.Proposals.Proposal", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

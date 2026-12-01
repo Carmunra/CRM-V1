@@ -28,7 +28,8 @@
     .workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
     .panel { padding: 22px; background: white; border: 1px solid #e2e7ec; border-radius: 12px; box-shadow: 0 4px 14px #17212b08; }
     .panel h2 { margin: 0 0 16px; font-size: 1.15rem; }
-    #client-form { display: grid; gap: 12px; }
+    #client-form, #catalog-form { display: grid; gap: 12px; }
+    .workspace.single-column { grid-template-columns: 1fr; }
     .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .form-actions { display: flex; gap: 8px; }
     .secondary { background: #e8edf1; color: #263746; }
@@ -96,6 +97,7 @@
       <nav id="sales-tabs" class="sales-tabs" aria-label="Área comercial" hidden>
         <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">Clientes</button>
         <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">Funil</button>
+        <button id="catalog-tab" type="button" aria-controls="catalog-workspace" aria-selected="false">Catálogo</button>
       </nav>
       <div id="workspace" class="workspace">
         <section class="panel" aria-labelledby="form-title">
@@ -205,6 +207,37 @@
           </div>
         </section>
       </section>
+      <section id="catalog-workspace" class="workspace" aria-label="Catálogo comercial" hidden>
+        <section id="catalog-form-panel" class="panel" aria-labelledby="catalog-form-title" hidden>
+          <h2 id="catalog-form-title">Novo produto</h2>
+          <form id="catalog-form">
+            <label>Nome / descritivo<input name="name" required maxlength="240" placeholder="Ex.: Botulax 100U"></label>
+            <div class="grid-two">
+              <label>Preço de referência (USD)<input name="referencePrice" type="number" min="0.01" step="0.01" required></label>
+              <label>Preço mínimo (USD)<input name="minimumPrice" type="number" min="0.01" step="0.01" required></label>
+            </div>
+            <p id="catalog-form-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button id="save-catalog-product" type="submit">Cadastrar produto</button>
+              <button id="cancel-catalog-edit" class="secondary" type="button" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="catalog-title">
+          <div class="directory-head">
+            <div><h2 id="catalog-title">Catálogo comercial</h2><p class="muted">Preços de referência e mínimo em USD</p></div>
+            <button id="refresh-catalog" class="secondary" type="button">Atualizar</button>
+          </div>
+          <p id="catalog-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Produto</th><th>Preço de referência</th><th>Preço mínimo</th><th id="catalog-actions-head" hidden></th></tr></thead>
+              <tbody id="catalog-rows"></tbody>
+            </table>
+            <p id="catalog-empty" class="muted" hidden>Nenhum produto cadastrado no catálogo.</p>
+          </div>
+        </section>
+      </section>
       <dialog id="pause-dialog" aria-labelledby="pause-dialog-title">
         <form id="pause-form">
           <h2 id="pause-dialog-title">Pausar oportunidade</h2>
@@ -226,6 +259,21 @@
       <dialog id="opportunity-details-dialog" aria-labelledby="opportunity-details-title">
         <div class="directory-head"><div><h2 id="opportunity-details-title">Detalhes da oportunidade</h2><p id="opportunity-details-summary" class="muted"></p></div><button id="close-opportunity-details" class="secondary" type="button">Fechar</button></div>
         <p id="opportunity-details-notice" class="notice" role="status" aria-live="polite"></p>
+        <section id="opportunity-proposals" aria-labelledby="proposals-title" hidden>
+          <h3 id="proposals-title">Propostas</h3>
+          <label>Rascunho<select id="proposal-select"></select></label>
+          <p id="proposal-approval-badge" class="badge" hidden>Pendente de aprovação da gerência comercial</p>
+          <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
+          <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
+          <form id="proposal-form">
+            <div id="proposal-items"></div>
+            <div class="actions">
+              <button type="button" class="secondary" id="add-proposal-item">Adicionar item</button>
+              <button type="submit" id="save-proposal">Salvar rascunho</button>
+            </div>
+          </form>
+          <p id="proposal-total"></p>
+        </section>
         <form id="interaction-form">
           <h3>Registrar contato</h3>
           <label>Canal<select name="channel" required><option value="">Selecione</option><option value="Email">E-mail</option><option value="Phone">Telefone</option><option value="WhatsApp">WhatsApp</option><option value="LinkedIn">LinkedIn</option><option value="Meeting">Reunião</option><option value="Other">Outros</option></select></label>
@@ -251,6 +299,21 @@
     const closeDialog = document.querySelector('#close-dialog');
     const interactionForm = document.querySelector('#interaction-form');
     const detailsDialog = document.querySelector('#opportunity-details-dialog');
+    const proposalSection = document.querySelector('#opportunity-proposals');
+    const proposalSelect = document.querySelector('#proposal-select');
+    const proposalNotice = document.querySelector('#proposal-notice');
+    const proposalForm = document.querySelector('#proposal-form');
+    const proposalItems = document.querySelector('#proposal-items');
+    const reloadProposal = document.querySelector('#reload-proposal');
+    const catalogForm = document.querySelector('#catalog-form');
+    const catalogFormNotice = document.querySelector('#catalog-form-notice');
+    const catalogRows = document.querySelector('#catalog-rows');
+    const catalogEmpty = document.querySelector('#catalog-empty');
+    const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
+    let proposalDrafts = [];
+    let proposalOpportunity = null;
+    let catalogProducts = [];
+    let editingCatalogId = null;
     const rows = document.querySelector('#client-rows');
     const empty = document.querySelector('#empty');
     let csrfToken = '';
@@ -280,6 +343,7 @@
         workspace.hidden = true;
         salesTabs.hidden = true;
         document.querySelector('#opportunity-workspace').hidden = true;
+        document.querySelector('#catalog-workspace').hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'O diretório de clientes está disponível para usuários ativos do departamento VENDAS.';
         return;
@@ -290,6 +354,8 @@
       await loadSalesUsers();
       await loadClients();
       await loadOpportunitySalesUsers();
+      resetCatalogForm();
+      await loadCatalog();
       await selectSalesView('pipeline');
     }
 
@@ -528,6 +594,8 @@
     async function openOpportunityDetails(id) {
       interactionForm.reset();
       interactionForm.dataset.opportunityId = id;
+      proposalSection.hidden = true;
+      proposalOpportunity = null;
       document.querySelector('#opportunity-details-notice').textContent = '';
       detailsDialog.showModal();
       await loadOpportunityDetails(id);
@@ -545,14 +613,198 @@
           throw new Error('Não foi possível carregar os detalhes e o histórico.');
         const opportunity = await opportunityResponse.json();
         const timeline = await timelineResponse.json();
+        if (interactionForm.dataset.opportunityId !== id) return;
         document.querySelector('#opportunity-details-summary').textContent =
           `${opportunity.clientName} · ${opportunity.title} · ${opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
         interactionForm.hidden = ['Won', 'Closed'].includes(opportunity.stage);
         renderOpportunityTimeline(timeline);
+        if (proposalOpportunity?.id !== opportunity.id) await loadProposals(opportunity);
       } catch (error) {
         notice.textContent = error.message || 'Não foi possível carregar os detalhes e o histórico.';
       }
     }
+
+    async function loadProposals(opportunity, selectedId = '') {
+      proposalOpportunity = opportunity;
+      proposalSection.hidden = false;
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      proposalSelect.disabled = true;
+      proposalForm.hidden = true;
+      document.querySelector('#proposal-total').textContent = '';
+      try {
+        const [response] = await Promise.all([
+          fetch(`/api/opportunities/${opportunity.id}/proposals`),
+          loadCatalog()
+        ]);
+        if (!response.ok) throw new Error('Não foi possível carregar os rascunhos.');
+        const drafts = await response.json();
+        if (proposalOpportunity !== opportunity) return;
+        proposalDrafts = drafts;
+        const canCreate = currentUser.isGlobalMaster || currentUser.id === opportunity.responsibleUserId;
+        proposalSelect.replaceChildren();
+        if (canCreate) proposalSelect.add(new Option('Novo rascunho', ''));
+        for (const draft of drafts) {
+          const pendingLabel = draft.pendingApproval ? ' · Pendente de aprovação' : '';
+          proposalSelect.add(new Option(`Rascunho ${draft.id.slice(0, 8)} · ${proposalMoney.format(draft.total)}${pendingLabel}`, draft.id));
+        }
+        if (selectedId) proposalSelect.value = selectedId;
+        proposalSelect.disabled = proposalSelect.options.length === 0;
+        renderProposal();
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      }
+    }
+
+    function addProposalItem(item, editable) {
+      const row = document.createElement('fieldset');
+      row.dataset.itemId = item?.id ?? '';
+      const productLabel = document.createElement('label');
+      productLabel.textContent = 'Produto do catálogo (opcional)';
+      const productSelect = document.createElement('select');
+      productSelect.name = 'catalogProductId';
+      productSelect.disabled = !editable;
+      productSelect.add(new Option('Item livre', ''));
+      for (const product of catalogProducts) {
+        productSelect.add(new Option(
+          `${product.name} · ref. ${proposalMoney.format(product.referencePrice)} · mín. ${proposalMoney.format(product.minimumPrice)}`,
+          product.id));
+      }
+      if (item?.catalogProductId && !catalogProducts.some(product => product.id === item.catalogProductId)) {
+        productSelect.add(new Option(item.description || 'Produto cadastrado', item.catalogProductId));
+      }
+      productSelect.value = item?.catalogProductId ?? '';
+      productLabel.append(productSelect);
+      row.append(productLabel);
+
+      const floorHint = document.createElement('p');
+      floorHint.className = 'muted';
+      const updateFloorHint = (minimumPrice) => {
+        floorHint.textContent = minimumPrice != null ? `Preço mínimo de referência: ${proposalMoney.format(minimumPrice)}` : '';
+        floorHint.hidden = minimumPrice == null;
+      };
+      updateFloorHint(item?.evaluatedMinimumPrice ?? null);
+
+      for (const [name, title, type, value] of [
+        ['description', 'Descrição', 'text', item?.description ?? ''],
+        ['quantity', 'Quantidade', 'number', item?.quantity ?? 1],
+        ['unitPrice', 'Preço unitário em USD', 'number', item?.unitPrice ?? '']
+      ]) {
+        const label = document.createElement('label');
+        label.textContent = title;
+        const input = document.createElement('input');
+        input.name = name;
+        input.type = type;
+        input.value = value;
+        input.readOnly = !editable;
+        input.required = true;
+        if (name === 'description') input.maxLength = 240;
+        if (name === 'quantity') input.min = '1';
+        if (name === 'unitPrice') {
+          input.min = '0.01';
+          input.step = '0.01';
+        }
+        label.append(input);
+        row.append(label);
+      }
+      row.append(floorHint);
+
+      productSelect.addEventListener('change', () => {
+        const selected = catalogProducts.find(product => product.id === productSelect.value);
+        if (!selected) {
+          updateFloorHint(null);
+          return;
+        }
+        row.querySelector('[name="description"]').value = selected.name;
+        row.querySelector('[name="unitPrice"]').value = selected.referencePrice;
+        updateFloorHint(selected.minimumPrice);
+      });
+
+      if (editable) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary';
+        remove.textContent = 'Remover item';
+        remove.addEventListener('click', () => row.remove());
+        row.append(remove);
+      }
+      proposalItems.append(row);
+    }
+
+    function renderProposal() {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      const editable = currentUser.isGlobalMaster || currentUser.id ===
+        (draft?.responsibleUserId ?? proposalOpportunity.responsibleUserId) ||
+        (!!draft && currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL');
+      proposalItems.replaceChildren();
+      proposalForm.hidden = !draft && !editable;
+      document.querySelector('#proposal-approval-badge').hidden = !draft?.pendingApproval;
+      document.querySelector('#add-proposal-item').hidden = !editable;
+      document.querySelector('#save-proposal').hidden = !editable;
+      if (draft) {
+        for (const item of draft.items) addProposalItem(item, editable);
+      } else if (editable) {
+        addProposalItem(null, true);
+      }
+      document.querySelector('#proposal-total').textContent = draft ? `Total salvo: ${proposalMoney.format(draft.total)}` : '';
+      if (proposalForm.hidden) proposalNotice.textContent = 'Nenhum rascunho nesta oportunidade.';
+    }
+
+    proposalSelect.addEventListener('change', () => {
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      renderProposal();
+    });
+    reloadProposal.addEventListener('click', () => loadProposals(proposalOpportunity, proposalSelect.value));
+    document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
+    proposalForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
+      const save = document.querySelector('#save-proposal');
+      const items = [...proposalItems.children].map(row => ({
+        id: row.dataset.itemId || null,
+        catalogProductId: row.querySelector('[name="catalogProductId"]').value || null,
+        description: row.querySelector('[name="description"]').value,
+        quantity: Number(row.querySelector('[name="quantity"]').value),
+        unitPrice: row.querySelector('[name="unitPrice"]').value === '' ? null : Number(row.querySelector('[name="unitPrice"]').value)
+      }));
+      proposalSelect.disabled = true;
+      save.disabled = true;
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      try {
+        const response = await fetch(id ? `/api/proposals/${id}` : `/api/opportunities/${opportunity.id}/proposals`, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ items, revision: draft?.revision })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível salvar o rascunho.');
+        const index = proposalDrafts.findIndex(draft => draft.id === payload.id);
+        if (index === -1) {
+          proposalDrafts.unshift(payload);
+          proposalSelect.add(new Option('', payload.id), 1);
+        } else {
+          proposalDrafts[index] = payload;
+        }
+        proposalSelect.value = payload.id;
+        const pendingLabel = payload.pendingApproval ? ' · Pendente de aprovação' : '';
+        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}${pendingLabel}`;
+        renderProposal();
+        proposalNotice.textContent = payload.pendingApproval
+          ? 'Rascunho salvo como pendente de aprovação da gerência comercial.'
+          : 'Rascunho salvo.';
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      } finally {
+        if (proposalOpportunity === opportunity) proposalSelect.disabled = false;
+        save.disabled = false;
+      }
+    });
 
     function renderOpportunityTimeline(items) {
       const list = document.querySelector('#opportunity-timeline');
@@ -661,13 +913,90 @@
         button.disabled = false;
       }
     }
+    function canManageCatalog() {
+      return Boolean(currentUser?.isGlobalMaster ||
+        (currentUser?.department === 'VENDAS' && currentUser?.profile === 'GERENTE_COMERCIAL'));
+    }
+
+    async function loadCatalog() {
+      const notice = document.querySelector('#catalog-notice');
+      notice.textContent = '';
+      const response = await fetch('/api/catalog/products');
+      if (!response.ok) {
+        notice.textContent = response.status === 403
+          ? 'O catálogo está disponível para usuários do departamento VENDAS.'
+          : 'Não foi possível carregar o catálogo.';
+        return;
+      }
+      catalogProducts = await response.json();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const manager = canManageCatalog();
+      const workspace = document.querySelector('#catalog-workspace');
+      workspace.classList.toggle('single-column', !manager);
+      document.querySelector('#catalog-form-panel').hidden = !manager;
+      document.querySelector('#catalog-actions-head').hidden = !manager;
+      catalogRows.replaceChildren();
+      for (const product of catalogProducts) {
+        const row = document.createElement('tr');
+        const name = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = product.name;
+        name.append(strong);
+        const reference = document.createElement('td');
+        reference.textContent = proposalMoney.format(product.referencePrice);
+        const minimum = document.createElement('td');
+        minimum.textContent = proposalMoney.format(product.minimumPrice);
+        row.append(name, reference, minimum);
+        if (manager) {
+          const actions = document.createElement('td');
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.textContent = 'Editar';
+          edit.addEventListener('click', () => beginCatalogEdit(product));
+          actions.append(edit);
+          row.append(actions);
+        }
+        catalogRows.append(row);
+      }
+      catalogEmpty.hidden = catalogProducts.length > 0;
+    }
+
+    function beginCatalogEdit(product) {
+      editingCatalogId = product.id;
+      document.querySelector('#catalog-form-title').textContent = 'Editar produto';
+      document.querySelector('#save-catalog-product').textContent = 'Salvar alterações';
+      document.querySelector('#cancel-catalog-edit').hidden = false;
+      catalogForm.elements.namedItem('name').value = product.name;
+      catalogForm.elements.namedItem('referencePrice').value = product.referencePrice;
+      catalogForm.elements.namedItem('minimumPrice').value = product.minimumPrice;
+      catalogFormNotice.textContent = `Editando ${product.name}.`;
+      catalogForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetCatalogForm() {
+      editingCatalogId = null;
+      catalogForm.reset();
+      document.querySelector('#catalog-form-title').textContent = 'Novo produto';
+      document.querySelector('#save-catalog-product').textContent = 'Cadastrar produto';
+      document.querySelector('#cancel-catalog-edit').hidden = true;
+      catalogFormNotice.textContent = '';
+    }
+
     async function selectSalesView(view) {
+      const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
-      document.querySelector('#workspace').hidden = showPipeline;
+      const showCatalog = view === 'catalog';
+      document.querySelector('#workspace').hidden = !showClients;
       document.querySelector('#opportunity-workspace').hidden = !showPipeline;
-      document.querySelector('#clients-tab').setAttribute('aria-selected', String(!showPipeline));
+      document.querySelector('#catalog-workspace').hidden = !showCatalog;
+      document.querySelector('#clients-tab').setAttribute('aria-selected', String(showClients));
       document.querySelector('#pipeline-tab').setAttribute('aria-selected', String(showPipeline));
+      document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       if (showPipeline) await loadOpportunities();
+      if (showCatalog) await loadCatalog();
     }
 
     function renderClients() {
@@ -887,6 +1216,38 @@
     document.querySelector('#close-opportunity-details').addEventListener('click', () => detailsDialog.close());
     document.querySelector('#clients-tab').addEventListener('click', () => selectSalesView('clients'));
     document.querySelector('#pipeline-tab').addEventListener('click', () => selectSalesView('pipeline'));
+    document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
+    document.querySelector('#refresh-catalog').addEventListener('click', loadCatalog);
+    document.querySelector('#cancel-catalog-edit').addEventListener('click', resetCatalogForm);
+    catalogForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      catalogFormNotice.textContent = '';
+      const button = document.querySelector('#save-catalog-product');
+      button.disabled = true;
+      const data = new FormData(catalogForm);
+      const payload = {
+        name: String(data.get('name') ?? ''),
+        referencePrice: Number(data.get('referencePrice')),
+        minimumPrice: Number(data.get('minimumPrice'))
+      };
+      const wasEditing = Boolean(editingCatalogId);
+      try {
+        const response = await fetch(editingCatalogId ? `/api/catalog/products/${editingCatalogId}` : '/api/catalog/products', {
+          method: editingCatalogId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar o produto.');
+        resetCatalogForm();
+        document.querySelector('#catalog-notice').textContent = wasEditing ? 'Produto atualizado.' : 'Produto cadastrado.';
+        await loadCatalog();
+      } catch (error) {
+        catalogFormNotice.textContent = error.message || 'Não foi possível salvar o produto.';
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.querySelector('#refresh-opportunities').addEventListener('click', loadOpportunities);
     document.querySelector('#pipeline-filter-form').addEventListener('submit', event => {
       event.preventDefault();
@@ -922,6 +1283,8 @@
         dashboard.hidden = true;
         loginPanel.hidden = false;
         resetClientForm();
+        resetCatalogForm();
+        catalogProducts = [];
         loginNotice.textContent = 'Você saiu da sua conta.';
         const csrf = await fetch('/api/auth/login-csrf');
         if (csrf.ok) csrfToken = (await csrf.json()).csrfToken;
