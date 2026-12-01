@@ -321,9 +321,15 @@
             <div class="actions">
               <button type="button" class="secondary" id="add-proposal-item">Adicionar item</button>
               <button type="submit" id="save-proposal">Salvar rascunho</button>
+              <button type="button" id="issue-proposal-version" hidden>Emitir nova versão</button>
             </div>
           </form>
           <p id="proposal-total"></p>
+          <section id="proposal-versions-section" aria-labelledby="proposal-versions-title" hidden>
+            <h4 id="proposal-versions-title">Versões emitidas</h4>
+            <p id="proposal-versions-empty" class="muted" hidden>Nenhuma versão emitida para este rascunho.</p>
+            <ol id="proposal-versions-list" class="timeline"></ol>
+          </section>
         </section>
         <form id="interaction-form">
           <h3>Registrar contato</h3>
@@ -851,10 +857,14 @@
       if (!canDecideApproval) approvalForm.reset();
       document.querySelector('#add-proposal-item').hidden = !editable;
       document.querySelector('#save-proposal').hidden = !editable;
+      const issueButton = document.querySelector('#issue-proposal-version');
+      issueButton.hidden = !(draft && editable && !draft.pendingApproval);
       if (draft) {
         for (const item of draft.items) addProposalItem(item, editable);
-      } else if (editable) {
-        addProposalItem(null, true);
+        loadProposalVersions(draft.id);
+      } else {
+        document.querySelector('#proposal-versions-section').hidden = true;
+        if (editable) addProposalItem(null, true);
       }
       const discountInput = proposalForm.elements.namedItem('discountAmount');
       const freightInput = proposalForm.elements.namedItem('freightAmount');
@@ -919,6 +929,60 @@
     }
     document.querySelector('#approve-proposal-price').addEventListener('click', () => submitProposalApproval('Approved'));
     document.querySelector('#reject-proposal-price').addEventListener('click', () => submitProposalApproval('Rejected'));
+
+    async function loadProposalVersions(proposalId) {
+      const section = document.querySelector('#proposal-versions-section');
+      const list = document.querySelector('#proposal-versions-list');
+      const emptyMessage = document.querySelector('#proposal-versions-empty');
+      section.hidden = false;
+      list.replaceChildren();
+      emptyMessage.hidden = true;
+      const response = await fetch(`/api/proposals/${proposalId}/versions`);
+      if (!response.ok) return;
+      const versions = await response.json();
+      if (proposalSelect.value !== proposalId) return;
+      emptyMessage.hidden = versions.length > 0;
+      for (const version of versions) {
+        const entry = document.createElement('li');
+        const heading = document.createElement('strong');
+        const issuedAt = new Date(version.issuedAt).toLocaleString('pt-BR');
+        heading.textContent = `v${version.versionNumber} · ${version.publicCode} · ${proposalMoney.format(version.total)} (${version.language})`;
+        const meta = document.createElement('p');
+        meta.className = 'muted';
+        meta.textContent = `Emitida por ${version.issuedByName} em ${issuedAt} · Cliente congelado: ${version.snapshot.client.companyName} · Emitente: ${version.snapshot.issuer.legalName}`;
+        entry.append(heading, meta);
+        list.append(entry);
+      }
+    }
+
+    document.querySelector('#issue-proposal-version').addEventListener('click', async () => {
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
+      if (!draft) return;
+      const button = document.querySelector('#issue-proposal-version');
+      button.disabled = true;
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      try {
+        const idempotencyKey = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${draft.id}-${draft.revision}-${Date.now()}`;
+        const response = await fetch(`/api/proposals/${draft.id}/versions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ revision: draft.revision, idempotencyKey })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível emitir a versão da proposta.');
+        proposalNotice.textContent = `Versão v${payload.versionNumber} emitida (${payload.publicCode}).`;
+        await loadProposalVersions(draft.id);
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
     proposalForm.addEventListener('submit', async event => {
       event.preventDefault();

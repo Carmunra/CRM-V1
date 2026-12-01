@@ -41,3 +41,22 @@ public sealed class ProposalItem
     public decimal? EvaluatedMinimumPrice { get; set; }
     public int Position { get; set; }
 }
+
+public sealed class ProposalVersion
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProposalId { get; set; }
+    public int VersionNumber { get; set; }
+    public required string PublicCode { get; set; }
+    public int DraftRevision { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string Language { get; set; } = "PT";
+    public decimal Subtotal { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal FreightAmount { get; set; }
+    public decimal Total { get; set; }
+    public required string SnapshotJson { get; set; }
+    public Guid IssuedByUserId { get; set; }
+    public DateTimeOffset IssuedAt { get; set; } = DateTimeOffset.UtcNow;
+}

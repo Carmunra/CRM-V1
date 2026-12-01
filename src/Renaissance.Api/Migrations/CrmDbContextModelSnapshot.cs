@@ -714,6 +714,116 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moeda");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("desconto_usd");
+
+                    b.Property<int>("DraftRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revisao_rascunho");
+
+                    b.Property<decimal>("FreightAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("frete_usd");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("chave_idempotencia");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emitida_em");
+
+                    b.Property<Guid>("IssuedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("emitida_por_id");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("idioma");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_id");
+
+                    b.Property<string>("PublicCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("codigo_publico");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_versao");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedByUserId");
+
+                    b.HasIndex("PublicCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_codigo_publico");
+
+                    b.HasIndex("ProposalId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_idempotencia")
+                        .HasFilter("chave_idempotencia IS NOT NULL");
+
+                    b.HasIndex("ProposalId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proposta_versoes_proposta_numero");
+
+                    b.ToTable("proposta_versoes", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposta_versoes_desconto", "desconto_usd >= 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_frete", "frete_usd >= 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_idioma", "idioma IN ('PT', 'EN', 'ES')");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_moeda", "moeda = 'USD'");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_numero", "numero_versao > 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_subtotal", "subtotal > 0");
+
+                            t.HasCheckConstraint("ck_proposta_versoes_total", "total >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.AuditLog", b =>
                 {
                     b.HasOne("Renaissance.Api.Data.User", "User")
@@ -823,6 +933,21 @@ namespace Renaissance.Api.Migrations
                         .WithMany("Items")
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalVersion", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

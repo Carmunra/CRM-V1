@@ -361,6 +361,192 @@ public sealed class ProposalApiTests
         Assert.Equal(JsonValueKind.Null, invalidated.GetProperty("approvalNotes").ValueKind);
     }
 
+    [Fact]
+    public async Task Issued_proposal_versions_freeze_snapshots_block_unapproved_drafts_and_prevent_duplicates()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var otherSeller = await factory.AddSalesUserAsync("version.other@example.test", UserProfiles.Commercial);
+        var manager = await factory.AddSalesUserAsync("version.manager@example.test", UserProfiles.CommercialManager);
+        var master = await factory.AddMasterUserAsync("version.master@example.test");
+        using var ownerClient = factory.CreateClient();
+        using var otherClient = factory.CreateClient();
+        using var managerClient = factory.CreateClient();
+        using var masterClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(otherClient, otherSeller.Email);
+        await LoginAsync(managerClient, manager.Email);
+        await LoginAsync(masterClient, master.Email);
+
+        using var productResponse = await managerClient.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Filler HA 1ml",
+            referencePrice = 50.00m,
+            minimumPrice = 40.00m
+        });
+        Assert.Equal(HttpStatusCode.Created, productResponse.StatusCode);
+        var productId = (await productResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using var created = await ownerClient.PostAsJsonAsync($"/api/opportunities/{opportunity.Id}/proposals", new
+        {
+            items = new[]
+            {
+                new { catalogProductId = (Guid?)productId, description = "Filler HA 1ml", quantity = 2, unitPrice = 35.00m }
+            },
+            discountAmount = 5.00m,
+            freightAmount = 15.00m,
+            validUntil = "2026-12-20",
+            commercialTerms = "Pagamento antecipado",
+            language = "PT"
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        var itemId = Assert.Single(draft.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var revision = draft.GetProperty("revision").GetInt32();
+
+        var versionsRoute = $"/api/proposals/{proposalId}/versions";
+        using var blockedUnapproved = await ownerClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision,
+            idempotencyKey = "blocked-unapproved"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, blockedUnapproved.StatusCode);
+
+        using var approved = await managerClient.PostAsJsonAsync($"/api/proposals/{proposalId}/approval", new
+        {
+            decision = "Approved",
+            notes = "Aprovado para primeiro lote.",
+            revision
+        });
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var approvedRevision = (await approved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt32();
+
+        using var missingIssuer = await ownerClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision = approvedRevision,
+            idempotencyKey = "missing-issuer"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingIssuer.StatusCode);
+
+        using var saveIssuer = await masterClient.PutAsJsonAsync("/api/company-settings", new
+        {
+            legalName = "Renaissance Original LTDA",
+            tradeName = "Renaissance",
+            taxId = "11.111.111/0001-11",
+            address = "Rua Original 10",
+            phone = "+55 11 1111-1111",
+            contactEmail = "v1@renaissance.test"
+        });
+        Assert.Equal(HttpStatusCode.OK, saveIssuer.StatusCode);
+
+        using var otherDenied = await otherClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision = approvedRevision,
+            idempotencyKey = "other-seller"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, otherDenied.StatusCode);
+
+        using var emitV1 = await ownerClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision = approvedRevision,
+            idempotencyKey = "issue-v1-key"
+        });
+        Assert.Equal(HttpStatusCode.Created, emitV1.StatusCode);
+        var v1 = await emitV1.Content.ReadFromJsonAsync<JsonElement>();
+        var v1Id = v1.GetProperty("id").GetGuid();
+        Assert.Equal(1, v1.GetProperty("versionNumber").GetInt32());
+        Assert.Equal(80.00m, v1.GetProperty("total").GetDecimal());
+        Assert.Equal("PT", v1.GetProperty("language").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(v1.GetProperty("publicCode").GetString()));
+
+        using var replayV1 = await ownerClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision = approvedRevision,
+            idempotencyKey = "issue-v1-key"
+        });
+        Assert.Equal(HttpStatusCode.OK, replayV1.StatusCode);
+        var replayed = await replayV1.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(v1Id, replayed.GetProperty("id").GetGuid());
+        Assert.Equal(1, replayed.GetProperty("versionNumber").GetInt32());
+
+        using var updateIssuer = await masterClient.PutAsJsonAsync("/api/company-settings", new
+        {
+            legalName = "Renaissance Atualizada SA",
+            tradeName = "Renaissance V2",
+            taxId = "22.222.222/0001-22",
+            address = "Av. Nova 200",
+            phone = "+55 11 2222-2222",
+            contactEmail = "v2@renaissance.test"
+        });
+        Assert.Equal(HttpStatusCode.OK, updateIssuer.StatusCode);
+
+        using var updateClient = await ownerClient.PutAsJsonAsync($"/api/clients/{opportunity.ClientId}", new
+        {
+            companyName = "Cliente Renomeado V2",
+            contactName = "Contato V2",
+            contactEmail = "v2@example.test",
+            contactPhone = "+595999999999",
+            instagram = "https://instagram.com/v2",
+            website = "https://v2.example.test",
+            instagramFollowers = 500,
+            supplierType = "Clinic",
+            responsibleUserId = owner.Id
+        });
+        Assert.Equal(HttpStatusCode.OK, updateClient.StatusCode);
+
+        using var updateCatalog = await managerClient.PutAsJsonAsync($"/api/catalog/products/{productId}", new
+        {
+            name = "Filler HA 1ml Plus",
+            referencePrice = 60.00m,
+            minimumPrice = 50.00m
+        });
+        Assert.Equal(HttpStatusCode.OK, updateCatalog.StatusCode);
+
+        using var updateDraft = await ownerClient.PutAsJsonAsync($"/api/proposals/{proposalId}", new
+        {
+            revision = approvedRevision,
+            items = new[]
+            {
+                new { id = itemId, catalogProductId = (Guid?)productId, description = "Filler HA 1ml Plus", quantity = 3, unitPrice = 60.00m }
+            },
+            discountAmount = 10.00m,
+            freightAmount = 20.00m,
+            validUntil = "2026-12-31",
+            commercialTerms = "Condiciones V2",
+            language = "ES"
+        });
+        Assert.Equal(HttpStatusCode.OK, updateDraft.StatusCode);
+        var updatedRevision = (await updateDraft.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt32();
+
+        using var emitV2 = await ownerClient.PostAsJsonAsync(versionsRoute, new
+        {
+            revision = updatedRevision,
+            idempotencyKey = "issue-v2-key"
+        });
+        Assert.Equal(HttpStatusCode.Created, emitV2.StatusCode);
+        var v2 = await emitV2.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, v2.GetProperty("versionNumber").GetInt32());
+        Assert.Equal(190.00m, v2.GetProperty("total").GetDecimal());
+        Assert.Equal("ES", v2.GetProperty("language").GetString());
+
+        var list = await otherClient.GetFromJsonAsync<JsonElement>(versionsRoute);
+        Assert.Equal(2, list.GetArrayLength());
+
+        var fetchedV1 = await otherClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{v1Id}");
+        var v1Snapshot = fetchedV1.GetProperty("snapshot");
+        Assert.Equal("Renaissance Original LTDA", v1Snapshot.GetProperty("issuer").GetProperty("legalName").GetString());
+        Assert.Equal("Cliente de proposta", v1Snapshot.GetProperty("client").GetProperty("companyName").GetString());
+        Assert.Equal(80.00m, v1Snapshot.GetProperty("total").GetDecimal());
+        Assert.Equal(35.00m, Assert.Single(v1Snapshot.GetProperty("items").EnumerateArray()).GetProperty("unitPrice").GetDecimal());
+        Assert.Equal("Aprovado para primeiro lote.", v1Snapshot.GetProperty("approval").GetProperty("notes").GetString());
+
+        var v2Snapshot = v2.GetProperty("snapshot");
+        Assert.Equal("Renaissance Atualizada SA", v2Snapshot.GetProperty("issuer").GetProperty("legalName").GetString());
+        Assert.Equal("Cliente Renomeado V2", v2Snapshot.GetProperty("client").GetProperty("companyName").GetString());
+        Assert.Equal(190.00m, v2Snapshot.GetProperty("total").GetDecimal());
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));
@@ -443,6 +629,26 @@ public sealed class ProposalApiTests
                 Department = UserDepartments.Sales,
                 Profile = profile,
                 IsActive = true
+            };
+            user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user;
+        }
+
+        public async Task<User> AddMasterUserAsync(string email)
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+            var user = new User
+            {
+                Name = "Master Global",
+                Email = email,
+                PasswordHash = string.Empty,
+                Department = UserDepartments.Admin,
+                Profile = UserProfiles.Administrator,
+                IsActive = true,
+                IsGlobalMaster = true
             };
             user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
             db.Users.Add(user);

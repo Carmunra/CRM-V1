@@ -15,6 +15,81 @@ public sealed record SaveProposalRequest(
     string? Language = null);
 
 public sealed record ProposalApprovalRequest(string? Decision, string? Notes, int? Revision = null);
+public sealed record IssueProposalVersionRequest(int? Revision = null, string? IdempotencyKey = null);
+public sealed record ProposalIssuerSnapshot(
+    string LegalName,
+    string? TradeName,
+    string? TaxId,
+    string? StateRegistration,
+    string? Address,
+    string? Phone,
+    string? ContactEmail,
+    string? InternationalBankDetails,
+    string? LogoUrl);
+public sealed record ProposalClientSnapshot(
+    Guid Id,
+    string CompanyName,
+    string? Country,
+    string? TaxId,
+    string? BillingAddress,
+    string? ShippingAddress,
+    string ContactName,
+    string ContactEmail,
+    string ContactPhone);
+public sealed record ProposalOpportunitySnapshot(
+    Guid Id,
+    string Title,
+    string? DestinationCountry,
+    string ResponsibleUserName);
+public sealed record ProposalApprovalSnapshot(
+    string Status,
+    string? DecidedByName,
+    DateTimeOffset? DecidedAt,
+    string? Notes);
+public sealed record ProposalItemSnapshot(
+    Guid Id,
+    Guid? CatalogProductId,
+    string Description,
+    int Quantity,
+    decimal UnitPrice,
+    decimal LineTotal,
+    decimal? EvaluatedMinimumPrice);
+public sealed record ProposalVersionSnapshot(
+    int TemplateVersion,
+    string PublicCode,
+    int VersionNumber,
+    DateTimeOffset IssuedAt,
+    string IssuedByName,
+    string Currency,
+    string Language,
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal FreightAmount,
+    decimal Total,
+    DateOnly? ValidUntil,
+    string? CommercialTerms,
+    ProposalApprovalSnapshot Approval,
+    ProposalIssuerSnapshot Issuer,
+    ProposalClientSnapshot Client,
+    ProposalOpportunitySnapshot Opportunity,
+    IReadOnlyList<ProposalItemSnapshot> Items);
+public sealed record ProposalVersionView(
+    Guid Id,
+    Guid ProposalId,
+    int VersionNumber,
+    string PublicCode,
+    int DraftRevision,
+    string Currency,
+    string Language,
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal FreightAmount,
+    decimal Total,
+    Guid IssuedByUserId,
+    string IssuedByName,
+    DateTimeOffset IssuedAt,
+    ProposalVersionSnapshot Snapshot);
+public sealed record IssuedVersionResult(ProposalVersionView Version, bool IsNew);
 public sealed record ProposalItemInput(Guid? Id, string? Description, decimal Quantity, decimal? UnitPrice = null, Guid? CatalogProductId = null);
 public sealed record ProposalItemView(Guid Id, Guid? CatalogProductId, string Description, int Quantity, decimal UnitPrice, decimal? EvaluatedMinimumPrice);
 public sealed record ProposalView(
@@ -46,6 +121,7 @@ public sealed class ProposalService(CrmDbContext db)
 {
     private const decimal MaximumUnitPrice = 9_999_999_999_999_999.99m;
     private static readonly string[] SupportedLanguages = ["PT", "EN", "ES"];
+    private static readonly JsonSerializerOptions SnapshotJsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlyList<ProposalView>?> ListAsync(Guid opportunityId, CancellationToken cancellationToken)
     {
@@ -214,6 +290,232 @@ public sealed class ProposalService(CrmDbContext db)
             .SingleAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return ToView(proposal, clientId, new Dictionary<Guid, string> { [actorId] = approverName });
+    }
+
+    public async Task<IReadOnlyList<ProposalVersionView>?> ListVersionsAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.Proposals.AsNoTracking().AnyAsync(row => row.Id == proposalId, cancellationToken))
+            return null;
+
+        var versions = await db.ProposalVersions.AsNoTracking()
+            .Where(row => row.ProposalId == proposalId)
+            .OrderByDescending(row => row.VersionNumber)
+            .ToListAsync(cancellationToken);
+        var issuerNames = await LoadUserNamesAsync(versions.Select(row => row.IssuedByUserId), cancellationToken);
+        return versions.Select(row => ToVersionView(row, issuerNames)).ToArray();
+    }
+
+    public async Task<ProposalVersionView?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken)
+    {
+        var version = await db.ProposalVersions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
+        if (version is null) return null;
+        var issuerNames = await LoadUserNamesAsync([version.IssuedByUserId], cancellationToken);
+        return ToVersionView(version, issuerNames);
+    }
+
+    public async Task<IssuedVersionResult?> IssueVersionAsync(
+        Guid proposalId,
+        Guid actorId,
+        bool canEditOthers,
+        IssueProposalVersionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var proposal = await db.Proposals.AsNoTracking().Include(row => row.Items)
+            .SingleOrDefaultAsync(row => row.Id == proposalId, cancellationToken);
+        if (proposal is null) return null;
+        EnsureCanWrite(proposal.ResponsibleUserId, actorId, canEditOthers);
+
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? null : request.IdempotencyKey.Trim();
+        if (idempotencyKey?.Length > 100)
+            throw new ProposalValidationException("A chave de idempotência deve ter até 100 caracteres.");
+
+        if (idempotencyKey is not null)
+        {
+            var existingVersion = await db.ProposalVersions.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.ProposalId == proposal.Id && row.IdempotencyKey == idempotencyKey, cancellationToken);
+            if (existingVersion is not null)
+            {
+                var names = await LoadUserNamesAsync([existingVersion.IssuedByUserId], cancellationToken);
+                return new IssuedVersionResult(ToVersionView(existingVersion, names), IsNew: false);
+            }
+        }
+
+        if (request.Revision is null or <= 0)
+            throw new ProposalValidationException("Informe a revisão carregada antes de emitir a proposta.");
+        if (request.Revision != proposal.Revision)
+            throw new ProposalRevisionConflictException();
+
+        if (proposal.Items.Count == 0)
+            throw new ProposalValidationException("Inclua pelo menos um item antes de emitir a proposta.");
+
+        if (proposal.PendingApproval ||
+            (HasItemBelowFloor(proposal.Items) && proposal.ApprovalStatus != ProposalApprovalStatus.Approved))
+            throw new ProposalValidationException("A proposta possui item abaixo do preço mínimo e exige aprovação da gerência comercial antes da emissão.");
+
+        var company = await db.CompanySettings.AsNoTracking()
+            .OrderBy(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (company is null)
+            throw new ProposalValidationException("Configure os dados da empresa emitente antes de emitir uma proposta.");
+
+        var opportunity = await db.Opportunities.AsNoTracking()
+            .Include(item => item.Client)
+            .Include(item => item.ResponsibleUser)
+            .SingleAsync(item => item.Id == proposal.OpportunityId, cancellationToken);
+
+        var userIds = new List<Guid> { actorId };
+        if (proposal.ApprovalDecidedByUserId is { } approverId) userIds.Add(approverId);
+        var userNames = await LoadUserNamesAsync(userIds, cancellationToken);
+        var issuedByName = userNames.GetValueOrDefault(actorId, string.Empty);
+        var approverName = proposal.ApprovalDecidedByUserId is { } decidedId
+            ? userNames.GetValueOrDefault(decidedId)
+            : null;
+
+        var subtotal = ComputeSubtotal(proposal.Items);
+        var total = subtotal - proposal.DiscountAmount + proposal.FreightAmount;
+        if (proposal.DiscountAmount > subtotal || total < 0 || total > decimal.MaxValue / 100m)
+            throw new ProposalValidationException("Os valores da proposta são inválidos para emissão.");
+
+        var nextVersionNumber = (await db.ProposalVersions.AsNoTracking()
+            .Where(row => row.ProposalId == proposal.Id)
+            .MaxAsync(row => (int?)row.VersionNumber, cancellationToken) ?? 0) + 1;
+
+        var now = DateTimeOffset.UtcNow;
+        var publicCode = $"PROP-{now:yyyyMMdd}-{proposal.Id.ToString("N")[..8].ToUpperInvariant()}-v{nextVersionNumber}";
+        var orderedItems = proposal.Items.OrderBy(item => item.Position)
+            .Select(item => new ProposalItemSnapshot(
+                item.Id,
+                item.CatalogProductId,
+                item.Description,
+                item.Quantity,
+                item.UnitPrice,
+                item.Quantity * item.UnitPrice,
+                item.EvaluatedMinimumPrice))
+            .ToArray();
+
+        var snapshot = new ProposalVersionSnapshot(
+            TemplateVersion: 1,
+            PublicCode: publicCode,
+            VersionNumber: nextVersionNumber,
+            IssuedAt: now,
+            IssuedByName: issuedByName,
+            Currency: proposal.Currency,
+            Language: proposal.Language,
+            Subtotal: subtotal,
+            DiscountAmount: proposal.DiscountAmount,
+            FreightAmount: proposal.FreightAmount,
+            Total: total,
+            ValidUntil: proposal.ValidUntil,
+            CommercialTerms: proposal.CommercialTerms,
+            Approval: new ProposalApprovalSnapshot(
+                proposal.ApprovalStatus.ToString(),
+                approverName,
+                proposal.ApprovalDecidedAt,
+                proposal.ApprovalNotes),
+            Issuer: new ProposalIssuerSnapshot(
+                company.LegalName,
+                company.TradeName,
+                company.TaxId,
+                company.StateRegistration,
+                company.Address,
+                company.Phone,
+                company.ContactEmail,
+                company.InternationalBankDetails,
+                company.LogoUrl),
+            Client: new ProposalClientSnapshot(
+                opportunity.Client!.Id,
+                opportunity.Client.CompanyName,
+                opportunity.Client.Country,
+                opportunity.Client.TaxId,
+                opportunity.Client.BillingAddress,
+                opportunity.Client.ShippingAddress,
+                opportunity.Client.ContactName,
+                opportunity.Client.ContactEmail,
+                opportunity.Client.ContactPhone),
+            Opportunity: new ProposalOpportunitySnapshot(
+                opportunity.Id,
+                opportunity.Title,
+                opportunity.DestinationCountry ?? opportunity.Client.Country,
+                opportunity.ResponsibleUser?.Name ?? string.Empty),
+            Items: orderedItems);
+
+        var version = new ProposalVersion
+        {
+            ProposalId = proposal.Id,
+            VersionNumber = nextVersionNumber,
+            PublicCode = publicCode,
+            DraftRevision = proposal.Revision,
+            IdempotencyKey = idempotencyKey,
+            Currency = proposal.Currency,
+            Language = proposal.Language,
+            Subtotal = subtotal,
+            DiscountAmount = proposal.DiscountAmount,
+            FreightAmount = proposal.FreightAmount,
+            Total = total,
+            SnapshotJson = JsonSerializer.Serialize(snapshot, SnapshotJsonOptions),
+            IssuedByUserId = actorId,
+            IssuedAt = now
+        };
+
+        db.ProposalVersions.Add(version);
+        db.AuditLogs.Add(new AuditLog
+        {
+            UserId = actorId,
+            Entity = "proposta_versao",
+            EntityId = version.Id,
+            Action = "emitida",
+            NewData = JsonDocument.Parse(JsonSerializer.Serialize(new
+            {
+                version.ProposalId,
+                version.VersionNumber,
+                version.PublicCode,
+                version.DraftRevision,
+                version.Language
+            }, SnapshotJsonOptions))
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        return new IssuedVersionResult(ToVersionView(version, userNames, snapshot), IsNew: true);
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, string>> LoadUserNamesAsync(
+        IEnumerable<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = userIds.Distinct().ToArray();
+        if (ids.Length == 0) return EmptyApprovers;
+        return await db.Users.AsNoTracking()
+            .Where(user => ids.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
+    }
+
+    private static ProposalVersionView ToVersionView(
+        ProposalVersion version,
+        IReadOnlyDictionary<Guid, string> userNames,
+        ProposalVersionSnapshot? preloadedSnapshot = null)
+    {
+        var snapshot = preloadedSnapshot
+            ?? JsonSerializer.Deserialize<ProposalVersionSnapshot>(version.SnapshotJson, SnapshotJsonOptions)
+            ?? throw new InvalidOperationException("Stored proposal version snapshot is invalid.");
+        return new ProposalVersionView(
+            version.Id,
+            version.ProposalId,
+            version.VersionNumber,
+            version.PublicCode,
+            version.DraftRevision,
+            version.Currency,
+            version.Language,
+            version.Subtotal,
+            version.DiscountAmount,
+            version.FreightAmount,
+            version.Total,
+            version.IssuedByUserId,
+            userNames.GetValueOrDefault(version.IssuedByUserId, snapshot.IssuedByName),
+            version.IssuedAt,
+            snapshot);
     }
 
     private static readonly IReadOnlyDictionary<Guid, string> EmptyApprovers = new Dictionary<Guid, string>();
