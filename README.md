@@ -1,121 +1,127 @@
-# Renaissance CRM - desenvolvimento local
+# Renaissance CRM
 
-Base do MVP comercial em ASP.NET Core .NET 10, PostgreSQL 16 e interface estática. Inclui autenticação por JWT em cookie HttpOnly, gestão administrativa de usuários e autorização no servidor por departamento/perfil.
+CRM comercial para equipes de vendas internacionais. Reúne clientes, oportunidades e propostas em USD, da prospecção ao registro do resultado comercial.
 
-## Pré-requisitos
+**ASP.NET Core · .NET 10 · PostgreSQL 16 · Docker Compose**
 
-- .NET SDK 10
-- Docker Desktop com Docker Compose
+[Funcionalidades](#funcionalidades) · [Execução local](#execução-local) · [Testes](#compilar-e-testar) · [Backup e restauração](#backup-e-restauração) · [Documentação](#documentação)
 
-## Preparar o banco
+## Funcionalidades
 
-Na raiz do repositório, em PowerShell, configure credenciais locais. Use a mesma senha enquanto reutilizar o volume do banco; os valores ficam apenas no processo local e não são gravados no repositório.
+| Área | O que o MVP entrega |
+| --- | --- |
+| Clientes | Carteira compartilhada pela equipe comercial, busca, cadastro como lead, conversão manual para cliente e auditoria de alterações. |
+| Funil comercial | Kanban com oportunidades vinculadas a clientes, filtros, mudança de etapa, histórico de contatos, pausa com follow-up, retomada e encerramento com motivo. |
+| Catálogo | Produtos com preço de referência e preço mínimo em USD. Gerentes comerciais e o master global podem atualizar o catálogo. |
+| Propostas | Itens livres ou do catálogo, desconto, frete, validade e condições comerciais. Valores são calculados na API. Alterações concorrentes são tratadas por controle de revisão. |
+| Aprovação e emissão | Itens abaixo do piso exigem aprovação gerencial. Alterar o rascunho invalida a aprovação anterior. Cada emissão congela os dados em uma versão e gera um PDF em português, inglês ou espanhol. |
+| Acompanhamento | Registro manual de envio, por data e canal, e do resultado comercial. Os eventos aparecem no histórico da oportunidade. |
+
+O MVP cobre a cotação comercial. Invoice final, pagamentos, estoque, expedição e os demais módulos corporativos constam no [escopo do projeto](docs/MVP%20Comercial%20-%20Escopo%20e%20Fluxo.md).
+
+## Execução local
+
+Use **.NET SDK 10 atualizado**, **Docker Desktop** ou Docker Engine com Compose v2, e **PowerShell 7**. Execute os comandos na raiz do repositório.
+
+### 1. Configurar e migrar o banco
 
 ```powershell
 $env:CRM_POSTGRES_DB = "renaissance_crm"
 $env:CRM_POSTGRES_USER = "crm_dev"
-$securePassword = Read-Host "Senha local do PostgreSQL" -AsSecureString
-$env:CRM_POSTGRES_PASSWORD = [Net.NetworkCredential]::new("", $securePassword).Password
-$env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=5433;Database=$($env:CRM_POSTGRES_DB);Username=$($env:CRM_POSTGRES_USER);Password=$($env:CRM_POSTGRES_PASSWORD)"
+$env:CRM_POSTGRES_PASSWORD = Read-Host "Senha local do PostgreSQL" -MaskInput
+$connection = [System.Data.Common.DbConnectionStringBuilder]::new()
+$connection["Host"] = "127.0.0.1"
+$connection["Port"] = 5433
+$connection["Database"] = $env:CRM_POSTGRES_DB
+$connection["Username"] = $env:CRM_POSTGRES_USER
+$connection["Password"] = $env:CRM_POSTGRES_PASSWORD
+$env:ConnectionStrings__DefaultConnection = $connection.ConnectionString
 
-docker compose up -d database
+docker compose up -d --wait database
 dotnet tool restore
-dotnet ef database update --project src\Renaissance.Api\Renaissance.Api.csproj --startup-project src\Renaissance.Api\Renaissance.Api.csproj
+dotnet ef database update --project src/Renaissance.Api/Renaissance.Api.csproj
 ```
 
-O PostgreSQL publica a porta `5433` e guarda os dados no volume `renaissance_crm_data`. `docker compose down` preserva o volume; não use `-v` se quiser manter os dados. Ao abrir outro PowerShell, informe a mesma senha configurada na primeira inicialização do volume.
+O Compose publica o PostgreSQL na porta `5433`. Ao reutilizar o volume, mantenha a senha que o inicializou. Para interromper a API e o banco, pressione `Ctrl+C` no terminal da API e execute `docker compose down`, que preserva o volume.
 
-## Criar o primeiro administrador
-
-Gere uma chave local de sessão e crie a conta inicial. O comando só funciona quando ainda não há usuários; ele solicita a senha sem exibi-la.
+### 2. Criar a primeira conta e iniciar
 
 ```powershell
 $env:CRM_JWT_SIGNING_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-dotnet run --project src\Renaissance.Api\Renaissance.Api.csproj -- --bootstrap-admin
+dotnet run --project src/Renaissance.Api/Renaissance.Api.csproj -- --bootstrap-admin
+dotnet run --project src/Renaissance.Api/Renaissance.Api.csproj --launch-profile http
 ```
 
-Guarde a chave no gerenciador de segredos do ambiente e use a mesma chave ao iniciar a API. Não a grave no repositório. Para produção, use HTTPS e injete o segredo por secret store/variável de ambiente.
+Execute `--bootstrap-admin` uma vez, com o banco ainda sem usuários. Ele solicita nome, e-mail e uma senha de pelo menos 12 caracteres para a primeira conta, que recebe acesso de master global. Nas próximas execuções, inicie a API com a mesma chave de sessão. Mantenha credenciais fora do Git e, em produção, configure HTTPS e um gerenciador de segredos.
 
-## Iniciar e acessar
+Abra [localhost:5150](http://localhost:5150) e faça login. Use a aba **Empresa Emitente** para cadastrar os dados do emitente antes de gerar propostas.
 
-```powershell
-dotnet run --project src\Renaissance.Api\Renaissance.Api.csproj
-```
+### Acesso por perfil
 
-O perfil local atende em `http://localhost:5150`. A página `/` apresenta o login. O cookie JWT dura 8 horas; operações autenticadas com alteração exigem token CSRF. `/api/health` e `/api/ready` permanecem públicos.
+| Perfil | Acesso principal |
+| --- | --- |
+| Comercial | Clientes, oportunidades, catálogo para consulta e edição dos próprios rascunhos. |
+| Gerente Comercial | Acesso comercial, edição de rascunhos de outros vendedores, gestão do catálogo e decisão sobre preços abaixo do mínimo. |
+| Administrativo | Gestão de contas e configuração do emitente. |
+| Master global | Acesso às áreas administrativa e comercial. |
 
-Departamentos habilitados nesta versão: `VENDAS` e `ADM`. Usuários VENDAS compartilham a carteira comercial; o perfil Gerente Comercial tem permissão adicional para editar propostas de outro vendedor. ADM administra contas pelos endpoints `/api/admin/users`. Endpoints administrativos validam autorização na API, mesmo em chamadas HTTP diretas.
-
-## Cadastro de clientes
-
-Depois de entrar com um usuário ativo do departamento `VENDAS`, a página inicial mostra o diretório compartilhado e o formulário de cliente. O novo cadastro começa como `Lead`; a conversão para `Customer` é manual e não pode ser desfeita. Campos fiscais e endereços são opcionais. Tipo, status e seguidores também são validados no servidor; cada criação e edição grava um evento append-only em `core.logs_auditoria` junto com a alteração.
-
-Rotas autenticadas pela policy `sales`:
-
-- `GET /api/clients` lista clientes; `?q=termo` filtra empresa, contato ou e-mail.
-- `GET /api/clients/{id}` consulta um cadastro.
-- `POST /api/clients` cria um cadastro e seu evento de auditoria na mesma operação.
-- `PUT /api/clients/{id}` atualiza os dados e registra os estados anterior e novo.
-
-Os tipos aceitos pela API são `Clinic`, `Pharmacy`, `Wholesaler`, `Distributor` e `Reseller`. Status: `Lead` e `Customer`. URLs de site e Instagram são normalizadas para HTTPS quando enviados sem protocolo; o Instagram também aceita identificador iniciado por `@`.
-
-## Oportunidades, catálogo e propostas comerciais
-
-Além do diretório de clientes, a versão do MVP Comercial entrega:
-
-- **Empresa emitente (`core.configuracoes_empresa`):**
-  - `GET /api/company-settings` consulta os dados do emitente (usuário autenticado).
-  - `PUT /api/company-settings` cadastra/atualiza razão social, nome fantasia, CNPJ/Tax ID, endereço, contatos, dados bancários internacionais e URL de logo (policy `administrator`: `ADM`/`ADMINISTRATIVO` e master global; grava auditoria).
-- **Catálogo comercial (`comercial.catalogo_produtos`):**
-  - `GET /api/catalog/products` e `GET /api/catalog/products/{id}` (policy `sales`).
-  - `POST /api/catalog/products` e `PUT /api/catalog/products/{id}` (policy `commercial-manager` + master global), validando preços positivos em USD com até 2 casas decimais e `minimumPrice <= referencePrice`.
-- **Oportunidades e Kanban (`comercial.oportunidades`, `oportunidade_etapas`, `oportunidade_interacoes`):**
-  - `GET /api/opportunities/search`, `GET /api/opportunities/{id}`, `POST /api/opportunities`, `POST /api/opportunities/{id}/stage`, `/pause`, `/resume`, `/close`, `/interactions` e `/timeline` (policy `sales`).
-- **Propostas, aprovação, versões imutáveis, PDF e acompanhamento (`comercial.propostas`, `proposta_itens`, `proposta_versoes`, `proposta_eventos`):**
-  - `GET/POST /api/opportunities/{opportunityId}/proposals` e `GET/PUT /api/proposals/{id}` com itens de catálogo ou livres em USD, desconto fixo, frete, validade, condições comerciais, idioma (`PT`, `EN`, `ES`), cálculo no servidor (`Total = Subtotal - Desconto + Frete`) e revisão otimista (`409`).
-  - `POST /api/proposals/{id}/approval` (policy `commercial-manager`): aprova ou recusa rascunhos abaixo do preço mínimo com observação obrigatória e auditoria; editar o rascunho invalida a aprovação anterior.
-  - `GET/POST /api/proposals/{id}/versions` e `GET /api/proposal-versions/{versionId}`: emite versões sequenciais imutáveis (`v1`, `v2`, ...) com snapshot completo do emitente, cliente, oportunidade e itens + idempotência.
-  - `GET /api/proposal-versions/{versionId}/pdf` (policy `sales`): gera PDF 1.4 (`application/pdf`) em `PT`, `EN` ou `ES` exclusivamente a partir do snapshot congelado.
-  - `POST /api/proposal-versions/{versionId}/send` e `/outcome`: registra envio manual (data + canal) e resultado comercial (`Pending`, `Accepted`, `Rejected`) na versão e na linha do tempo da oportunidade, sem mover o Kanban automaticamente nem acionar Financeiro/Logística.
+A API aplica as permissões no servidor. A sessão usa JWT em cookie HttpOnly com duração de oito horas. Operações de escrita autenticadas e o login exigem token CSRF.
 
 ## Compilar e testar
 
 ```powershell
+dotnet restore Renaissance.Crm.sln -m:1
 dotnet build Renaissance.Crm.sln --no-restore -m:1
-dotnet test Renaissance.Crm.sln --no-restore -m:1
-node --test keel/tests/*.test.mjs
+dotnet test Renaissance.Crm.sln --no-restore --no-build -m:1
 ```
 
-A suíte cobre login, autorização, persistência e API de clientes, oportunidades/Kanban, catálogo, rascunhos, aprovação gerencial, versões imutáveis, PDF em PT/EN/ES, envio manual, resultado comercial e o fluxo ponta a ponta do MVP (`MvpEndToEndTests`). Use os resultados da execução real; teste que não termina ou não conecta ao `testhost` não conta como aprovado. A verificação da migration em banco real exige PostgreSQL disponível.
+Os testes de [Renaissance.Api.Tests](src/Renaissance.Api.Tests/) cobrem autenticação, autorização, clientes, oportunidades, catálogo e o ciclo da proposta. O cenário de ponta a ponta usa TestServer e EF Core InMemory. A seção de execução local aplica as migrações em PostgreSQL.
 
-## Backup e restauração (PostgreSQL Docker)
+<details>
+<summary>Rotas da API</summary>
 
-Com o serviço `database` em execução (`docker compose up -d database`), crie um backup lógico em arquivo comprimido:
+| Área | Rotas |
+| --- | --- |
+| Saúde e disponibilidade | `GET /api/health`, `GET /api/ready` |
+| Sessão e contas | `/api/auth/*`, `/api/admin/users` |
+| Clientes | `/api/clients`, `/api/clients/{id}` |
+| Funil | `/api/opportunities`, `/api/opportunities/search`, `/api/opportunities/{id}` e ações de etapa, pausa, retomada, encerramento, contatos e histórico |
+| Catálogo e emitente | `/api/catalog/products`, `/api/company-settings` |
+| Propostas | `/api/opportunities/{opportunityId}/proposals`, `/api/proposals/{id}` com subrotas `/approval` e `/versions` |
+| Versões | `/api/proposal-versions/{versionId}` com subrotas `/pdf`, `/send` e `/outcome` |
+
+</details>
+
+## Backup e restauração
+
+Faça o dump no contêiner e copie o arquivo binário para o computador. Use no exemplo uma pasta fora do repositório.
 
 ```powershell
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-docker compose exec -T database pg_dump -U $env:CRM_POSTGRES_USER -d $env:CRM_POSTGRES_DB -Fc > "backup-renaissance-$timestamp.dump"
+$dump = "renaissance-crm-$timestamp.dump"
+docker compose exec -T database pg_dump -U $env:CRM_POSTGRES_USER -d $env:CRM_POSTGRES_DB -Fc -f "/tmp/$dump"
+docker compose cp "database:/tmp/$dump" (Join-Path $env:USERPROFILE $dump)
 ```
 
-Para restaurar em um banco vazio (preservando os schemas `core` e `comercial`):
+Para testar a restauração, copie um dump para o contêiner e carregue-o em um banco vazio separado.
 
 ```powershell
-Get-Content -Raw -Encoding Byte "backup-renaissance-$timestamp.dump" | docker compose exec -T database pg_restore -U $env:CRM_POSTGRES_USER -d $env:CRM_POSTGRES_DB --clean --if-exists
+$restoreDb = "renaissance_restore_$timestamp"
+docker compose cp (Join-Path $env:USERPROFILE $dump) "database:/tmp/restore.dump"
+docker compose exec -T database createdb -U $env:CRM_POSTGRES_USER $restoreDb
+docker compose exec -T database pg_restore -U $env:CRM_POSTGRES_USER -d $restoreDb --exit-on-error /tmp/restore.dump
 ```
 
-Guarde os dumps fora do repositório (nunca faça commit de arquivos `.dump` ou `.sql` com dados reais).
+## Documentação
 
-## Limitações observadas no MVP Comercial
+| Referência | Conteúdo |
+| --- | --- |
+| [Visão do produto](docs/Documento%20de%20Vis%C3%A3o%20-%20CRM%20Renaissance.md) | Objetivos, usuários e fluxo corporativo. |
+| [Escopo do MVP](docs/MVP%20Comercial%20-%20Escopo%20e%20Fluxo.md) | Fluxo mínimo da operação comercial. |
+| [PRD](docs/PRD%20Corporativo%20-%20CRM%20Renaissance.md) | Requisitos e permissões. |
+| [DER](docs/DER%20-%20Arquitetura%20e%20Modelagem%20de%20Dados%20-%20CRM%20Renaissance.md) | Entidades, relacionamentos e integridade. |
+| [Arquitetura de telas](docs/Arquitetura%20de%20Telas%20-%20UX-UI%20-%20CRM%20Renaissance.md) | Navegação e desenho das telas. |
+| [Roteiro do MVP](docs/Roteiro%20de%20trabalho%20-%20MVP%20Comercial.md) | Sequência de implementação e verificações. |
+| [Fluxo Keel](keel/README.md) | Requisitos, tarefas e aprovações. Esta cópia do repositório precisa do script local `keel/bin/flow.mjs` para executar os comandos e o teste do Keel. |
 
-- **Escopo funcional:** proposta comercial é uma cotação; Invoice final, fila financeira, confirmação de pagamento, reserva de estoque, cubagem, Packing List, expedição, validação sanitária, RH e Jurídico ficam para etapas posteriores do backlog.
-- **PDF nativo (.NET puro):** o gerador `ProposalPdfRenderer` produz PDF 1.4 corporativo sem dependências externas e não faz download remoto da `LogoUrl` no servidor (evitando SSRF e dependência de rede); a marca é exibida no cabeçalho com emblema tipográfico e dados de `core.configuracoes_empresa`.
-- **Fuso horário na pausa:** `OpportunityService.PauseAsync` compara `followUpDate` com a data local do servidor (`DateTime.Now`), enquanto os demais registros utilizam UTC.
-- **Validação em ambiente real:** os testes automatizados executam em `TestServer` com EF Core InMemory; aplicar as migrations no PostgreSQL 16 do Docker e percorrer a interface no navegador deve ser confirmado no ambiente com Docker ativo.
-
-## Encerrar
-
-Interrompa a API com `Ctrl+C` e preserve o banco com:
-
-```powershell
-docker compose down
-```
+A aplicação e a interface estática estão em [src/Renaissance.Api](src/Renaissance.Api/). A persistência usa EF Core com PostgreSQL e migrações versionadas. A separação em serviços por domínio é uma [direção de arquitetura](keel/product.md#direção-técnica-proposta).
