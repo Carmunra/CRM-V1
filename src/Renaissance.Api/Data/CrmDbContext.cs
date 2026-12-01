@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Catalog;
 using Renaissance.Api.Proposals;
 
 namespace Renaissance.Api.Data;
@@ -13,6 +14,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityStageEvent> OpportunityStageEvents => Set<OpportunityStageEvent>();
     public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
+    public DbSet<CatalogProduct> CatalogProducts => Set<CatalogProduct>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -252,6 +254,24 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(opportunity => opportunity.ClientId);
             entity.HasIndex(opportunity => opportunity.ResponsibleUserId);
             entity.HasIndex(opportunity => new { opportunity.Stage, opportunity.CreatedAt });
+        });
+
+        modelBuilder.Entity<CatalogProduct>(entity =>
+        {
+            entity.ToTable("catalogo_produtos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
+            });
+            entity.HasKey(product => product.Id);
+            entity.Property(product => product.Id).HasColumnName("id");
+            entity.Property(product => product.Name).HasColumnName("nome").HasMaxLength(240).IsRequired();
+            entity.Property(product => product.ReferencePrice).HasColumnName("preco_referencia").HasPrecision(18, 2);
+            entity.Property(product => product.MinimumPrice).HasColumnName("preco_minimo").HasPrecision(18, 2);
+            entity.Property(product => product.CreatedAt).HasColumnName("criado_em");
+            entity.Property(product => product.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasIndex(product => product.Name);
         });
 
         modelBuilder.Entity<Proposal>(entity =>

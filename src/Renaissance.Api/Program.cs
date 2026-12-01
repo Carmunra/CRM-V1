@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Renaissance.Api.Auth;
+using Renaissance.Api.Catalog;
 using Renaissance.Api.Clients;
 using Renaissance.Api.Data;
 using Renaissance.Api.Opportunities;
@@ -24,6 +25,7 @@ builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<UserAccountService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<OpportunityService>();
+builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -140,6 +142,7 @@ app.MapGet("/api/ready", async (IDatabaseReadiness database, CancellationToken c
 app.MapCrmAuthEndpoints();
 app.MapClientEndpoints();
 app.MapOpportunityEndpoints();
+app.MapCatalogEndpoints();
 app.MapProposalEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
