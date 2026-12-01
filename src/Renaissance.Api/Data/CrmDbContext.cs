@@ -18,6 +18,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<ProposalVersion> ProposalVersions => Set<ProposalVersion>();
     public DbSet<ProposalTrackingEvent> ProposalTrackingEvents => Set<ProposalTrackingEvent>();
+    public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -74,11 +75,24 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 .HasDefaultValue("COMERCIAL");
             entity.Property(user => user.IsActive).HasColumnName("ativo");
             entity.Property(user => user.IsGlobalMaster).HasColumnName("master_global").HasDefaultValue(false);
+            entity.Property(user => user.SecurityStamp).HasColumnName("carimbo_seguranca").HasMaxLength(64).IsRequired();
+            entity.Property(user => user.FailedLoginCount).HasColumnName("tentativas_login_falhas").HasDefaultValue(0);
+            entity.Property(user => user.LockoutEnd).HasColumnName("bloqueado_ate");
             entity.Property(user => user.CreatedAt).HasColumnName("criado_em");
             entity.HasIndex(user => user.IsGlobalMaster)
                 .IsUnique()
                 .HasFilter("master_global = TRUE")
                 .HasDatabaseName("ux_usuarios_master_global");
+        });
+
+        modelBuilder.Entity<DataProtectionKeyRecord>(entity =>
+        {
+            entity.ToTable("chaves_protecao_dados");
+            entity.HasKey(key => key.Id);
+            entity.Property(key => key.Id).HasColumnName("id");
+            entity.Property(key => key.FriendlyName).HasColumnName("nome").HasMaxLength(200).IsRequired();
+            entity.Property(key => key.Xml).HasColumnName("xml").IsRequired();
+            entity.Property(key => key.CreatedAt).HasColumnName("criado_em");
         });
 
         modelBuilder.Entity<CompanySettings>(entity =>
@@ -437,6 +451,17 @@ public sealed class User
     public string Profile { get; set; } = "COMERCIAL";
     public bool IsActive { get; set; } = true;
     public bool IsGlobalMaster { get; set; }
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+    public int FailedLoginCount { get; set; }
+    public DateTimeOffset? LockoutEnd { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class DataProtectionKeyRecord
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string FriendlyName { get; set; }
+    public required string Xml { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

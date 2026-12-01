@@ -34,7 +34,7 @@ $env:CRM_JWT_SIGNING_KEY = [Convert]::ToBase64String([Security.Cryptography.Rand
 dotnet run --project src\Renaissance.Api\Renaissance.Api.csproj -- --bootstrap-admin
 ```
 
-Guarde a chave no gerenciador de segredos do ambiente e use a mesma chave ao iniciar a API. Não a grave no repositório. Para produção, use HTTPS e injete o segredo por secret store/variável de ambiente.
+Guarde a chave no gerenciador de segredos do ambiente e use a mesma chave ao iniciar a API. Não a grave no repositório. Para produção, use HTTPS, injete o segredo por secret store/variável de ambiente e configure `AllowedHosts` com o domínio real da aplicação (o padrão local aceita apenas `localhost;127.0.0.1;[::1]`). O servidor já aceita `X-Forwarded-Proto`/`X-Forwarded-For` de proxy reverso, persiste chaves de Data Protection (CSRF) em `core.chaves_protecao_dados`, limita tentativas de login (rate limiting + bloqueio após 5 senhas inválidas), aplica cabeçalhos de segurança HTTP e revoga sessões no servidor ao fazer logout ou alterar credenciais/privilégios.
 
 ## Iniciar e acessar
 

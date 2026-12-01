@@ -289,6 +289,33 @@ namespace Renaissance.Api.Migrations
                     b.ToTable("configuracoes_empresa", "core");
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Data.DataProtectionKeyRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("FriendlyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("chaves_protecao_dados", "core");
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.Opportunity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -499,6 +526,12 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<int>("FailedLoginCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas_login_falhas");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("ativo");
@@ -508,6 +541,10 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("master_global");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueado_ate");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -527,6 +564,12 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("character varying(30)")
                         .HasDefaultValue("COMERCIAL")
                         .HasColumnName("perfil");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("carimbo_seguranca");
 
                     b.HasKey("Id");
 

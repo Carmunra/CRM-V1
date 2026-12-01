@@ -14,7 +14,7 @@ public static class CompanySettingsEndpoints
         {
             var settings = await service.GetAsync(cancellationToken);
             return settings is null ? Results.NotFound() : Results.Ok(settings);
-        }).RequireAuthorization();
+        }).RequireAuthorization(AuthorizationPolicies.CompanySettingsRead);
 
         group.MapPut("", async (
             SaveCompanySettingsRequest request,

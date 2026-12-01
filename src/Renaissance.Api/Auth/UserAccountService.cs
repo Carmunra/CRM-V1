@@ -13,20 +13,77 @@ public sealed record UserSummary(Guid Id, string Name, string Email, string Depa
 
 public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> passwordHasher)
 {
+    public const int MaxFailedLoginAttempts = 5;
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
     public async Task<User?> AuthenticateAsync(string email, string password, CancellationToken cancellationToken)
     {
         var normalizedEmail = NormalizeEmail(email);
-        var user = await db.Users.AsNoTracking()
+        var user = await db.Users
             .SingleOrDefaultAsync(item => item.Email == normalizedEmail, cancellationToken);
         if (user is null || !user.IsActive || !UserProfilePolicy.IsValidCombination(user.Department, user.Profile))
         {
             return null;
         }
 
+        var now = DateTimeOffset.UtcNow;
+        if (user.LockoutEnd is not null && user.LockoutEnd > now)
+        {
+            return null;
+        }
+
         var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password);
-        return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded
-            ? user
-            : null;
+        if (result is not (PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded))
+        {
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= MaxFailedLoginAttempts)
+            {
+                user.FailedLoginCount = 0;
+                user.LockoutEnd = now.Add(LockoutDuration);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+
+        var changed = false;
+        if (result == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = passwordHasher.HashPassword(user, password);
+            changed = true;
+        }
+
+        if (user.FailedLoginCount > 0 || user.LockoutEnd is not null)
+        {
+            user.FailedLoginCount = 0;
+            user.LockoutEnd = null;
+            changed = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(user.SecurityStamp))
+        {
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return user;
+    }
+
+    public async Task RevokeSessionsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return;
+        }
+
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<UserSummary>> ListAsync(CancellationToken cancellationToken) =>
@@ -59,7 +116,8 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
 
     public async Task<UserSummary?> UpdateAsync(Guid actorId, Guid userId, UpdateUserRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Email) ||
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 160 ||
+            string.IsNullOrWhiteSpace(request.Email) || request.Email.Trim().Length > 254 ||
             !UserProfilePolicy.IsValidCombination(request.Department, request.Profile) ||
             (request.Password is not null && request.Password.Length < 12))
         {
@@ -87,6 +145,11 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
             throw new UserAccountConflictException("The last active administrator cannot be disabled or demoted.");
         }
 
+        var securityChanged = user.Department != request.Department ||
+            user.Profile != request.Profile ||
+            user.IsActive != request.IsActive ||
+            !string.IsNullOrEmpty(request.Password);
+
         user.Name = request.Name.Trim();
         user.Email = email;
         user.Department = request.Department;
@@ -95,6 +158,13 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
         if (!string.IsNullOrEmpty(request.Password))
         {
             user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
+            user.FailedLoginCount = 0;
+            user.LockoutEnd = null;
+        }
+
+        if (securityChanged)
+        {
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
         }
 
         AddAudit(actorId, user, request.IsActive ? "atualizado" : "desativado");
