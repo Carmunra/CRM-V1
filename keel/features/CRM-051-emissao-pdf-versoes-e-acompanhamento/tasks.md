@@ -51,17 +51,18 @@ Depends on: T3
 ## Progresso
 
 ### T1
-Status: in review
+Status: done (479793b)
 RED: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.CompanySettingsApiTests Draft_commercial_terms_and_company_settings_are_validated_and_persisted` exited with 1 at 2026-12-01T15:26:15Z (Expected Unauthorized, Actual OK)
 GREEN: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Draft_commercial_terms_and_company_settings_are_validated_and_persisted` exited with 0 at 2026-12-01T15:30:45Z (1/1)
 Checks: Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0 (56/56); EF Core `has-pending-model-changes` e `migrations script --idempotent --no-build` exited with 0; JS syntax OK; PostgreSQL real e navegador: não disponível
 Review: unavailable (isolated reviewer)
 
 ### T2
-Status: pendente
-RED: não executado
-GREEN: não executado
-Review: pendente
+Status: in review
+RED: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Manager_approval_requires_notes_and_edits_invalidate_prior_approval` exited with 1 at 2026-12-01T15:38:17Z (KeyNotFoundException: approvalStatus)
+GREEN: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Manager_approval_requires_notes_and_edits_invalidate_prior_approval` exited with 0 at 2026-12-01T15:43:08Z (1/1)
+Checks: Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0 (57/57); EF Core `has-pending-model-changes` e `migrations script --idempotent --no-build` exited with 0; JS syntax OK; PostgreSQL real e navegador: não disponível
+Review: unavailable (isolated reviewer)
 
 ### T3
 Status: pendente
@@ -86,7 +87,7 @@ Review: pendente
 | Regra | Teste ou evidência | Resultado |
 | --- | --- | --- |
 | R1 | `CompanySettingsApiTests.Draft_commercial_terms_and_company_settings_are_validated_and_persisted` (AC-1.1, AC-1.2) | verificado |
-| R2 | pendente | pendente |
+| R2 | `ProposalApiTests.Manager_approval_requires_notes_and_edits_invalidate_prior_approval` (AC-2.2, AC-2.3, AC-2.4); AC-2.1 pendente em T3 | parcial |
 | R3 | pendente | pendente |
 | R4 | pendente | pendente |
 | R5 | pendente | pendente |

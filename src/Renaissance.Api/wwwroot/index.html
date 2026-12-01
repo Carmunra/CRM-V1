@@ -291,6 +291,14 @@
           <h3 id="proposals-title">Propostas</h3>
           <label>Rascunho<select id="proposal-select"></select></label>
           <p id="proposal-approval-badge" class="badge" hidden>Pendente de aprovação da gerência comercial</p>
+          <p id="proposal-approval-details" class="muted" hidden></p>
+          <form id="proposal-approval-form" hidden>
+            <label>Observação da gerência comercial<textarea name="notes" rows="2" maxlength="2000" required></textarea></label>
+            <div class="form-actions">
+              <button type="button" id="approve-proposal-price">Aprovar preço</button>
+              <button type="button" class="secondary" id="reject-proposal-price">Recusar preço</button>
+            </div>
+          </form>
           <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
           <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
           <form id="proposal-form">
@@ -819,7 +827,28 @@
         (!!draft && currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL');
       proposalItems.replaceChildren();
       proposalForm.hidden = !draft && !editable;
-      document.querySelector('#proposal-approval-badge').hidden = !draft?.pendingApproval;
+      const approvalBadge = document.querySelector('#proposal-approval-badge');
+      const approvalDetails = document.querySelector('#proposal-approval-details');
+      const approvalForm = document.querySelector('#proposal-approval-form');
+      const statusLabels = {
+        Pending: 'Pendente de aprovação da gerência comercial',
+        Approved: 'Preço abaixo do mínimo aprovado pela gerência',
+        Rejected: 'Preço abaixo do mínimo recusado pela gerência'
+      };
+      const approvalLabel = draft ? statusLabels[draft.approvalStatus] : '';
+      approvalBadge.hidden = !approvalLabel;
+      approvalBadge.textContent = approvalLabel || '';
+      if (draft?.approvalDecidedAt && draft?.approvalNotes) {
+        const decidedDate = new Date(draft.approvalDecidedAt).toLocaleString('pt-BR');
+        approvalDetails.textContent = `${draft.approvalDecidedByName || 'Gerência'} em ${decidedDate}: ${draft.approvalNotes}`;
+        approvalDetails.hidden = false;
+      } else {
+        approvalDetails.textContent = '';
+        approvalDetails.hidden = true;
+      }
+      const canDecideApproval = Boolean(draft && canManageCatalog() && (draft.approvalStatus === 'Pending' || draft.approvalStatus === 'Rejected'));
+      approvalForm.hidden = !canDecideApproval;
+      if (!canDecideApproval) approvalForm.reset();
       document.querySelector('#add-proposal-item').hidden = !editable;
       document.querySelector('#save-proposal').hidden = !editable;
       if (draft) {
@@ -854,6 +883,42 @@
       renderProposal();
     });
     reloadProposal.addEventListener('click', () => loadProposals(proposalOpportunity, proposalSelect.value));
+    async function submitProposalApproval(decision) {
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
+      if (!draft) return;
+      const approvalForm = document.querySelector('#proposal-approval-form');
+      const notes = approvalForm.elements.namedItem('notes').value.trim();
+      if (!notes) {
+        proposalNotice.textContent = 'Informe uma observação para registrar a decisão gerencial.';
+        return;
+      }
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      try {
+        const response = await fetch(`/api/proposals/${draft.id}/approval`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ decision, notes, revision: draft.revision })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível registrar a decisão gerencial.');
+        const index = proposalDrafts.findIndex(item => item.id === payload.id);
+        if (index !== -1) proposalDrafts[index] = payload;
+        approvalForm.reset();
+        const pendingLabel = payload.pendingApproval ? ' · Pendente de aprovação' : '';
+        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}${pendingLabel}`;
+        renderProposal();
+        proposalNotice.textContent = decision === 'Approved' ? 'Aprovação gerencial registrada.' : 'Recusa gerencial registrada.';
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      }
+    }
+    document.querySelector('#approve-proposal-price').addEventListener('click', () => submitProposalApproval('Approved'));
+    document.querySelector('#reject-proposal-price').addEventListener('click', () => submitProposalApproval('Rejected'));
     document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
     proposalForm.addEventListener('submit', async event => {
       event.preventDefault();

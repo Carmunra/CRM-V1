@@ -282,6 +282,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 table.HasCheckConstraint("ck_propostas_desconto_nonnegative", "desconto_usd >= 0");
                 table.HasCheckConstraint("ck_propostas_frete_nonnegative", "frete_usd >= 0");
                 table.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
+                table.HasCheckConstraint("ck_propostas_status_aprovacao", "status_aprovacao IN ('NotRequired', 'Pending', 'Approved', 'Rejected')");
             });
             entity.HasKey(proposal => proposal.Id);
             entity.Property(proposal => proposal.Id).HasColumnName("id");
@@ -290,6 +291,11 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
             entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
             entity.Property(proposal => proposal.PendingApproval).HasColumnName("aprovacao_pendente").HasDefaultValue(false);
+            entity.Property(proposal => proposal.ApprovalStatus).HasColumnName("status_aprovacao")
+                .HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(ProposalApprovalStatus.NotRequired);
+            entity.Property(proposal => proposal.ApprovalDecidedByUserId).HasColumnName("aprovacao_decidida_por_id");
+            entity.Property(proposal => proposal.ApprovalDecidedAt).HasColumnName("aprovacao_decidida_em");
+            entity.Property(proposal => proposal.ApprovalNotes).HasColumnName("aprovacao_observacao").HasMaxLength(2000);
             entity.Property(proposal => proposal.DiscountAmount).HasColumnName("desconto_usd").HasPrecision(18, 2).HasDefaultValue(0m);
             entity.Property(proposal => proposal.FreightAmount).HasColumnName("frete_usd").HasPrecision(18, 2).HasDefaultValue(0m);
             entity.Property(proposal => proposal.ValidUntil).HasColumnName("validade_ate");
@@ -300,6 +306,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ResponsibleUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ApprovalDecidedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(proposal => proposal.Items).WithOne().HasForeignKey(item => item.ProposalId)
                 .OnDelete(DeleteBehavior.Cascade);

@@ -35,6 +35,10 @@ public static class ProposalEndpoints
             return await SaveAsync(
                 () => service.UpdateAsync(id, ActorId(actor), canEditOthers.Succeeded, request, cancellationToken), Results.Ok);
         });
+        item.MapPost("/approval", (Guid id, ProposalApprovalRequest request, ClaimsPrincipal actor,
+            ProposalService service, CancellationToken cancellationToken) => SaveAsync(
+            () => service.DecideApprovalAsync(id, ActorId(actor), request, cancellationToken), Results.Ok))
+            .RequireAuthorization(AuthorizationPolicies.CommercialManager);
     }
 
     private static async Task<IResult> SaveAsync(Func<Task<ProposalView?>> save, Func<ProposalView, IResult> response)

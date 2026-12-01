@@ -257,6 +257,110 @@ public sealed class ProposalApiTests
         Assert.Equal(12.00m, cleared.GetProperty("items").EnumerateArray().First().GetProperty("evaluatedMinimumPrice").GetDecimal());
     }
 
+    [Fact]
+    public async Task Manager_approval_requires_notes_and_edits_invalidate_prior_approval()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var manager = await factory.AddSalesUserAsync("approval.manager@example.test", UserProfiles.CommercialManager);
+        using var ownerClient = factory.CreateClient();
+        using var managerClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(managerClient, manager.Email);
+
+        using var createdProduct = await managerClient.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Toxina 200U",
+            referencePrice = 100.00m,
+            minimumPrice = 80.00m
+        });
+        Assert.Equal(HttpStatusCode.Created, createdProduct.StatusCode);
+        var productId = (await createdProduct.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using var created = await ownerClient.PostAsJsonAsync($"/api/opportunities/{opportunity.Id}/proposals", new
+        {
+            items = new[]
+            {
+                new { catalogProductId = (Guid?)productId, description = "Toxina 200U", quantity = 2, unitPrice = 70.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        var itemId = Assert.Single(draft.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var revision = draft.GetProperty("revision").GetInt32();
+        Assert.True(draft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal("Pending", draft.GetProperty("approvalStatus").GetString());
+
+        var approvalRoute = $"/api/proposals/{proposalId}/approval";
+        using var sellerDenied = await ownerClient.PostAsJsonAsync(approvalRoute, new
+        {
+            decision = "Approved",
+            notes = "Tentativa do vendedor",
+            revision
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, sellerDenied.StatusCode);
+
+        using var blankNotes = await managerClient.PostAsJsonAsync(approvalRoute, new
+        {
+            decision = "Approved",
+            notes = "   ",
+            revision
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, blankNotes.StatusCode);
+
+        using var rejected = await managerClient.PostAsJsonAsync(approvalRoute, new
+        {
+            decision = "Rejected",
+            notes = "Margem insuficiente para este lote.",
+            revision
+        });
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        var rejectedDraft = await rejected.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Rejected", rejectedDraft.GetProperty("approvalStatus").GetString());
+        Assert.True(rejectedDraft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(manager.Id, rejectedDraft.GetProperty("approvalDecidedByUserId").GetGuid());
+        Assert.Equal("Margem insuficiente para este lote.", rejectedDraft.GetProperty("approvalNotes").GetString());
+        var rejectedRevision = rejectedDraft.GetProperty("revision").GetInt32();
+
+        using var staleApproval = await managerClient.PostAsJsonAsync(approvalRoute, new
+        {
+            decision = "Approved",
+            notes = "Revisao vencida",
+            revision
+        });
+        Assert.Equal(HttpStatusCode.Conflict, staleApproval.StatusCode);
+
+        using var approved = await managerClient.PostAsJsonAsync(approvalRoute, new
+        {
+            decision = "Approved",
+            notes = "Aprovado para cliente estrategico.",
+            revision = rejectedRevision
+        });
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var approvedDraft = await approved.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Approved", approvedDraft.GetProperty("approvalStatus").GetString());
+        Assert.False(approvedDraft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(manager.Id, approvedDraft.GetProperty("approvalDecidedByUserId").GetGuid());
+        Assert.Equal("Aprovado para cliente estrategico.", approvedDraft.GetProperty("approvalNotes").GetString());
+        var approvedRevision = approvedDraft.GetProperty("revision").GetInt32();
+
+        using var editedAfterApproval = await ownerClient.PutAsJsonAsync($"/api/proposals/{proposalId}", new
+        {
+            revision = approvedRevision,
+            items = new[]
+            {
+                new { id = itemId, catalogProductId = (Guid?)productId, description = "Toxina 200U", quantity = 3, unitPrice = 75.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, editedAfterApproval.StatusCode);
+        var invalidated = await ownerClient.GetFromJsonAsync<JsonElement>($"/api/proposals/{proposalId}");
+        Assert.Equal("Pending", invalidated.GetProperty("approvalStatus").GetString());
+        Assert.True(invalidated.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, invalidated.GetProperty("approvalDecidedByUserId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, invalidated.GetProperty("approvalNotes").ValueKind);
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));

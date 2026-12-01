@@ -548,6 +548,27 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aprovacao_decidida_em");
+
+                    b.Property<Guid?>("ApprovalDecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aprovacao_decidida_por_id");
+
+                    b.Property<string>("ApprovalNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("aprovacao_observacao");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("NotRequired")
+                        .HasColumnName("status_aprovacao");
+
                     b.Property<string>("CommercialTerms")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -616,6 +637,8 @@ namespace Renaissance.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovalDecidedByUserId");
+
                     b.HasIndex("OpportunityId");
 
                     b.HasIndex("ResponsibleUserId");
@@ -629,6 +652,8 @@ namespace Renaissance.Api.Migrations
                             t.HasCheckConstraint("ck_propostas_idioma", "idioma IN ('PT', 'EN', 'ES')");
 
                             t.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'");
+
+                            t.HasCheckConstraint("ck_propostas_status_aprovacao", "status_aprovacao IN ('NotRequired', 'Pending', 'Approved', 'Rejected')");
                         });
                 });
 
@@ -769,6 +794,11 @@ namespace Renaissance.Api.Migrations
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
                 {
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalDecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Renaissance.Api.Data.Opportunity", null)
                         .WithMany()
                         .HasForeignKey("OpportunityId")

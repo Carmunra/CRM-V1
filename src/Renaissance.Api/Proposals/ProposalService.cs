@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Data;
@@ -13,6 +14,7 @@ public sealed record SaveProposalRequest(
     string? CommercialTerms = null,
     string? Language = null);
 
+public sealed record ProposalApprovalRequest(string? Decision, string? Notes, int? Revision = null);
 public sealed record ProposalItemInput(Guid? Id, string? Description, decimal Quantity, decimal? UnitPrice = null, Guid? CatalogProductId = null);
 public sealed record ProposalItemView(Guid Id, Guid? CatalogProductId, string Description, int Quantity, decimal UnitPrice, decimal? EvaluatedMinimumPrice);
 public sealed record ProposalView(
@@ -23,6 +25,11 @@ public sealed record ProposalView(
     string Currency,
     int Revision,
     bool PendingApproval,
+    string ApprovalStatus,
+    Guid? ApprovalDecidedByUserId,
+    string? ApprovalDecidedByName,
+    DateTimeOffset? ApprovalDecidedAt,
+    string? ApprovalNotes,
     decimal Subtotal,
     decimal DiscountAmount,
     decimal FreightAmount,
@@ -49,7 +56,8 @@ public sealed class ProposalService(CrmDbContext db)
         var proposals = await db.Proposals.AsNoTracking().Include(row => row.Items)
             .Where(row => row.OpportunityId == opportunityId)
             .OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
-        return proposals.Select(row => ToView(row, opportunity.ClientId)).ToArray();
+        var approvers = await LoadApproverNamesAsync(proposals, cancellationToken);
+        return proposals.Select(row => ToView(row, opportunity.ClientId, approvers)).ToArray();
     }
 
     public async Task<ProposalView?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -58,7 +66,8 @@ public sealed class ProposalService(CrmDbContext db)
             .SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (proposal is null) return null;
         var clientId = await GetClientIdAsync(proposal.OpportunityId, cancellationToken);
-        return ToView(proposal, clientId);
+        var approvers = await LoadApproverNamesAsync([proposal], cancellationToken);
+        return ToView(proposal, clientId, approvers);
     }
 
     public async Task<ProposalView?> CreateAsync(Guid opportunityId, Guid actorId, bool isMaster,
@@ -81,9 +90,9 @@ public sealed class ProposalService(CrmDbContext db)
         proposal.ValidUntil = terms.ValidUntil;
         proposal.CommercialTerms = terms.CommercialTerms;
         proposal.Language = terms.Language;
-        proposal.PendingApproval = HasItemBelowFloor(proposal.Items);
+        ApplyFloorApprovalState(proposal);
 
-        var view = ToView(proposal, opportunity.ClientId);
+        var view = ToView(proposal, opportunity.ClientId, EmptyApprovers);
         db.Proposals.Add(proposal);
         await db.SaveChangesAsync(cancellationToken);
         return view;
@@ -140,12 +149,88 @@ public sealed class ProposalService(CrmDbContext db)
         proposal.ValidUntil = request.ValidUntil ?? proposal.ValidUntil;
         proposal.CommercialTerms = request.CommercialTerms is null ? proposal.CommercialTerms : terms.CommercialTerms;
         proposal.Language = terms.Language;
-        proposal.PendingApproval = HasItemBelowFloor(proposal.Items);
+        ApplyFloorApprovalState(proposal);
         proposal.UpdatedAt = DateTimeOffset.UtcNow;
         proposal.Revision++;
-        var view = ToView(proposal, clientId);
+        var view = ToView(proposal, clientId, EmptyApprovers);
         await db.SaveChangesAsync(cancellationToken);
         return view;
+    }
+
+    public async Task<ProposalView?> DecideApprovalAsync(
+        Guid id,
+        Guid actorId,
+        ProposalApprovalRequest request,
+        CancellationToken cancellationToken)
+    {
+        var proposal = await db.Proposals.Include(row => row.Items).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (proposal is null) return null;
+        if (request.Revision is null or <= 0)
+            throw new ProposalValidationException("Informe a revisão carregada antes de registrar a decisão.");
+        if (request.Revision != proposal.Revision)
+            throw new ProposalRevisionConflictException();
+        if (!HasItemBelowFloor(proposal.Items))
+            throw new ProposalValidationException("Esta proposta não possui item abaixo do preço mínimo.");
+
+        var normalizedDecision = request.Decision?.Trim();
+        var decision = normalizedDecision switch
+        {
+            nameof(ProposalApprovalStatus.Approved) => ProposalApprovalStatus.Approved,
+            nameof(ProposalApprovalStatus.Rejected) => ProposalApprovalStatus.Rejected,
+            _ => throw new ProposalValidationException("Informe uma decisão válida: Approved ou Rejected.")
+        };
+
+        var notes = request.Notes?.Trim();
+        if (string.IsNullOrWhiteSpace(notes) || notes.Length > 2000)
+            throw new ProposalValidationException("Informe uma observação obrigatória de até 2000 caracteres para a decisão gerencial.");
+
+        var now = DateTimeOffset.UtcNow;
+        proposal.ApprovalStatus = decision;
+        proposal.PendingApproval = decision != ProposalApprovalStatus.Approved;
+        proposal.ApprovalDecidedByUserId = actorId;
+        proposal.ApprovalDecidedAt = now;
+        proposal.ApprovalNotes = notes;
+        proposal.UpdatedAt = now;
+        proposal.Revision++;
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            UserId = actorId,
+            Entity = "proposta",
+            EntityId = proposal.Id,
+            Action = decision == ProposalApprovalStatus.Approved ? "aprovacao_concedida" : "aprovacao_recusada",
+            NewData = JsonDocument.Parse(JsonSerializer.Serialize(new
+            {
+                proposal.Revision,
+                approvalStatus = decision.ToString(),
+                approvalNotes = notes
+            }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))
+        });
+
+        var clientId = await GetClientIdAsync(proposal.OpportunityId, cancellationToken);
+        var approverName = await db.Users.AsNoTracking()
+            .Where(user => user.Id == actorId)
+            .Select(user => user.Name)
+            .SingleAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return ToView(proposal, clientId, new Dictionary<Guid, string> { [actorId] = approverName });
+    }
+
+    private static readonly IReadOnlyDictionary<Guid, string> EmptyApprovers = new Dictionary<Guid, string>();
+
+    private async Task<IReadOnlyDictionary<Guid, string>> LoadApproverNamesAsync(
+        IEnumerable<Proposal> proposals,
+        CancellationToken cancellationToken)
+    {
+        var approverIds = proposals
+            .Where(proposal => proposal.ApprovalDecidedByUserId is not null)
+            .Select(proposal => proposal.ApprovalDecidedByUserId!.Value)
+            .Distinct()
+            .ToArray();
+        if (approverIds.Length == 0) return EmptyApprovers;
+        return await db.Users.AsNoTracking()
+            .Where(user => approverIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
     }
 
     private Task<Guid> GetClientIdAsync(Guid opportunityId, CancellationToken cancellationToken) =>
@@ -175,6 +260,16 @@ public sealed class ProposalService(CrmDbContext db)
         items.Any(item => item.CatalogProductId is not null &&
             item.EvaluatedMinimumPrice is { } floor &&
             item.UnitPrice < floor);
+
+    private static void ApplyFloorApprovalState(Proposal proposal)
+    {
+        var belowFloor = HasItemBelowFloor(proposal.Items);
+        proposal.PendingApproval = belowFloor;
+        proposal.ApprovalStatus = belowFloor ? ProposalApprovalStatus.Pending : ProposalApprovalStatus.NotRequired;
+        proposal.ApprovalDecidedByUserId = null;
+        proposal.ApprovalDecidedAt = null;
+        proposal.ApprovalNotes = null;
+    }
 
     private static ValidatedTerms ValidateCommercialTerms(
         SaveProposalRequest request,
@@ -268,7 +363,10 @@ public sealed class ProposalService(CrmDbContext db)
         return subtotal;
     }
 
-    private static ProposalView ToView(Proposal proposal, Guid clientId)
+    private static ProposalView ToView(
+        Proposal proposal,
+        Guid clientId,
+        IReadOnlyDictionary<Guid, string> approvers)
     {
         var items = proposal.Items.OrderBy(item => item.Position)
             .Select(item => new ProposalItemView(
@@ -284,6 +382,10 @@ public sealed class ProposalService(CrmDbContext db)
         var total = subtotal - proposal.DiscountAmount + proposal.FreightAmount;
         if (total > decimal.MaxValue / 100m)
             throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
+        var approverName = proposal.ApprovalDecidedByUserId is { } approverId &&
+            approvers.TryGetValue(approverId, out var name)
+            ? name
+            : null;
         return new ProposalView(
             proposal.Id,
             proposal.OpportunityId,
@@ -292,6 +394,11 @@ public sealed class ProposalService(CrmDbContext db)
             proposal.Currency,
             proposal.Revision,
             proposal.PendingApproval,
+            proposal.ApprovalStatus.ToString(),
+            proposal.ApprovalDecidedByUserId,
+            approverName,
+            proposal.ApprovalDecidedAt,
+            proposal.ApprovalNotes,
             subtotal,
             proposal.DiscountAmount,
             proposal.FreightAmount,

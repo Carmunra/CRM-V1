@@ -1,5 +1,13 @@
 namespace Renaissance.Api.Proposals;
 
+public enum ProposalApprovalStatus
+{
+    NotRequired,
+    Pending,
+    Approved,
+    Rejected
+}
+
 public sealed class Proposal
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -8,6 +16,10 @@ public sealed class Proposal
     public string Currency { get; set; } = "USD";
     public int Revision { get; set; } = 1;
     public bool PendingApproval { get; set; }
+    public ProposalApprovalStatus ApprovalStatus { get; set; } = ProposalApprovalStatus.NotRequired;
+    public Guid? ApprovalDecidedByUserId { get; set; }
+    public DateTimeOffset? ApprovalDecidedAt { get; set; }
+    public string? ApprovalNotes { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal FreightAmount { get; set; }
     public DateOnly? ValidUntil { get; set; }
