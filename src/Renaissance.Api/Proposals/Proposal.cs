@@ -1,0 +1,22 @@
+namespace Renaissance.Api.Proposals;
+
+public sealed class Proposal
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OpportunityId { get; set; }
+    public Guid ResponsibleUserId { get; set; }
+    public string Currency { get; set; } = "USD";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<ProposalItem> Items { get; } = [];
+}
+
+public sealed class ProposalItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProposalId { get; set; }
+    public required string Description { get; set; }
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public int Position { get; set; }
+}

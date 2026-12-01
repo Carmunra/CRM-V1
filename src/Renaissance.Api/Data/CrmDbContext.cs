@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Proposals;
 
 namespace Renaissance.Api.Data;
 
@@ -12,6 +13,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityStageEvent> OpportunityStageEvents => Set<OpportunityStageEvent>();
     public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
+    public DbSet<Proposal> Proposals => Set<Proposal>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -250,6 +252,41 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(opportunity => opportunity.ClientId);
             entity.HasIndex(opportunity => opportunity.ResponsibleUserId);
             entity.HasIndex(opportunity => new { opportunity.Stage, opportunity.CreatedAt });
+        });
+
+        modelBuilder.Entity<Proposal>(entity =>
+        {
+            entity.ToTable("propostas", "comercial", table =>
+                table.HasCheckConstraint("ck_propostas_moeda_usd", "moeda = 'USD'"));
+            entity.HasKey(proposal => proposal.Id);
+            entity.Property(proposal => proposal.Id).HasColumnName("id");
+            entity.Property(proposal => proposal.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(proposal => proposal.ResponsibleUserId).HasColumnName("vendedor_id");
+            entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
+            entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
+            entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(proposal => proposal.ResponsibleUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(proposal => proposal.Items).WithOne().HasForeignKey(item => item.ProposalId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProposalItem>(entity =>
+        {
+            entity.ToTable("proposta_itens", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
+                table.HasCheckConstraint("ck_proposta_itens_preco", "preco_unitario > 0");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.ProposalId).HasColumnName("proposta_id");
+            entity.Property(item => item.Description).HasColumnName("descricao").HasMaxLength(240);
+            entity.Property(item => item.Quantity).HasColumnName("quantidade");
+            entity.Property(item => item.UnitPrice).HasColumnName("preco_unitario").HasPrecision(18, 2);
+            entity.Property(item => item.Position).HasColumnName("posicao");
         });
     }
 }

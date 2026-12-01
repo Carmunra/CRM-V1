@@ -226,6 +226,19 @@
       <dialog id="opportunity-details-dialog" aria-labelledby="opportunity-details-title">
         <div class="directory-head"><div><h2 id="opportunity-details-title">Detalhes da oportunidade</h2><p id="opportunity-details-summary" class="muted"></p></div><button id="close-opportunity-details" class="secondary" type="button">Fechar</button></div>
         <p id="opportunity-details-notice" class="notice" role="status" aria-live="polite"></p>
+        <section id="opportunity-proposals" aria-labelledby="proposals-title" hidden>
+          <h3 id="proposals-title">Propostas</h3>
+          <label>Rascunho<select id="proposal-select"></select></label>
+          <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
+          <form id="proposal-form">
+            <div id="proposal-items"></div>
+            <div class="actions">
+              <button type="button" class="secondary" id="add-proposal-item">Adicionar item</button>
+              <button type="submit" id="save-proposal">Salvar rascunho</button>
+            </div>
+          </form>
+          <p id="proposal-total"></p>
+        </section>
         <form id="interaction-form">
           <h3>Registrar contato</h3>
           <label>Canal<select name="channel" required><option value="">Selecione</option><option value="Email">E-mail</option><option value="Phone">Telefone</option><option value="WhatsApp">WhatsApp</option><option value="LinkedIn">LinkedIn</option><option value="Meeting">Reunião</option><option value="Other">Outros</option></select></label>
@@ -251,6 +264,14 @@
     const closeDialog = document.querySelector('#close-dialog');
     const interactionForm = document.querySelector('#interaction-form');
     const detailsDialog = document.querySelector('#opportunity-details-dialog');
+    const proposalSection = document.querySelector('#opportunity-proposals');
+    const proposalSelect = document.querySelector('#proposal-select');
+    const proposalNotice = document.querySelector('#proposal-notice');
+    const proposalForm = document.querySelector('#proposal-form');
+    const proposalItems = document.querySelector('#proposal-items');
+    const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
+    let proposalDrafts = [];
+    let proposalOpportunity = null;
     const rows = document.querySelector('#client-rows');
     const empty = document.querySelector('#empty');
     let csrfToken = '';
@@ -528,6 +549,8 @@
     async function openOpportunityDetails(id) {
       interactionForm.reset();
       interactionForm.dataset.opportunityId = id;
+      proposalSection.hidden = true;
+      proposalOpportunity = null;
       document.querySelector('#opportunity-details-notice').textContent = '';
       detailsDialog.showModal();
       await loadOpportunityDetails(id);
@@ -545,14 +568,143 @@
           throw new Error('Não foi possível carregar os detalhes e o histórico.');
         const opportunity = await opportunityResponse.json();
         const timeline = await timelineResponse.json();
+        if (interactionForm.dataset.opportunityId !== id) return;
         document.querySelector('#opportunity-details-summary').textContent =
           `${opportunity.clientName} · ${opportunity.title} · ${opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
         interactionForm.hidden = ['Won', 'Closed'].includes(opportunity.stage);
         renderOpportunityTimeline(timeline);
+        if (proposalOpportunity?.id !== opportunity.id) await loadProposals(opportunity);
       } catch (error) {
         notice.textContent = error.message || 'Não foi possível carregar os detalhes e o histórico.';
       }
     }
+
+    async function loadProposals(opportunity, selectedId = '') {
+      proposalOpportunity = opportunity;
+      proposalSection.hidden = false;
+      proposalNotice.textContent = '';
+      proposalSelect.disabled = true;
+      proposalForm.hidden = true;
+      document.querySelector('#proposal-total').textContent = '';
+      try {
+        const response = await fetch(`/api/opportunities/${opportunity.id}/proposals`);
+        if (!response.ok) throw new Error('Não foi possível carregar os rascunhos.');
+        const drafts = await response.json();
+        if (proposalOpportunity !== opportunity) return;
+        proposalDrafts = drafts;
+        const canCreate = currentUser.isGlobalMaster || currentUser.id === opportunity.responsibleUserId;
+        proposalSelect.replaceChildren();
+        if (canCreate) proposalSelect.add(new Option('Novo rascunho', ''));
+        for (const draft of drafts) {
+          proposalSelect.add(new Option(`Rascunho ${draft.id.slice(0, 8)} · ${proposalMoney.format(draft.total)}`, draft.id));
+        }
+        if (selectedId) proposalSelect.value = selectedId;
+        proposalSelect.disabled = proposalSelect.options.length === 0;
+        renderProposal();
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      }
+    }
+
+    function addProposalItem(item, editable) {
+      const row = document.createElement('fieldset');
+      row.dataset.itemId = item?.id ?? '';
+      for (const [name, title, type, value] of [
+        ['description', 'Descrição', 'text', item?.description ?? ''],
+        ['quantity', 'Quantidade', 'number', item?.quantity ?? 1],
+        ['unitPrice', 'Preço unitário em USD', 'number', item?.unitPrice ?? '']
+      ]) {
+        const label = document.createElement('label');
+        label.textContent = title;
+        const input = document.createElement('input');
+        input.name = name;
+        input.type = type;
+        input.value = value;
+        input.readOnly = !editable;
+        input.required = true;
+        if (name === 'description') input.maxLength = 240;
+        if (name === 'quantity') input.min = '1';
+        if (name === 'unitPrice') {
+          input.min = '0.01';
+          input.step = '0.01';
+        }
+        label.append(input);
+        row.append(label);
+      }
+      if (editable) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary';
+        remove.textContent = 'Remover item';
+        remove.addEventListener('click', () => row.remove());
+        row.append(remove);
+      }
+      proposalItems.append(row);
+    }
+
+    function renderProposal() {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      const editable = currentUser.isGlobalMaster || currentUser.id ===
+        (draft?.responsibleUserId ?? proposalOpportunity.responsibleUserId);
+      proposalItems.replaceChildren();
+      proposalForm.hidden = !draft && !editable;
+      document.querySelector('#add-proposal-item').hidden = !editable;
+      document.querySelector('#save-proposal').hidden = !editable;
+      if (draft) {
+        for (const item of draft.items) addProposalItem(item, editable);
+      } else if (editable) {
+        addProposalItem(null, true);
+      }
+      document.querySelector('#proposal-total').textContent = draft ? `Total salvo: ${proposalMoney.format(draft.total)}` : '';
+      if (proposalForm.hidden) proposalNotice.textContent = 'Nenhum rascunho nesta oportunidade.';
+    }
+
+    proposalSelect.addEventListener('change', () => {
+      proposalNotice.textContent = '';
+      renderProposal();
+    });
+    document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
+    proposalForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const opportunity = proposalOpportunity;
+      const id = proposalSelect.value;
+      const save = document.querySelector('#save-proposal');
+      const items = [...proposalItems.children].map(row => ({
+        id: row.dataset.itemId || null,
+        description: row.querySelector('[name="description"]').value,
+        quantity: row.querySelector('[name="quantity"]').value,
+        unitPrice: row.querySelector('[name="unitPrice"]').value
+      }));
+      proposalSelect.disabled = true;
+      save.disabled = true;
+      proposalNotice.textContent = '';
+      try {
+        const response = await fetch(id ? `/api/proposals/${id}` : `/api/opportunities/${opportunity.id}/proposals`, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ items })
+        });
+        const payload = await response.json().catch(() => null);
+        if (proposalOpportunity !== opportunity) return;
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível salvar o rascunho.');
+        const index = proposalDrafts.findIndex(draft => draft.id === payload.id);
+        if (index === -1) {
+          proposalDrafts.unshift(payload);
+          proposalSelect.add(new Option('', payload.id), 1);
+        } else {
+          proposalDrafts[index] = payload;
+        }
+        proposalSelect.value = payload.id;
+        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}`;
+        renderProposal();
+        proposalNotice.textContent = 'Rascunho salvo.';
+      } catch (error) {
+        if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
+      } finally {
+        if (proposalOpportunity === opportunity) proposalSelect.disabled = false;
+        save.disabled = false;
+      }
+    });
 
     function renderOpportunityTimeline(items) {
       const list = document.querySelector('#opportunity-timeline');

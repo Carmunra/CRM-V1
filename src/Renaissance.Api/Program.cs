@@ -10,6 +10,7 @@ using Renaissance.Api.Auth;
 using Renaissance.Api.Clients;
 using Renaissance.Api.Data;
 using Renaissance.Api.Opportunities;
+using Renaissance.Api.Proposals;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -23,6 +24,7 @@ builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<UserAccountService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<OpportunityService>();
+builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddAntiforgery(options =>
@@ -138,6 +140,7 @@ app.MapGet("/api/ready", async (IDatabaseReadiness database, CancellationToken c
 app.MapCrmAuthEndpoints();
 app.MapClientEndpoints();
 app.MapOpportunityEndpoints();
+app.MapProposalEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {
