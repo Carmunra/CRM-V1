@@ -1,0 +1,491 @@
+﻿Summary,Issue Type,Description,Priority,Labels
+"CRM-001 - Mapear planilha/processo atual para entidades, responsáveis e fluxo",Task,"Área: 
+ID do backlog: CRM-001
+
+Critério preliminar: Cada aba/campo do material de origem tem destino, regra ou descarte justificado; lacunas e exemplos reais registrados
+
+Dependências: —
+
+Fonte: VIS §7; PRD §1–4; USR: planilha operacional citada antes, não está nesta pasta
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-001,"
+CRM-002 - Decidir escopo da primeira entrega e políticas pendentes,Task,"Área: 
+ID do backlog: CRM-002
+
+Critério preliminar: Decisões D1–D10 abaixo têm dono e resposta antes da história dependente
+
+Dependências: CRM-001
+
+Fonte: VIS §7; PRD §3–4; DER §4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-002,"
+"CRM-003 - Criar repositório, solução e execução local mínima",Task,"Área: 
+ID do backlog: CRM-003
+
+Critério preliminar: UI, API e banco sobem localmente; comando de build/teste documentado e rodado
+
+Dependências: CRM-002
+
+Fonte: STK §1–3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-003,"
+"CRM-004 - Estruturar persistência, migrações e auditoria básica",Task,"Área: 
+ID do backlog: CRM-004
+
+Critério preliminar: Esquema inicial é reproduzível em banco vazio; ações críticas preservam autor, ação e horário
+
+Dependências: CRM-003
+
+Fonte: DER §1, §3 Bloco A; VIS §6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-004,"
+CRM-005 - Autenticar usuários e administrar contas ativas,Task,"Área: 
+ID do backlog: CRM-005
+
+Critério preliminar: Usuário ativo entra; credencial inválida ou conta inativa não acessa áreas protegidas
+
+Dependências: CRM-004
+
+Fonte: PRD §2; DER §3 Bloco A; STK §2.2
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-005,"
+CRM-006 - Autorizar por departamento na API e exibir navegação permitida,Task,"Área: 
+ID do backlog: CRM-006
+
+Critério preliminar: Vendedor não lê endpoints de RH/Jurídico/Financeiro; menus condizem com permissões sem substituí-las
+
+Dependências: CRM-005
+
+Fonte: PRD §2, §5; VIS §6; UX §1; DER §1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-006,"
+CRM-007 - Cadastrar clientes internacionais e contatos,Task,"Área: 
+ID do backlog: CRM-007
+
+Critério preliminar: Cliente fica associado ao responsável e pode ser recuperado para uma oportunidade
+
+Dependências: CRM-006
+
+Fonte: VIS §4.1; DER §3 Bloco C; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-007,"
+CRM-008 - Criar oportunidade ligada ao cliente,Task,"Área: 
+ID do backlog: CRM-008
+
+Critério preliminar: Uma oportunidade recém-criada aparece em Prospecção para o vendedor responsável
+
+Dependências: CRM-007
+
+Fonte: PRD §4.1; DER §3 Bloco C; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-008,"
+CRM-009 - Mover oportunidades pelo funil,Task,"Área: 
+ID do backlog: CRM-009
+
+Critério preliminar: Etapas ativas persistem e o quadro mostra a etapa atual após recarregar
+
+Dependências: CRM-008
+
+Fonte: PRD §4.1; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-009,"
+CRM-010 - Pausar/encerrar oportunidade com campos obrigatórios,Task,"Área: 
+ID do backlog: CRM-010
+
+Critério preliminar: Pausa exige data de follow-up; encerramento exige motivo; dados ficam consultáveis
+
+Dependências: CRM-009
+
+Fonte: PRD §4.1; DER §3 Bloco C; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-010,"
+CRM-011 - Registrar contatos e feedback imutável,Task,"Área: 
+ID do backlog: CRM-011
+
+Critério preliminar: Interação exibe canal, texto, autor e data em ordem cronológica; não há exclusão após envio
+
+Dependências: CRM-008
+
+Fonte: PRD §4.1 RN-V03; DER §3 Bloco C, §4 regra 5; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-011,"
+CRM-012 - Filtrar pipeline e exibir detalhes do card,Task,"Área: 
+ID do backlog: CRM-012
+
+Critério preliminar: Filtros por cliente, país, período e status e a gaveta de detalhes retornam dados coerentes
+
+Dependências: CRM-009, CRM-011
+
+Fonte: UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-012,"
+CRM-013 - Busca global com acesso por perfil,Task,"Área: 
+ID do backlog: CRM-013
+
+Critério preliminar: Busca por Invoice, cliente, SKU ou AWB/BL retorna somente resultados autorizados
+
+Dependências: CRM-006, CRM-026
+
+Fonte: UX §1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-013,"
+CRM-014 - Cadastrar SKU e preço de tabela,Task,"Área: 
+ID do backlog: CRM-014
+
+Critério preliminar: Produto ativo pode ser selecionado no rascunho, com descrição e preço
+
+Dependências: CRM-004, CRM-006
+
+Fonte: DER §3 Bloco B; PRD §4.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-014,"
+CRM-015 - Registrar saldo físico e reservado por lote,Task,"Área: 
+ID do backlog: CRM-015
+
+Critério preliminar: Saldo consultado mostra físico, reservado e disponibilidade calculada sem valores negativos
+
+Dependências: CRM-014
+
+Fonte: DER §3 Bloco B; PRD §4.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-015,"
+CRM-016 - Configurar prazo padrão por país/modal,Task,"Área: 
+ID do backlog: CRM-016
+
+Critério preliminar: Consulta de destino e modal conhecidos retorna prazo configurado
+
+Dependências: CRM-004, CRM-006
+
+Fonte: PRD §4.1, §4.3; DER §3 Bloco B
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-016,"
+CRM-017 - Movimentar estoque com trilha de auditoria,Task,"Área: 
+ID do backlog: CRM-017
+
+Critério preliminar: Alteração de quantidade registra motivo/autor e aparece no histórico
+
+Dependências: CRM-015, CRM-004
+
+Fonte: PRD §4.3, §5; DER §3 Blocos A–B
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-017,"
+"CRM-018 - Calcular caixas, cubagem e peso de um item",Task,"Área: 
+ID do backlog: CRM-018
+
+Critério preliminar: Quantidade e dimensões produzem estimativa verificável em caixas, m³ e kg
+
+Dependências: CRM-014
+
+Fonte: DER §3 Bloco B, §4 regra 2; UX tela 2
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-018,"
+CRM-019 - Sinalizar reposição e responder prazo especial,Task,"Área: 
+ID do backlog: CRM-019
+
+Critério preliminar: Só item sem disponibilidade ou frete especial abre solicitação; resposta fica vinculada ao rascunho
+
+Dependências: CRM-015, CRM-020
+
+Fonte: PRD §4.1 RN-V01, §4.3; UX telas 2 e 4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-019,"
+CRM-020 - Salvar rascunho de Invoice com itens e valores,Task,"Área: 
+ID do backlog: CRM-020
+
+Critério preliminar: Vendedor inclui cliente, destino, moeda, itens e quantidades; total é recalculado ao editar
+
+Dependências: CRM-007, CRM-014, CRM-006
+
+Fonte: PRD §4.1 RN-V01; DER §3 Bloco C; UX tela 2
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-020,"
+CRM-021 - Emitir Invoice final e criar pedido financeiro,Task,"Área: 
+ID do backlog: CRM-021
+
+Critério preliminar: Emissão gera código único, snapshots do emitente/cliente e status Aguardando Pagamento; reenvio não duplica pedido
+
+Dependências: CRM-020, CRM-015; decisões D1, D2, D3
+
+Fonte: PRD §4.1 RN-V01–02; DER §4 regra 1; VIS §5
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-021,"
+CRM-022 - Aplicar prazo/estoque disponível no rascunho,Task,"Área: 
+ID do backlog: CRM-022
+
+Critério preliminar: Item com disponibilidade e destino configurado mostra prazo; item sem saldo fica pendente de resposta
+
+Dependências: CRM-015, CRM-016, CRM-020
+
+Fonte: PRD §4.1 RN-V01; UX tela 2
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-022,"
+CRM-023 - Solicitar e decidir desconto fora da tabela,Task,"Área: 
+ID do backlog: CRM-023
+
+Critério preliminar: Emissão com desconto sujeito a alçada permanece bloqueada até decisão registrada e auditada
+
+Dependências: CRM-020, CRM-006; decisão D4
+
+Fonte: PRD §2, §4.1, §4.4; UX telas 2 e 7
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-023,"
+CRM-024 - Gerar PDF da Commercial Invoice,Task,"Área: 
+ID do backlog: CRM-024
+
+Critério preliminar: Documento corresponde à Invoice emitida e aos snapshots, acessível ao perfil autorizado
+
+Dependências: CRM-021, CRM-031; decisão D8
+
+Fonte: STK §2.3, §3.2; UX tela 2; DER §4 regra 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-024,"
+CRM-025 - Exibir fila financeira de Invoices emitidas,Task,"Área: 
+ID do backlog: CRM-025
+
+Critério preliminar: Financeiro vê somente emitidas pendentes/confirmadas com valor, moeda, data e cliente
+
+Dependências: CRM-021, CRM-006
+
+Fonte: PRD §4.2; UX tela 3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-025,"
+CRM-026 - Confirmar compensação e liberar ordem logística atomicamente,Task,"Área: 
+ID do backlog: CRM-026
+
+Critério preliminar: Financeiro autorizado registra dados do recebimento e uma única ordem nasce; sem confirmação, nenhuma ordem/separação é possível
+
+Dependências: CRM-021, CRM-025, CRM-015; decisão D5
+
+Fonte: PRD §4.2 RN-F01–02; DER §3 Blocos D–E, §4 regra 4; UX tela 3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-026,"
+CRM-027 - Anexar comprovante/SWIFT com acesso controlado,Task,"Área: 
+ID do backlog: CRM-027
+
+Critério preliminar: Comprovante é privado, associado ao pagamento e legível somente pelos perfis autorizados
+
+Dependências: CRM-026, CRM-031
+
+Fonte: PRD §4.2, §5; UX tela 3; STK §3.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-027,"
+CRM-028 - Iniciar separação apenas para ordem liberada,Task,"Área: 
+ID do backlog: CRM-028
+
+Critério preliminar: Ordem confirmada muda para Em Separação com baixa física uma vez; tentativa sem pagamento falha
+
+Dependências: CRM-026; decisão D1
+
+Fonte: PRD §4.2 RN-F01, §4.3 RN-L01; DER §4 regra 4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-028,"
+CRM-029 - Expedir e concluir entrega,Task,"Área: 
+ID do backlog: CRM-029
+
+Critério preliminar: Expedição exige transportadora e rastreio; entrega exige comprovante POD e data
+
+Dependências: CRM-028, CRM-031
+
+Fonte: PRD §4.3; DER §3 Bloco E; UX tela 4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-029,"
+CRM-030 - Registrar ocorrência aduaneira ou de transporte,Task,"Área: 
+ID do backlog: CRM-030
+
+Critério preliminar: Tipo, descrição e plano de ação são obrigatórios; ocorrência aberta aparece como alerta
+
+Dependências: CRM-029
+
+Fonte: PRD §4.3 RN-L02; DER §3 Bloco E; UX telas 4 e 7
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-030,"
+CRM-031 - Guardar arquivos privados e controlar download,Task,"Área: 
+ID do backlog: CRM-031
+
+Critério preliminar: API verifica perfil antes de emitir URL temporária; anexo não fica público
+
+Dependências: CRM-006, CRM-003
+
+Fonte: DER §1; STK §3.3; PRD §5
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-031,"
+CRM-032 - Gerar Packing List a partir de itens e cubagem,Task,"Área: 
+ID do backlog: CRM-032
+
+Critério preliminar: Documento contém quantidades e dados de volumes coerentes com a Invoice/expedição
+
+Dependências: CRM-018, CRM-021, CRM-031; decisão D8
+
+Fonte: STK §2.3, §3.2; UX tela 4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-032,"
+CRM-033 - Report diário por vendedor,Task,"Área: 
+ID do backlog: CRM-033
+
+Critério preliminar: Contatos e movimentos do dia aparecem com origem; PDF/Excel podem ser obtidos
+
+Dependências: CRM-011, CRM-009; decisão D7
+
+Fonte: PRD §4.1; UX tela 1; STK §2.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-033,"
+CRM-034 - Report semanal de performance,Task,"Área: 
+ID do backlog: CRM-034
+
+Critério preliminar: Relatório reúne prospecção, avanço, perdas/pausas e Invoices da semana
+
+Dependências: CRM-033, CRM-021; decisão D7
+
+Fonte: PRD §4.1; UX tela 1
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-034,"
+CRM-035 - Dashboard executivo por domínio,Task,"Área: 
+ID do backlog: CRM-035
+
+Critério preliminar: Indicadores de vendas, recebimentos, expedições e alertas derivam de dados existentes
+
+Dependências: CRM-026, CRM-029, CRM-030
+
+Fonte: VIS §4.4; PRD §4.4; UX tela 7
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-035,"
+CRM-036 - Central de notificações e alertas,Task,"Área: 
+ID do backlog: CRM-036
+
+Critério preliminar: Eventos de pagamento, prazo e ocorrência chegam ao perfil destinatário sem expor dados proibidos
+
+Dependências: CRM-006, CRM-019, CRM-026, CRM-030
+
+Fonte: UX §1; PRD §4.2–4.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-036,"
+CRM-037 - Exportar relatórios gerenciais,Task,"Área: 
+ID do backlog: CRM-037
+
+Critério preliminar: Diretoria obtém planilha de indicadores consolidados com escopo de dados permitido
+
+Dependências: CRM-035
+
+Fonte: STK §2.3; PRD §4.4
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-037,"
+CRM-038 - Cadastrar registro sanitário por produto e país,Task,"Área: 
+ID do backlog: CRM-038
+
+Critério preliminar: Jurídico informa órgão, status, validade e documento; vínculo é consultável
+
+Dependências: CRM-014, CRM-031
+
+Fonte: PRD §4.6; DER §3 Bloco F; UX tela 6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-038,"
+CRM-039 - Validar registro na emissão e liberação,Task,"Área: 
+ID do backlog: CRM-039
+
+Critério preliminar: Resultado por item e destino é exibido e tratado segundo política decidida; casos vencido/ausente são testados
+
+Dependências: CRM-038, CRM-021, CRM-026; decisão D6
+
+Fonte: DER §4 regra 3; UX tela 2; PRD §4.6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Highest,"crm-renaissance,crm-039,"
+CRM-040 - Repositório de contratos corporativos,Task,"Área: 
+ID do backlog: CRM-040
+
+Critério preliminar: Jurídico cadastra categoria, parte, vigência, estado e documento privado
+
+Dependências: CRM-031, CRM-006
+
+Fonte: VIS §4.6; PRD §4.6; DER §3 Bloco F; UX tela 6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-040,"
+CRM-041 - Alertar vencimento de contrato e registro,Task,"Área: 
+ID do backlog: CRM-041
+
+Critério preliminar: Responsáveis veem alertas conforme datas e antecedência configuradas
+
+Dependências: CRM-038, CRM-040, CRM-036
+
+Fonte: VIS §4.6; PRD §4.6; STK §2.3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-041,"
+CRM-042 - Consultar exigências por país,Task,"Área: 
+ID do backlog: CRM-042
+
+Critério preliminar: Usuário autorizado encontra a exigência cadastrada e sua fonte/versão
+
+Dependências: CRM-038; decisão D6
+
+Fonte: PRD §4.6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-042,"
+CRM-043 - Cadastrar pessoas CLT/PJ e contratos,Task,"Área: 
+ID do backlog: CRM-043
+
+Critério preliminar: RH consulta cadastro, vínculo, vigência e documentos sem acesso por outras áreas
+
+Dependências: CRM-006, CRM-031
+
+Fonte: VIS §4.5; PRD §4.5; DER §3 Bloco G; UX tela 5
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-043,"
+CRM-044 - Calcular períodos e saldo de férias,Task,"Área: 
+ID do backlog: CRM-044
+
+Critério preliminar: RH vê período aquisitivo e saldo coerentes com os dados cadastrados
+
+Dependências: CRM-043; decisão D9
+
+Fonte: PRD §4.5; UX tela 5
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-044,"
+"CRM-045 - Solicitar, decidir e visualizar férias",Task,"Área: 
+ID do backlog: CRM-045
+
+Critério preliminar: Solicitação registra decisão; calendário reflete ausências aprovadas
+
+Dependências: CRM-044
+
+Fonte: VIS §4.5; PRD §4.5; UX tela 5
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-045,"
+CRM-046 - Configurar identidade e emitente sem código da marca fixo,Task,"Área: 
+ID do backlog: CRM-046
+
+Critério preliminar: Nome, logo, endereço e dados bancários vêm de configuração e são congelados na Invoice final
+
+Dependências: CRM-021; decisão D10
+
+Fonte: DER §3 Blocos A/C, §4 regra 1; USR
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-046,"
+CRM-047 - Preparar implantação Prime Beauty com dados isolados,Task,"Área: 
+ID do backlog: CRM-047
+
+Critério preliminar: Uma segunda instância/configuração exibe marca e emitente corretos, sem acessar dados da primeira
+
+Dependências: CRM-046; decisão D10
+
+Fonte: USR; DER §1–3
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",Medium,"crm-renaissance,crm-047,"
+CRM-048 - Provar permissões e transições críticas em integração,Task,"Área: 
+ID do backlog: CRM-048
+
+Critério preliminar: Testes reproduzem tentativa sem perfil, emissão duplicada, pagamento duplicado e separação sem confirmação
+
+Dependências: CRM-026, CRM-028
+
+Fonte: PRD §2, §4; DER §4; VIS §6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-048,"
+"CRM-049 - Automatizar build, teste e recuperação operacional",Task,"Área: 
+ID do backlog: CRM-049
+
+Critério preliminar: Pipeline falha ao quebrar testes; restore de banco/arquivos é documentado e exercitado
+
+Dependências: CRM-003, CRM-031
+
+Fonte: STK §3.4; VIS §6
+
+Estado: proposta para refinamento; requisitos ainda não aprovados.",High,"crm-renaissance,crm-049,"

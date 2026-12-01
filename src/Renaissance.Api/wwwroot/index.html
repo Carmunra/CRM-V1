@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renaissance CRM</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, Arial, sans-serif; color: #17212b; background: #f3f6f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button, input, select, textarea { font: inherit; }
+    button { border: 0; border-radius: 8px; padding: 10px 15px; background: #183b56; color: white; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    input, select, textarea { width: 100%; padding: 10px 11px; border: 1px solid #bdc7d1; border-radius: 7px; background: white; color: inherit; }
+    label { display: grid; gap: 6px; font-size: .88rem; font-weight: 700; }
+    .muted { color: #647381; font-size: .92rem; }
+    .notice { min-height: 1.3em; color: #a12828; }
+    [hidden] { display: none !important; }
+    #login { width: min(100% - 32px, 420px); margin: 10vh auto; padding: 32px; background: white; border: 1px solid #e2e7ec; border-radius: 14px; box-shadow: 0 12px 36px #17212b12; }
+    h1 { margin: 0 0 8px; font-size: 1.55rem; }
+    #login-form { display: grid; gap: 12px; margin-top: 24px; }
+    #login-form button { margin-top: 6px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px max(24px, calc((100vw - 1180px) / 2)); background: #183b56; color: white; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 4px 0 0; color: #d5e1e9; }
+    header button { background: #ffffff20; border: 1px solid #ffffff70; }
+    main { width: min(100% - 32px, 1180px); margin: 28px auto; }
+    .workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .panel { padding: 22px; background: white; border: 1px solid #e2e7ec; border-radius: 12px; box-shadow: 0 4px 14px #17212b08; }
+    .panel h2 { margin: 0 0 16px; font-size: 1.15rem; }
+    #client-form { display: grid; gap: 12px; }
+    .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-actions { display: flex; gap: 8px; }
+    .secondary { background: #e8edf1; color: #263746; }
+    .directory-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .directory-head h2 { margin: 0; }
+    .directory-head input { max-width: 300px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf1; text-align: left; vertical-align: top; }
+    th { color: #647381; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+    td { font-size: .9rem; }
+    td button { padding: 7px 10px; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 99px; background: #e8f1f7; color: #183b56; font-size: .8rem; font-weight: 700; }
+    #empty { padding: 28px 10px; text-align: center; }
+    @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { header { padding: 16px; } .grid-two { grid-template-columns: 1fr; } .directory-head { align-items: stretch; flex-direction: column; } .directory-head input { max-width: none; } }
+  </style>
+</head>
+<body>
+  <section id="login" aria-labelledby="title">
+    <h1 id="title">Renaissance CRM</h1>
+    <p class="muted">Acesse com sua conta corporativa.</p>
+    <form id="login-form">
+      <label for="email">E-mail<input id="email" name="email" type="email" autocomplete="username" required maxlength="254"></label>
+      <label for="password">Senha<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button id="submit" type="submit">Entrar</button>
+    </form>
+    <p id="login-notice" class="notice" role="status" aria-live="polite"></p>
+  </section>
+
+  <div id="dashboard" hidden>
+    <header>
+      <div><h1>Renaissance CRM</h1><p id="account-label" class="muted"></p></div>
+      <button id="logout" type="button">Sair</button>
+    </header>
+    <main>
+      <p id="access-notice" class="notice" role="status" hidden></p>
+      <div id="workspace" class="workspace">
+        <section class="panel" aria-labelledby="form-title">
+          <h2 id="form-title">Novo cliente</h2>
+          <form id="client-form">
+            <label>Empresa<input name="companyName" required maxlength="200"></label>
+            <div class="grid-two">
+              <label>Contato responsável<input name="contactName" required maxlength="160"></label>
+              <label>Telefone<input name="contactPhone" required maxlength="40"></label>
+            </div>
+            <label>E-mail<input name="contactEmail" type="email" required maxlength="254"></label>
+            <div class="grid-two">
+              <label>Instagram<input name="instagram" required maxlength="500" placeholder="@perfil ou link"></label>
+              <label>Site<input name="website" type="text" required maxlength="1000" placeholder="exemplo.com"></label>
+            </div>
+            <div class="grid-two">
+              <label>Tipo de fornecedor
+                <select name="supplierType" required>
+                  <option value="Clinic">Clínica</option><option value="Pharmacy">Farmácia</option>
+                  <option value="Wholesaler">Wholesaler</option><option value="Distributor">Distribuidor</option>
+                  <option value="Reseller">Revendedor</option>
+                </select>
+              </label>
+              <label>Seguidores no Instagram<input name="instagramFollowers" type="number" min="0" step="1" required value="0"></label>
+            </div>
+            <div class="grid-two">
+              <label>País (opcional)<input name="country" maxlength="100"></label>
+              <label>Tax ID (opcional)<input name="taxId" maxlength="80"></label>
+            </div>
+            <label>Endereço de faturamento (opcional)<input name="billingAddress" maxlength="500"></label>
+            <label>Endereço de entrega (opcional)<input name="shippingAddress" maxlength="500"></label>
+            <label id="responsible-field" hidden>Vendedor responsável
+              <select name="responsibleUserId" required><option value="">Selecione um vendedor</option></select>
+            </label>
+            <label id="status-field" hidden>Status
+              <select name="status"><option value="Lead">Lead</option><option value="Customer">Cliente</option></select>
+            </label>
+            <p id="form-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button id="save-client" type="submit">Cadastrar cliente</button>
+              <button id="cancel-edit" class="secondary" type="button" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="directory-title">
+          <div class="directory-head">
+            <div><h2 id="directory-title">Diretório de clientes</h2><p class="muted">Carteira compartilhada de VENDAS</p></div>
+            <input id="search" type="search" placeholder="Buscar empresa, contato ou e-mail" aria-label="Buscar clientes">
+          </div>
+          <p id="directory-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Empresa / contato</th><th>Tipo</th><th>Status</th><th>Responsável</th><th></th></tr></thead>
+              <tbody id="client-rows"></tbody>
+            </table>
+            <p id="empty" class="muted" hidden>Nenhum cliente encontrado.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const loginPanel = document.querySelector('#login');
+    const loginForm = document.querySelector('#login-form');
+    const dashboard = document.querySelector('#dashboard');
+    const loginNotice = document.querySelector('#login-notice');
+    const clientForm = document.querySelector('#client-form');
+    const formNotice = document.querySelector('#form-notice');
+    const rows = document.querySelector('#client-rows');
+    const empty = document.querySelector('#empty');
+    let csrfToken = '';
+    let currentUser = null;
+    let editingId = null;
+    let editingResponsibleUserId = null;
+    let clients = [];
+
+    async function readCsrf() {
+      const response = await fetch('/api/auth/csrf');
+      if (response.ok) csrfToken = (await response.json()).csrfToken;
+    }
+
+    async function showAccount(user) {
+      currentUser = user;
+      loginPanel.hidden = true;
+      dashboard.hidden = false;
+      const masterLabel = user.isGlobalMaster ? ' · MASTER GLOBAL' : '';
+      document.querySelector('#account-label').textContent = `${user.name} · ${user.department} / ${user.profile}${masterLabel}`;
+      const workspace = document.querySelector('#workspace');
+      const accessNotice = document.querySelector('#access-notice');
+      if (!(user.isGlobalMaster || user.department === 'VENDAS')) {
+        workspace.hidden = true;
+        accessNotice.hidden = false;
+        accessNotice.textContent = 'O diretório de clientes está disponível para usuários ativos do departamento VENDAS.';
+        return;
+      }
+      workspace.hidden = false;
+      accessNotice.hidden = true;
+      await readCsrf();
+      await loadSalesUsers();
+      await loadClients();
+    }
+
+    async function loadSalesUsers() {
+      const field = document.querySelector('#responsible-field');
+      const select = clientForm.elements.namedItem('responsibleUserId');
+      const saveButton = document.querySelector('#save-client');
+      const master = currentUser.isGlobalMaster;
+      field.hidden = !master;
+      select.required = master;
+      select.disabled = false;
+      select.replaceChildren(new Option('Selecione um vendedor', ''));
+      if (!master) return;
+
+      const response = await fetch('/api/admin/users');
+      if (!response.ok) {
+        select.disabled = true;
+        saveButton.disabled = true;
+        formNotice.textContent = 'Não foi possível carregar os vendedores ativos.';
+        return;
+      }
+
+      const users = await response.json();
+      const salesUsers = users.filter(user => user.isActive && user.department === 'VENDAS');
+      for (const user of salesUsers) select.add(new Option(user.name, user.id));
+      if (salesUsers.length === 0) {
+        select.disabled = true;
+        saveButton.disabled = true;
+        formNotice.textContent = 'Cadastre ou ative um usuário de VENDAS para atribuir o cliente.';
+      }
+    }
+
+    async function loadClients() {
+      const response = await fetch('/api/clients');
+      if (!response.ok) {
+        document.querySelector('#directory-notice').textContent = response.status === 403
+          ? 'O diretório está disponível para usuários do departamento VENDAS.'
+          : 'Não foi possível carregar os clientes.';
+        return;
+      }
+      clients = await response.json();
+      renderClients();
+    }
+
+    function renderClients() {
+      const term = document.querySelector('#search').value.trim().toLocaleLowerCase('pt-BR');
+      const filtered = clients.filter(client => [client.companyName, client.contactName, client.contactEmail]
+        .some(value => value.toLocaleLowerCase('pt-BR').includes(term)));
+      rows.replaceChildren();
+      for (const client of filtered) {
+        const row = document.createElement('tr');
+        const company = document.createElement('td');
+        const name = document.createElement('strong');
+        name.textContent = client.companyName;
+        const contact = document.createElement('div');
+        contact.className = 'muted';
+        contact.textContent = `${client.contactName} · ${client.contactEmail}`;
+        company.append(name, contact);
+        const type = document.createElement('td');
+        type.textContent = ({ Clinic: 'Clínica', Pharmacy: 'Farmácia', Wholesaler: 'Wholesaler', Distributor: 'Distribuidor', Reseller: 'Revendedor' })[client.supplierType] || client.supplierType;
+        const status = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = client.status === 'Customer' ? 'Cliente' : 'Lead';
+        status.append(badge);
+        const responsible = document.createElement('td');
+        responsible.textContent = client.responsibleUserName;
+        const actions = document.createElement('td');
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.textContent = 'Editar';
+        edit.addEventListener('click', () => beginEdit(client));
+        actions.append(edit);
+        row.append(company, type, status, responsible, actions);
+        rows.append(row);
+      }
+      empty.hidden = filtered.length > 0;
+    }
+
+    function beginEdit(client) {
+      editingId = client.id;
+      editingResponsibleUserId = client.responsibleUserId;
+      document.querySelector('#form-title').textContent = 'Editar cliente';
+      document.querySelector('#save-client').textContent = 'Salvar alterações';
+      document.querySelector('#cancel-edit').hidden = false;
+      document.querySelector('#status-field').hidden = false;
+      for (const [key, value] of Object.entries(client)) {
+        const field = clientForm.elements.namedItem(key);
+        if (field && !['responsibleUserName', 'responsibleUserId', 'createdAt', 'updatedAt', 'id', 'instagramFollowersUpdatedAt'].includes(key))
+          field.value = value ?? '';
+      }
+      clientForm.elements.namedItem('status').value = client.status;
+      clientForm.elements.namedItem('status').querySelector('option[value="Lead"]').disabled = client.status === 'Customer';
+      if (currentUser.isGlobalMaster)
+        clientForm.elements.namedItem('responsibleUserId').value = client.responsibleUserId;
+      formNotice.textContent = `Editando ${client.companyName}.`;
+      clientForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetClientForm() {
+      editingId = null;
+      editingResponsibleUserId = null;
+      clientForm.reset();
+      clientForm.elements.namedItem('status').querySelector('option[value="Lead"]').disabled = false;
+      clientForm.elements.namedItem('instagramFollowers').value = '0';
+      document.querySelector('#form-title').textContent = 'Novo cliente';
+      document.querySelector('#save-client').textContent = 'Cadastrar cliente';
+      document.querySelector('#cancel-edit').hidden = true;
+      document.querySelector('#status-field').hidden = true;
+      document.querySelector('#responsible-field').hidden = !currentUser?.isGlobalMaster;
+      formNotice.textContent = '';
+    }
+
+    loginForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.querySelector('#submit');
+      button.disabled = true;
+      loginNotice.textContent = '';
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({
+            email: document.querySelector('#email').value,
+            password: document.querySelector('#password').value
+          })
+        });
+        if (!response.ok) throw new Error('E-mail ou senha inválidos.');
+        const data = await response.json();
+        csrfToken = data.csrfToken;
+        document.querySelector('#password').value = '';
+        await showAccount(data.user);
+      } catch (error) {
+        loginNotice.textContent = error.message || 'Não foi possível entrar.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    clientForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      formNotice.textContent = '';
+      const button = document.querySelector('#save-client');
+      button.disabled = true;
+      const data = new FormData(clientForm);
+      const payload = Object.fromEntries(data.entries());
+      payload.instagramFollowers = Number(payload.instagramFollowers);
+      payload.responsibleUserId = currentUser.isGlobalMaster
+        ? clientForm.elements.namedItem('responsibleUserId').value
+        : editingId ? editingResponsibleUserId : currentUser.id;
+      if (!editingId) payload.status = 'Lead';
+      const wasEditing = Boolean(editingId);
+      try {
+        const response = await fetch(editingId ? `/api/clients/${editingId}` : '/api/clients', {
+          method: editingId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = response.status === 204 ? null : await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar o cadastro.');
+        resetClientForm();
+        document.querySelector('#directory-notice').textContent = wasEditing ? 'Cadastro atualizado.' : 'Cliente cadastrado.';
+        await loadClients();
+      } catch (error) {
+        formNotice.textContent = error.message || 'Não foi possível salvar o cadastro.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.querySelector('#cancel-edit').addEventListener('click', resetClientForm);
+    document.querySelector('#search').addEventListener('input', renderClients);
+    document.querySelector('#logout').addEventListener('click', async () => {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      if (response.ok) {
+        csrfToken = '';
+        currentUser = null;
+        dashboard.hidden = true;
+        loginPanel.hidden = false;
+        resetClientForm();
+        loginNotice.textContent = 'Você saiu da sua conta.';
+        const csrf = await fetch('/api/auth/login-csrf');
+        if (csrf.ok) csrfToken = (await csrf.json()).csrfToken;
+      }
+    });
+
+    fetch('/api/auth/me').then(async response => {
+      if (response.ok) await showAccount(await response.json());
+      else {
+        const csrf = await fetch('/api/auth/login-csrf');
+        if (csrf.ok) csrfToken = (await csrf.json()).csrfToken;
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>

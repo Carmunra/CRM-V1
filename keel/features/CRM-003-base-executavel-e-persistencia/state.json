@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "CRM-003",
+  "level": "with-design",
+  "approvals": {
+    "requirements": {
+      "by": "Codex após confirmação explícita em conversa",
+      "at": "2026-11-26T22:43:15.108Z",
+      "hash": "914ed63ac85b402e957fc47e048dac097a65f372463f7574589753d623b7ad49"
+    },
+    "design": {
+      "by": "Codex após confirmação explícita em conversa",
+      "at": "2026-11-26T22:43:15.215Z",
+      "hash": "09677eba3c069ee902c5b01c1c0be36282f9522234e00b8707575a599c134bfc"
+    },
+    "tasks": {
+      "by": "Codex após confirmação explícita em conversa",
+      "at": "2026-11-26T22:43:15.340Z",
+      "hash": "04f53d364c07c0cd5c1bb83aa6ea25587a141f0ee67db70fc0637028c63a223e"
+    }
+  },
+  "createdAt": "2026-11-26T14:56:29.603Z"
+}
