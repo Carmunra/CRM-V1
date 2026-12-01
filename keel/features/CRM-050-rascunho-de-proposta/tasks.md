@@ -43,13 +43,17 @@ Depends on: T2, T3
 
 ## Progress
 ### T1
-Status: in review
+Status: done (71e56c6)
 RED evidence: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` exited with 1 at 2026-11-29T19:52:17.717Z
 GREEN evidence: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` exited with 0 at 2026-11-29T19:55:41.126Z
 Checks: - Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; - Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; - Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0
 Review: unavailable (isolated reviewer)
 ### T2
-Status: pending
+Status: in review
+RED evidence: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Proposal_edits_respect_ownership_and_reject_stale_versions` exited with 1 at 2026-12-01T03:15:40.433Z
+GREEN evidence: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Proposal_edits_respect_ownership_and_reject_stale_versions` exited with 0 at 2026-12-01T03:17:41.142Z
+Checks: - Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; - Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; - Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0
+Review: unavailable (isolated reviewer)
 ### T3
 Status: pending
 ### T4
@@ -60,6 +64,7 @@ Status: pending
 - T1, 2026-11-30: após alinhar a seção `### Checks` com os comandos do projeto, o Keel registrou os três comandos com saída 0. O VSTest executou 52 testes e todos passaram. O revisor independente está indisponível. A comparação com HEAD inclui trabalho pré-existente e o Keel exige padrões de arquivos para os diretórios no plano. O fechamento e o commit permanecem pendentes.
 - T1, 2026-11-30: `dotnet ef database update --no-build` aplicou as nove migrations em uma instância temporária vazia de PostgreSQL 19, incluindo as quatro do Funil e `AddFreeItemProposals`. A instância foi encerrada ao final. A execução no PostgreSQL 16 do Docker e a recarga no navegador seguem sem validação.
 - T1: após os commits do Funil e da documentação, as verificações foram repetidas e o Keel confirmou que os 11 arquivos de implementação correspondem ao escopo aprovado. A revisão isolada foi registrada como indisponível porque o revisor não está configurado no projeto.
+- T2, 2026-12-01: no RED, a edição do gerente retornou 403. No GREEN, outro vendedor leu o rascunho e recebeu 403 ao editar, o gerente alterou o total de US$ 10 para US$ 45, a revisão antiga retornou 409 e a outra proposta manteve US$ 20. O script da página passou no `node --check`. O revisor isolado ainda está indisponível.
 
 ## Story review
 Review: pending

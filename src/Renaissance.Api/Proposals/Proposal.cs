@@ -6,6 +6,7 @@ public sealed class Proposal
     public Guid OpportunityId { get; set; }
     public Guid ResponsibleUserId { get; set; }
     public string Currency { get; set; } = "USD";
+    public int Revision { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<ProposalItem> Items { get; } = [];

@@ -230,6 +230,7 @@
           <h3 id="proposals-title">Propostas</h3>
           <label>Rascunho<select id="proposal-select"></select></label>
           <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
+          <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
           <form id="proposal-form">
             <div id="proposal-items"></div>
             <div class="actions">
@@ -269,6 +270,7 @@
     const proposalNotice = document.querySelector('#proposal-notice');
     const proposalForm = document.querySelector('#proposal-form');
     const proposalItems = document.querySelector('#proposal-items');
+    const reloadProposal = document.querySelector('#reload-proposal');
     const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
     let proposalDrafts = [];
     let proposalOpportunity = null;
@@ -583,6 +585,7 @@
       proposalOpportunity = opportunity;
       proposalSection.hidden = false;
       proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
       proposalSelect.disabled = true;
       proposalForm.hidden = true;
       document.querySelector('#proposal-total').textContent = '';
@@ -645,7 +648,8 @@
     function renderProposal() {
       const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
       const editable = currentUser.isGlobalMaster || currentUser.id ===
-        (draft?.responsibleUserId ?? proposalOpportunity.responsibleUserId);
+        (draft?.responsibleUserId ?? proposalOpportunity.responsibleUserId) ||
+        (!!draft && currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL');
       proposalItems.replaceChildren();
       proposalForm.hidden = !draft && !editable;
       document.querySelector('#add-proposal-item').hidden = !editable;
@@ -661,13 +665,16 @@
 
     proposalSelect.addEventListener('change', () => {
       proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
       renderProposal();
     });
+    reloadProposal.addEventListener('click', () => loadProposals(proposalOpportunity, proposalSelect.value));
     document.querySelector('#add-proposal-item').addEventListener('click', () => addProposalItem(null, true));
     proposalForm.addEventListener('submit', async event => {
       event.preventDefault();
       const opportunity = proposalOpportunity;
       const id = proposalSelect.value;
+      const draft = proposalDrafts.find(item => item.id === id);
       const save = document.querySelector('#save-proposal');
       const items = [...proposalItems.children].map(row => ({
         id: row.dataset.itemId || null,
@@ -678,14 +685,16 @@
       proposalSelect.disabled = true;
       save.disabled = true;
       proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
       try {
         const response = await fetch(id ? `/api/proposals/${id}` : `/api/opportunities/${opportunity.id}/proposals`, {
           method: id ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-          body: JSON.stringify({ items })
+          body: JSON.stringify({ items, revision: draft?.revision })
         });
         const payload = await response.json().catch(() => null);
         if (proposalOpportunity !== opportunity) return;
+        if (response.status === 409) reloadProposal.hidden = false;
         if (!response.ok) throw new Error(payload?.error || 'Não foi possível salvar o rascunho.');
         const index = proposalDrafts.findIndex(draft => draft.id === payload.id);
         if (index === -1) {

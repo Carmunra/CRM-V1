@@ -521,6 +521,13 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("vendedor_id");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revisao");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");

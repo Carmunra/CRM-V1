@@ -23,11 +23,7 @@ public sealed class ProposalApiTests
         var (owner, opportunity) = await factory.SeedAsync();
         using var client = factory.CreateClient();
 
-        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));
-        using var login = await client.PostAsJsonAsync("/api/auth/login", new { owner.Email, Password = ProposalApiFactory.Password });
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
-        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/csrf"));
+        await LoginAsync(client, owner.Email);
 
         var collection = $"/api/opportunities/{opportunity.Id}/proposals";
         using var created = await client.PostAsJsonAsync(collection, new
@@ -49,15 +45,19 @@ public sealed class ProposalApiTests
         var route = $"/api/proposals/{proposalId}";
         using var changed = await client.PutAsJsonAsync(route, new
         {
+            revision = draft.GetProperty("revision").GetInt32(),
             items = new[] { new { id = itemId, description = "Item livre", quantity = 3, unitPrice = 10m } }
         });
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var current = await changed.Content.ReadFromJsonAsync<JsonElement>();
+        var currentRevision = current.GetProperty("revision").GetInt32();
 
         foreach (var (quantity, unitPrice) in new (decimal, decimal)[]
                  { (0, 10), (-1, 10), (1.5m, 10), (3, 0), (3, -1), (3, 10.001m) })
         {
             using var invalid = await client.PutAsJsonAsync(route, new
             {
+                revision = currentRevision,
                 items = new[] { new { id = itemId, description = "Alteração inválida", quantity, unitPrice } }
             });
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
@@ -71,6 +71,80 @@ public sealed class ProposalApiTests
         Assert.Equal("Item livre", item.GetProperty("description").GetString());
         Assert.Equal(3, item.GetProperty("quantity").GetInt32());
         Assert.Equal(10m, item.GetProperty("unitPrice").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Proposal_edits_respect_ownership_and_reject_stale_versions()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var otherSales = await factory.AddSalesUserAsync("proposal.other@example.test", UserProfiles.Commercial);
+        var manager = await factory.AddSalesUserAsync("proposal.manager@example.test", UserProfiles.CommercialManager);
+        using var ownerClient = factory.CreateClient();
+        using var otherClient = factory.CreateClient();
+        using var managerClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(otherClient, otherSales.Email);
+        await LoginAsync(managerClient, manager.Email);
+
+        var collection = $"/api/opportunities/{opportunity.Id}/proposals";
+        var proposals = new JsonElement[2];
+        for (var index = 0; index < proposals.Length; index++)
+        {
+            using var created = await ownerClient.PostAsJsonAsync(collection, new
+            {
+                items = new[] { new { description = $"Item {index}", quantity = index + 1, unitPrice = 10m } }
+            });
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            proposals[index] = await created.Content.ReadFromJsonAsync<JsonElement>();
+        }
+
+        var first = proposals[0];
+        var route = $"/api/proposals/{first.GetProperty("id").GetGuid()}";
+        var readable = await otherClient.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(10m, readable.GetProperty("total").GetDecimal());
+        var initialRevision = first.TryGetProperty("revision", out var revision) ? revision.GetInt32() : 1;
+        var itemId = Assert.Single(first.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        var changes = new
+        {
+            revision = initialRevision,
+            items = new[]
+            {
+                new { id = (Guid?)itemId, description = "Item ajustado", quantity = 2, unitPrice = 10m },
+                new { id = (Guid?)null, description = "Item novo", quantity = 4, unitPrice = 6.25m }
+            }
+        };
+        using var denied = await otherClient.PutAsJsonAsync(route, changes);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var allowed = await managerClient.PutAsJsonAsync(route, changes);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        var updated = await allowed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(initialRevision + 1, updated.GetProperty("revision").GetInt32());
+        Assert.Equal(45m, updated.GetProperty("total").GetDecimal());
+        Assert.Equal(owner.Id, updated.GetProperty("responsibleUserId").GetGuid());
+
+        using var stale = await ownerClient.PutAsJsonAsync(route, new
+        {
+            revision = initialRevision,
+            items = new[] { new { id = itemId, description = "Revisão vencida", quantity = 1, unitPrice = 1m } }
+        });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        var reloaded = await ownerClient.GetFromJsonAsync<JsonElement>(collection);
+        var totals = reloaded.EnumerateArray().ToDictionary(item => item.GetProperty("id").GetGuid(),
+            item => item.GetProperty("total").GetDecimal());
+        Assert.Equal(2, totals.Count);
+        Assert.Equal(45m, totals[first.GetProperty("id").GetGuid()]);
+        Assert.Equal(20m, totals[proposals[1].GetProperty("id").GetGuid()]);
+    }
+
+    private static async Task LoginAsync(HttpClient client, string email)
+    {
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = ProposalApiFactory.Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/csrf"));
     }
 
     private static async Task<string> GetCsrfAsync(HttpClient client, string path)
@@ -108,19 +182,9 @@ public sealed class ProposalApiTests
 
         public async Task<(User Owner, Opportunity Opportunity)> SeedAsync()
         {
+            var owner = await AddSalesUserAsync("proposal.owner@example.test", UserProfiles.Commercial);
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
-            var owner = new User
-            {
-                Name = "Vendedor",
-                Email = "proposal.owner@example.test",
-                PasswordHash = string.Empty,
-                Department = UserDepartments.Sales,
-                Profile = UserProfiles.Commercial,
-                IsActive = true
-            };
-            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-            owner.PasswordHash = hasher.HashPassword(owner, Password);
 
             var customer = new Client
             {
@@ -139,9 +203,28 @@ public sealed class ProposalApiTests
                 ClientId = customer.Id,
                 ResponsibleUserId = owner.Id
             };
-            db.AddRange(owner, customer, opportunity);
+            db.AddRange(customer, opportunity);
             await db.SaveChangesAsync();
             return (owner, opportunity);
+        }
+
+        public async Task<User> AddSalesUserAsync(string email, string profile)
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+            var user = new User
+            {
+                Name = "Usuário Comercial",
+                Email = email,
+                PasswordHash = string.Empty,
+                Department = UserDepartments.Sales,
+                Profile = profile,
+                IsActive = true
+            };
+            user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user;
         }
     }
 }

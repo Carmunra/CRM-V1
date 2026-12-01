@@ -3,13 +3,14 @@ using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Proposals;
 
-public sealed record SaveProposalRequest(ProposalItemInput?[]? Items);
+public sealed record SaveProposalRequest(ProposalItemInput?[]? Items, int? Revision = null);
 public sealed record ProposalItemInput(Guid? Id, string? Description, decimal Quantity, decimal UnitPrice);
 public sealed record ProposalItemView(Guid Id, string Description, int Quantity, decimal UnitPrice);
 public sealed record ProposalView(Guid Id, Guid OpportunityId, Guid ClientId, Guid ResponsibleUserId, string Currency,
-    decimal Subtotal, decimal Total, IReadOnlyList<ProposalItemView> Items);
+    int Revision, decimal Subtotal, decimal Total, IReadOnlyList<ProposalItemView> Items);
 
 public sealed class ProposalValidationException(string message) : Exception(message);
+public sealed class ProposalRevisionConflictException : Exception { }
 
 public sealed class ProposalService(CrmDbContext db)
 {
@@ -53,12 +54,16 @@ public sealed class ProposalService(CrmDbContext db)
         return view;
     }
 
-    public async Task<ProposalView?> UpdateAsync(Guid id, Guid actorId, bool isMaster,
+    public async Task<ProposalView?> UpdateAsync(Guid id, Guid actorId, bool canEditOthers,
         SaveProposalRequest request, CancellationToken cancellationToken)
     {
         var proposal = await db.Proposals.Include(row => row.Items).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (proposal is null) return null;
-        EnsureCanWrite(proposal.ResponsibleUserId, actorId, isMaster);
+        EnsureCanWrite(proposal.ResponsibleUserId, actorId, canEditOthers);
+        if (request.Revision is null or <= 0)
+            throw new ProposalValidationException("Informe a revisão carregada antes de editar a proposta.");
+        if (request.Revision != proposal.Revision)
+            throw new ProposalRevisionConflictException();
 
         var updated = PrepareItems(proposal, request.Items);
         var clientId = await GetClientIdAsync(proposal.OpportunityId, cancellationToken);
@@ -85,6 +90,7 @@ public sealed class ProposalService(CrmDbContext db)
         }
 
         proposal.UpdatedAt = DateTimeOffset.UtcNow;
+        proposal.Revision++;
         var view = ToView(proposal, clientId);
         await db.SaveChangesAsync(cancellationToken);
         return view;
@@ -93,9 +99,9 @@ public sealed class ProposalService(CrmDbContext db)
     private Task<Guid> GetClientIdAsync(Guid opportunityId, CancellationToken cancellationToken) =>
         db.Opportunities.Where(row => row.Id == opportunityId).Select(row => row.ClientId).SingleAsync(cancellationToken);
 
-    private static void EnsureCanWrite(Guid ownerId, Guid actorId, bool isMaster)
+    private static void EnsureCanWrite(Guid ownerId, Guid actorId, bool canEditOthers)
     {
-        if (ownerId != actorId && !isMaster) throw new UnauthorizedAccessException();
+        if (ownerId != actorId && !canEditOthers) throw new UnauthorizedAccessException();
     }
 
     private static List<ProposalItem> PrepareItems(Proposal proposal, ProposalItemInput?[]? inputs)
@@ -139,6 +145,6 @@ public sealed class ProposalService(CrmDbContext db)
                 throw new ProposalValidationException("O total do rascunho excede a faixa monetária suportada.");
         }
         return new ProposalView(proposal.Id, proposal.OpportunityId, clientId, proposal.ResponsibleUserId,
-            proposal.Currency, total, total, items);
+            proposal.Currency, proposal.Revision, total, total, items);
     }
 }

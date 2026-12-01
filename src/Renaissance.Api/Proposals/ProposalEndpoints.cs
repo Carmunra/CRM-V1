@@ -1,5 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Auth;
 
 namespace Renaissance.Api.Proposals;
@@ -26,9 +28,13 @@ public static class ProposalEndpoints
             var proposal = await service.GetAsync(id, cancellationToken);
             return proposal is null ? Results.NotFound() : Results.Ok(proposal);
         });
-        item.MapPut("", (Guid id, SaveProposalRequest request, ClaimsPrincipal actor, ProposalService service,
-            CancellationToken cancellationToken) => SaveAsync(
-            () => service.UpdateAsync(id, ActorId(actor), IsMaster(actor), request, cancellationToken), Results.Ok));
+        item.MapPut("", async (Guid id, SaveProposalRequest request, ClaimsPrincipal actor, ProposalService service,
+            IAuthorizationService authorization, CancellationToken cancellationToken) =>
+        {
+            var canEditOthers = await authorization.AuthorizeAsync(actor, AuthorizationPolicies.CommercialManager);
+            return await SaveAsync(
+                () => service.UpdateAsync(id, ActorId(actor), canEditOthers.Succeeded, request, cancellationToken), Results.Ok);
+        });
     }
 
     private static async Task<IResult> SaveAsync(Func<Task<ProposalView?>> save, Func<ProposalView, IResult> response)
@@ -45,6 +51,10 @@ public static class ProposalEndpoints
         catch (UnauthorizedAccessException)
         {
             return Results.Forbid();
+        }
+        catch (Exception error) when (error is ProposalRevisionConflictException or DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { error = "A proposta foi atualizada. Carregue a revisão atual antes de salvar." });
         }
     }
 

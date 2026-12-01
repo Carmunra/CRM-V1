@@ -263,6 +263,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(proposal => proposal.OpportunityId).HasColumnName("oportunidade_id");
             entity.Property(proposal => proposal.ResponsibleUserId).HasColumnName("vendedor_id");
             entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
+            entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
             entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
             entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
