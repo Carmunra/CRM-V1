@@ -85,6 +85,37 @@ public static class ProposalEndpoints
                 ? Results.NotFound()
                 : Results.File(rendered.Value.Bytes, "application/pdf", rendered.Value.FileName);
         });
+        versions.MapPost("/send", async (Guid versionId, RecordProposalSendRequest request, ClaimsPrincipal actor,
+            ProposalService service, IAuthorizationService authorization, CancellationToken cancellationToken) =>
+        {
+            var canEditOthers = await authorization.AuthorizeAsync(actor, AuthorizationPolicies.CommercialManager);
+            return await ExecuteVersionActionAsync(
+                () => service.RecordSendAsync(versionId, ActorId(actor), canEditOthers.Succeeded, request, cancellationToken));
+        });
+        versions.MapPost("/outcome", async (Guid versionId, RecordProposalOutcomeRequest request, ClaimsPrincipal actor,
+            ProposalService service, IAuthorizationService authorization, CancellationToken cancellationToken) =>
+        {
+            var canEditOthers = await authorization.AuthorizeAsync(actor, AuthorizationPolicies.CommercialManager);
+            return await ExecuteVersionActionAsync(
+                () => service.RecordOutcomeAsync(versionId, ActorId(actor), canEditOthers.Succeeded, request, cancellationToken));
+        });
+    }
+
+    private static async Task<IResult> ExecuteVersionActionAsync(Func<Task<ProposalVersionView?>> action)
+    {
+        try
+        {
+            var updated = await action();
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        }
+        catch (ProposalValidationException error)
+        {
+            return Results.BadRequest(new { error = error.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Results.Forbid();
+        }
     }
 
     private static async Task<IResult> SaveAsync(Func<Task<ProposalView?>> save, Func<ProposalView, IResult> response)

@@ -1106,6 +1106,10 @@
       const versions = await response.json();
       if (proposalSelect.value !== proposalId) return;
       emptyMessage.hidden = versions.length > 0;
+      const draft = proposalDrafts.find(item => item.id === proposalId);
+      const canTrack = Boolean(draft && (currentUser.isGlobalMaster || currentUser.id === draft.responsibleUserId ||
+        (currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL')));
+      const outcomeLabels = { Pending: 'Pendente', Accepted: 'Aceita', Rejected: 'Recusada' };
       for (const version of versions) {
         const entry = document.createElement('li');
         const heading = document.createElement('strong');
@@ -1114,6 +1118,16 @@
         const meta = document.createElement('p');
         meta.className = 'muted';
         meta.textContent = `Emitida por ${version.issuedByName} em ${issuedAt} · Cliente congelado: ${version.snapshot.client.companyName} · Emitente: ${version.snapshot.issuer.legalName}`;
+        const statusParts = [];
+        if (version.lastSentAt && version.lastSentChannel)
+          statusParts.push(`Enviada via ${version.lastSentChannel} em ${new Date(version.lastSentAt).toLocaleString('pt-BR')}`);
+        if (version.commercialOutcome)
+          statusParts.push(`Resultado: ${outcomeLabels[version.commercialOutcome] || version.commercialOutcome}`);
+        const trackingStatus = document.createElement('p');
+        trackingStatus.className = 'muted';
+        trackingStatus.textContent = statusParts.join(' · ');
+        trackingStatus.hidden = statusParts.length === 0;
+
         const actions = document.createElement('div');
         actions.className = 'version-actions';
         const pdfLink = document.createElement('a');
@@ -1123,7 +1137,105 @@
         pdfLink.rel = 'noopener';
         pdfLink.textContent = 'Baixar PDF';
         actions.append(pdfLink);
-        entry.append(heading, meta, actions);
+        entry.append(heading, meta, trackingStatus, actions);
+
+        if (canTrack) {
+          const sendForm = document.createElement('form');
+          sendForm.className = 'grid-two';
+          sendForm.style.marginTop = '10px';
+          const channelLabel = document.createElement('label');
+          channelLabel.textContent = 'Canal do envio';
+          const channelSelect = document.createElement('select');
+          channelSelect.name = 'channel';
+          for (const [val, label] of [['Email', 'E-mail'], ['WhatsApp', 'WhatsApp'], ['Phone', 'Telefone'], ['LinkedIn', 'LinkedIn'], ['Meeting', 'Reunião'], ['Other', 'Outros']])
+            channelSelect.add(new Option(label, val));
+          channelLabel.append(channelSelect);
+          const sentAtLabel = document.createElement('label');
+          sentAtLabel.textContent = 'Data/hora do envio';
+          const sentAtInput = document.createElement('input');
+          sentAtInput.name = 'sentAt';
+          sentAtInput.type = 'datetime-local';
+          sentAtInput.required = true;
+          sentAtInput.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+          sentAtLabel.append(sentAtInput);
+          const sendNotesLabel = document.createElement('label');
+          sendNotesLabel.textContent = 'Observação do envio (opcional)';
+          const sendNotesInput = document.createElement('input');
+          sendNotesInput.name = 'notes';
+          sendNotesInput.maxLength = 4000;
+          sendNotesLabel.append(sendNotesInput);
+          const sendBtn = document.createElement('button');
+          sendBtn.type = 'submit';
+          sendBtn.className = 'secondary';
+          sendBtn.textContent = 'Registrar envio';
+          sendForm.append(channelLabel, sentAtLabel, sendNotesLabel, sendBtn);
+          sendForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            sendBtn.disabled = true;
+            proposalNotice.textContent = '';
+            try {
+              const sentIso = new Date(sentAtInput.value).toISOString();
+              const res = await fetch(`/api/proposal-versions/${version.id}/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ sentAt: sentIso, channel: channelSelect.value, notes: sendNotesInput.value })
+              });
+              const payload = await res.json().catch(() => null);
+              if (!res.ok) throw new Error(payload?.error || 'Não foi possível registrar o envio.');
+              proposalNotice.textContent = `Envio manual da v${version.versionNumber} registrado.`;
+              await loadProposalVersions(proposalId);
+              await loadOpportunityDetails(proposalOpportunity.id);
+            } catch (error) {
+              proposalNotice.textContent = error.message;
+            } finally {
+              sendBtn.disabled = false;
+            }
+          });
+
+          const outcomeForm = document.createElement('form');
+          outcomeForm.className = 'grid-two';
+          outcomeForm.style.marginTop = '10px';
+          const outcomeLabel = document.createElement('label');
+          outcomeLabel.textContent = 'Resultado comercial';
+          const outcomeSelect = document.createElement('select');
+          outcomeSelect.name = 'outcome';
+          for (const [val, label] of [['Pending', 'Pendente'], ['Accepted', 'Aceita'], ['Rejected', 'Recusada']])
+            outcomeSelect.add(new Option(label, val));
+          if (version.commercialOutcome) outcomeSelect.value = version.commercialOutcome;
+          outcomeLabel.append(outcomeSelect);
+          const outcomeNotesLabel = document.createElement('label');
+          outcomeNotesLabel.textContent = 'Observação do resultado';
+          const outcomeNotesInput = document.createElement('input');
+          outcomeNotesInput.name = 'notes';
+          outcomeNotesInput.maxLength = 4000;
+          outcomeNotesLabel.append(outcomeNotesInput);
+          const outcomeBtn = document.createElement('button');
+          outcomeBtn.type = 'submit';
+          outcomeBtn.textContent = 'Registrar resultado';
+          outcomeForm.append(outcomeLabel, outcomeNotesLabel, outcomeBtn);
+          outcomeForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            outcomeBtn.disabled = true;
+            proposalNotice.textContent = '';
+            try {
+              const res = await fetch(`/api/proposal-versions/${version.id}/outcome`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ outcome: outcomeSelect.value, notes: outcomeNotesInput.value })
+              });
+              const payload = await res.json().catch(() => null);
+              if (!res.ok) throw new Error(payload?.error || 'Não foi possível registrar o resultado.');
+              proposalNotice.textContent = `Resultado comercial da v${version.versionNumber} registrado.`;
+              await loadProposalVersions(proposalId);
+              await loadOpportunityDetails(proposalOpportunity.id);
+            } catch (error) {
+              proposalNotice.textContent = error.message;
+            } finally {
+              outcomeBtn.disabled = false;
+            }
+          });
+          entry.append(sendForm, outcomeForm);
+        }
         list.append(entry);
       }
     }
@@ -1220,7 +1332,9 @@
         const date = new Date(item.occurredAt).toLocaleString('pt-BR');
         heading.textContent = item.type === 'Interaction'
           ? `Contato · ${item.channel} · ${date}`
-          : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada' })[item.type] || 'Evento'} · ${date}`;
+          : item.type === 'ProposalSent'
+            ? `Proposta enviada · ${item.channel || ''} · ${date}`
+            : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada', ProposalOutcome: 'Resultado comercial da proposta' })[item.type] || 'Evento'} · ${date}`;
         const author = document.createElement('p');
         author.className = 'muted';
         author.textContent = `Por ${item.author}${item.stageAtMoment ? ` · Etapa: ${item.stageAtMoment}` : ''}`;

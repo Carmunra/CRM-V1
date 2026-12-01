@@ -17,6 +17,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<CatalogProduct> CatalogProducts => Set<CatalogProduct>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<ProposalVersion> ProposalVersions => Set<ProposalVersion>();
+    public DbSet<ProposalTrackingEvent> ProposalTrackingEvents => Set<ProposalTrackingEvent>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -49,6 +50,10 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         if (ChangeTracker.Entries<ProposalVersion>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Proposal versions are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<ProposalTrackingEvent>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Proposal tracking events are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -383,6 +388,41 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 .IsUnique()
                 .HasFilter("chave_idempotencia IS NOT NULL")
                 .HasDatabaseName("ux_proposta_versoes_idempotencia");
+        });
+
+        modelBuilder.Entity<ProposalTrackingEvent>(entity =>
+        {
+            entity.ToTable("proposta_eventos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_proposta_eventos_tipo", "tipo_evento IN ('Sent', 'OutcomeRecorded')");
+                table.HasCheckConstraint("ck_proposta_eventos_canal",
+                    "canal_contato IS NULL OR canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+                table.HasCheckConstraint("ck_proposta_eventos_resultado",
+                    "resultado_comercial IS NULL OR resultado_comercial IN ('Pending', 'Accepted', 'Rejected')");
+                table.HasCheckConstraint("ck_proposta_eventos_sent_data",
+                    "tipo_evento <> 'Sent' OR (canal_contato IS NOT NULL AND enviado_em IS NOT NULL)");
+                table.HasCheckConstraint("ck_proposta_eventos_outcome_data",
+                    "tipo_evento <> 'OutcomeRecorded' OR resultado_comercial IS NOT NULL");
+            });
+            entity.HasKey(ev => ev.Id);
+            entity.Property(ev => ev.Id).HasColumnName("id");
+            entity.Property(ev => ev.ProposalVersionId).HasColumnName("proposta_versao_id");
+            entity.Property(ev => ev.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(ev => ev.EventType).HasColumnName("tipo_evento").HasMaxLength(30).IsRequired();
+            entity.Property(ev => ev.Channel).HasColumnName("canal_contato").HasConversion<string>().HasMaxLength(20);
+            entity.Property(ev => ev.SentAt).HasColumnName("enviado_em");
+            entity.Property(ev => ev.Outcome).HasColumnName("resultado_comercial").HasConversion<string>().HasMaxLength(20);
+            entity.Property(ev => ev.Notes).HasColumnName("observacao").HasMaxLength(4000);
+            entity.Property(ev => ev.UserId).HasColumnName("usuario_id");
+            entity.Property(ev => ev.OccurredAt).HasColumnName("ocorrido_em");
+            entity.HasOne<ProposalVersion>().WithMany().HasForeignKey(ev => ev.ProposalVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(ev => ev.OpportunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(ev => ev.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(ev => new { ev.ProposalVersionId, ev.OccurredAt });
+            entity.HasIndex(ev => new { ev.OpportunityId, ev.OccurredAt });
         });
     }
 }

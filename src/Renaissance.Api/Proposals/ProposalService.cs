@@ -16,6 +16,19 @@ public sealed record SaveProposalRequest(
 
 public sealed record ProposalApprovalRequest(string? Decision, string? Notes, int? Revision = null);
 public sealed record IssueProposalVersionRequest(int? Revision = null, string? IdempotencyKey = null);
+public sealed record RecordProposalSendRequest(DateTimeOffset? SentAt, string? Channel, string? Notes = null);
+public sealed record RecordProposalOutcomeRequest(string? Outcome, string? Notes = null);
+public sealed record ProposalTrackingEventView(
+    Guid Id,
+    Guid ProposalVersionId,
+    string EventType,
+    string? Channel,
+    DateTimeOffset? SentAt,
+    string? Outcome,
+    string? Notes,
+    Guid UserId,
+    string Author,
+    DateTimeOffset OccurredAt);
 public sealed record ProposalIssuerSnapshot(
     string LegalName,
     string? TradeName,
@@ -88,6 +101,10 @@ public sealed record ProposalVersionView(
     Guid IssuedByUserId,
     string IssuedByName,
     DateTimeOffset IssuedAt,
+    DateTimeOffset? LastSentAt,
+    string? LastSentChannel,
+    string? CommercialOutcome,
+    IReadOnlyList<ProposalTrackingEventView> TrackingEvents,
     ProposalVersionSnapshot Snapshot);
 public sealed record IssuedVersionResult(ProposalVersionView Version, bool IsNew);
 public sealed record ProposalItemInput(Guid? Id, string? Description, decimal Quantity, decimal? UnitPrice = null, Guid? CatalogProductId = null);
@@ -303,8 +320,22 @@ public sealed class ProposalService(CrmDbContext db)
             .Where(row => row.ProposalId == proposalId)
             .OrderByDescending(row => row.VersionNumber)
             .ToListAsync(cancellationToken);
-        var issuerNames = await LoadUserNamesAsync(versions.Select(row => row.IssuedByUserId), cancellationToken);
-        return versions.Select(row => ToVersionView(row, issuerNames)).ToArray();
+        var versionIds = versions.Select(row => row.Id).ToArray();
+        var events = versionIds.Length == 0
+            ? []
+            : await db.ProposalTrackingEvents.AsNoTracking()
+                .Where(row => versionIds.Contains(row.ProposalVersionId))
+                .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
+                .ToListAsync(cancellationToken);
+        var userNames = await LoadUserNamesAsync(
+            versions.Select(row => row.IssuedByUserId).Concat(events.Select(ev => ev.UserId)),
+            cancellationToken);
+        var eventsByVersion = events.GroupBy(ev => ev.ProposalVersionId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<ProposalTrackingEvent>)group.ToArray());
+        return versions.Select(row => ToVersionView(
+            row,
+            userNames,
+            eventsByVersion.GetValueOrDefault(row.Id, []))).ToArray();
     }
 
     public async Task<ProposalVersionView?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken)
@@ -312,8 +343,93 @@ public sealed class ProposalService(CrmDbContext db)
         var version = await db.ProposalVersions.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
         if (version is null) return null;
-        var issuerNames = await LoadUserNamesAsync([version.IssuedByUserId], cancellationToken);
-        return ToVersionView(version, issuerNames);
+        var events = await db.ProposalTrackingEvents.AsNoTracking()
+            .Where(row => row.ProposalVersionId == version.Id)
+            .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        var userNames = await LoadUserNamesAsync(
+            events.Select(ev => ev.UserId).Append(version.IssuedByUserId),
+            cancellationToken);
+        return ToVersionView(version, userNames, events);
+    }
+
+    public async Task<ProposalVersionView?> RecordSendAsync(
+        Guid versionId,
+        Guid actorId,
+        bool canEditOthers,
+        RecordProposalSendRequest request,
+        CancellationToken cancellationToken)
+    {
+        var version = await db.ProposalVersions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
+        if (version is null) return null;
+        var proposal = await db.Proposals.AsNoTracking()
+            .SingleAsync(row => row.Id == version.ProposalId, cancellationToken);
+        EnsureCanWrite(proposal.ResponsibleUserId, actorId, canEditOthers);
+
+        if (request.SentAt is not { } sentAt)
+            throw new ProposalValidationException("Informe a data e hora do envio manual.");
+        var normalizedChannel = request.Channel?.Trim();
+        if (!Enum.GetNames<OpportunityContactChannel>().Contains(normalizedChannel, StringComparer.Ordinal) ||
+            !Enum.TryParse<OpportunityContactChannel>(normalizedChannel, ignoreCase: false, out var channel) ||
+            !Enum.IsDefined(channel))
+            throw new ProposalValidationException("Selecione um canal de envio válido.");
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        if (notes?.Length > 4000)
+            throw new ProposalValidationException("A observação do envio deve ter até 4000 caracteres.");
+
+        var trackingEvent = new ProposalTrackingEvent
+        {
+            ProposalVersionId = version.Id,
+            OpportunityId = proposal.OpportunityId,
+            EventType = "Sent",
+            Channel = channel,
+            SentAt = sentAt,
+            Notes = notes,
+            UserId = actorId,
+            OccurredAt = DateTimeOffset.UtcNow
+        };
+        db.ProposalTrackingEvents.Add(trackingEvent);
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetVersionAsync(version.Id, cancellationToken);
+    }
+
+    public async Task<ProposalVersionView?> RecordOutcomeAsync(
+        Guid versionId,
+        Guid actorId,
+        bool canEditOthers,
+        RecordProposalOutcomeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var version = await db.ProposalVersions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
+        if (version is null) return null;
+        var proposal = await db.Proposals.AsNoTracking()
+            .SingleAsync(row => row.Id == version.ProposalId, cancellationToken);
+        EnsureCanWrite(proposal.ResponsibleUserId, actorId, canEditOthers);
+
+        var normalizedOutcome = request.Outcome?.Trim();
+        if (!Enum.GetNames<ProposalCommercialOutcome>().Contains(normalizedOutcome, StringComparer.Ordinal) ||
+            !Enum.TryParse<ProposalCommercialOutcome>(normalizedOutcome, ignoreCase: false, out var outcome) ||
+            !Enum.IsDefined(outcome))
+            throw new ProposalValidationException("Selecione um resultado comercial válido (Pending, Accepted ou Rejected).");
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        if (notes?.Length > 4000)
+            throw new ProposalValidationException("A observação do resultado deve ter até 4000 caracteres.");
+
+        var trackingEvent = new ProposalTrackingEvent
+        {
+            ProposalVersionId = version.Id,
+            OpportunityId = proposal.OpportunityId,
+            EventType = "OutcomeRecorded",
+            Outcome = outcome,
+            Notes = notes,
+            UserId = actorId,
+            OccurredAt = DateTimeOffset.UtcNow
+        };
+        db.ProposalTrackingEvents.Add(trackingEvent);
+        await db.SaveChangesAsync(cancellationToken);
+        return await GetVersionAsync(version.Id, cancellationToken);
     }
 
     public async Task<(byte[] Bytes, string FileName)?> RenderVersionPdfAsync(
@@ -351,8 +467,8 @@ public sealed class ProposalService(CrmDbContext db)
                 .SingleOrDefaultAsync(row => row.ProposalId == proposal.Id && row.IdempotencyKey == idempotencyKey, cancellationToken);
             if (existingVersion is not null)
             {
-                var names = await LoadUserNamesAsync([existingVersion.IssuedByUserId], cancellationToken);
-                return new IssuedVersionResult(ToVersionView(existingVersion, names), IsNew: false);
+                var replayed = await GetVersionAsync(existingVersion.Id, cancellationToken);
+                return new IssuedVersionResult(replayed!, IsNew: false);
             }
         }
 
@@ -491,7 +607,7 @@ public sealed class ProposalService(CrmDbContext db)
         });
 
         await db.SaveChangesAsync(cancellationToken);
-        return new IssuedVersionResult(ToVersionView(version, userNames, snapshot), IsNew: true);
+        return new IssuedVersionResult(ToVersionView(version, userNames, [], snapshot), IsNew: true);
     }
 
     private async Task<IReadOnlyDictionary<Guid, string>> LoadUserNamesAsync(
@@ -508,11 +624,28 @@ public sealed class ProposalService(CrmDbContext db)
     private static ProposalVersionView ToVersionView(
         ProposalVersion version,
         IReadOnlyDictionary<Guid, string> userNames,
+        IReadOnlyList<ProposalTrackingEvent> trackingEvents,
         ProposalVersionSnapshot? preloadedSnapshot = null)
     {
         var snapshot = preloadedSnapshot
             ?? JsonSerializer.Deserialize<ProposalVersionSnapshot>(version.SnapshotJson, SnapshotJsonOptions)
             ?? throw new InvalidOperationException("Stored proposal version snapshot is invalid.");
+        var orderedEvents = trackingEvents
+            .OrderBy(ev => ev.OccurredAt).ThenBy(ev => ev.Id)
+            .Select(ev => new ProposalTrackingEventView(
+                ev.Id,
+                ev.ProposalVersionId,
+                ev.EventType,
+                ev.Channel?.ToString(),
+                ev.SentAt,
+                ev.Outcome?.ToString(),
+                ev.Notes,
+                ev.UserId,
+                userNames.GetValueOrDefault(ev.UserId, string.Empty),
+                ev.OccurredAt))
+            .ToArray();
+        var latestSend = trackingEvents.Where(ev => ev.EventType == "Sent").OrderByDescending(ev => ev.OccurredAt).FirstOrDefault();
+        var latestOutcome = trackingEvents.Where(ev => ev.EventType == "OutcomeRecorded").OrderByDescending(ev => ev.OccurredAt).FirstOrDefault();
         return new ProposalVersionView(
             version.Id,
             version.ProposalId,
@@ -528,6 +661,10 @@ public sealed class ProposalService(CrmDbContext db)
             version.IssuedByUserId,
             userNames.GetValueOrDefault(version.IssuedByUserId, snapshot.IssuedByName),
             version.IssuedAt,
+            latestSend?.SentAt,
+            latestSend?.Channel?.ToString(),
+            latestOutcome?.Outcome?.ToString(),
+            orderedEvents,
             snapshot);
     }
 

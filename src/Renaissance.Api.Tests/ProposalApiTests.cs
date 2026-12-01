@@ -664,6 +664,136 @@ public sealed class ProposalApiTests
         Assert.Contains("$300.00", v2PdfText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var otherSeller = await factory.AddSalesUserAsync("track.other@example.test", UserProfiles.Commercial);
+        var manager = await factory.AddSalesUserAsync("track.manager@example.test", UserProfiles.CommercialManager);
+        var master = await factory.AddMasterUserAsync("track.master@example.test");
+        using var ownerClient = factory.CreateClient();
+        using var otherClient = factory.CreateClient();
+        using var managerClient = factory.CreateClient();
+        using var masterClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(otherClient, otherSeller.Email);
+        await LoginAsync(managerClient, manager.Email);
+        await LoginAsync(masterClient, master.Email);
+
+        using var saveIssuer = await masterClient.PutAsJsonAsync("/api/company-settings", new
+        {
+            legalName = "Renaissance Bio Global LTDA",
+            tradeName = "Renaissance Bio Global"
+        });
+        Assert.Equal(HttpStatusCode.OK, saveIssuer.StatusCode);
+
+        using var created = await ownerClient.PostAsJsonAsync($"/api/opportunities/{opportunity.Id}/proposals", new
+        {
+            items = new[] { new { description = "Bellacoll", quantity = 4, unitPrice = 98.00m } },
+            language = "PT"
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        var revision = draft.GetProperty("revision").GetInt32();
+
+        using var emit = await ownerClient.PostAsJsonAsync($"/api/proposals/{proposalId}/versions", new
+        {
+            revision,
+            idempotencyKey = "track-v1"
+        });
+        Assert.Equal(HttpStatusCode.Created, emit.StatusCode);
+        var version = await emit.Content.ReadFromJsonAsync<JsonElement>();
+        var versionId = version.GetProperty("id").GetGuid();
+        var publicCode = version.GetProperty("publicCode").GetString()!;
+
+        var sendRoute = $"/api/proposal-versions/{versionId}/send";
+        var outcomeRoute = $"/api/proposal-versions/{versionId}/outcome";
+
+        using var otherSend = await otherClient.PostAsJsonAsync(sendRoute, new
+        {
+            sentAt = "2026-12-01T14:00:00Z",
+            channel = "Email",
+            notes = "Sem permissao"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, otherSend.StatusCode);
+
+        using var otherOutcome = await otherClient.PostAsJsonAsync(outcomeRoute, new
+        {
+            outcome = "Accepted",
+            notes = "Sem permissao"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, otherOutcome.StatusCode);
+
+        using var missingSend = await ownerClient.PostAsJsonAsync($"/api/proposal-versions/{Guid.NewGuid()}/send", new
+        {
+            sentAt = "2026-12-01T14:00:00Z",
+            channel = "Email"
+        });
+        Assert.Equal(HttpStatusCode.NotFound, missingSend.StatusCode);
+
+        using var invalidChannel = await ownerClient.PostAsJsonAsync(sendRoute, new
+        {
+            sentAt = "2026-12-01T14:00:00Z",
+            channel = "Fax"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidChannel.StatusCode);
+
+        using var missingSentAt = await ownerClient.PostAsJsonAsync(sendRoute, new
+        {
+            channel = "WhatsApp"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingSentAt.StatusCode);
+
+        using var invalidOutcome = await ownerClient.PostAsJsonAsync(outcomeRoute, new
+        {
+            outcome = "Cancelled"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidOutcome.StatusCode);
+
+        using var recordedSend = await ownerClient.PostAsJsonAsync(sendRoute, new
+        {
+            sentAt = "2026-12-01T14:30:00Z",
+            channel = "WhatsApp",
+            notes = "PDF enviado ao diretor comercial"
+        });
+        Assert.Equal(HttpStatusCode.OK, recordedSend.StatusCode);
+        var afterSend = await recordedSend.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("WhatsApp", afterSend.GetProperty("lastSentChannel").GetString());
+        Assert.Equal(JsonValueKind.String, afterSend.GetProperty("lastSentAt").ValueKind);
+
+        var opportunityAfterSend = await ownerClient.GetFromJsonAsync<JsonElement>($"/api/opportunities/{opportunity.Id}");
+        Assert.Equal("Prospecting", opportunityAfterSend.GetProperty("stage").GetString());
+
+        using var recordedOutcome = await managerClient.PostAsJsonAsync(outcomeRoute, new
+        {
+            outcome = "Accepted",
+            notes = "Cliente aceitou os termos da v1"
+        });
+        Assert.Equal(HttpStatusCode.OK, recordedOutcome.StatusCode);
+        var afterOutcome = await recordedOutcome.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Accepted", afterOutcome.GetProperty("commercialOutcome").GetString());
+        Assert.Equal(2, afterOutcome.GetProperty("trackingEvents").GetArrayLength());
+
+        var reloadedVersion = await otherClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{versionId}");
+        Assert.Equal("WhatsApp", reloadedVersion.GetProperty("lastSentChannel").GetString());
+        Assert.Equal("Accepted", reloadedVersion.GetProperty("commercialOutcome").GetString());
+
+        var timeline = await otherClient.GetFromJsonAsync<JsonElement>($"/api/opportunities/{opportunity.Id}/timeline");
+        var timelineItems = timeline.EnumerateArray().ToArray();
+        Assert.Contains(timelineItems, item =>
+            item.GetProperty("type").GetString() == "ProposalSent" &&
+            item.GetProperty("channel").GetString() == "WhatsApp" &&
+            item.GetProperty("text").GetString()!.Contains(publicCode, StringComparison.Ordinal) &&
+            item.GetProperty("text").GetString()!.Contains("PDF enviado ao diretor comercial", StringComparison.Ordinal));
+        Assert.Contains(timelineItems, item =>
+            item.GetProperty("type").GetString() == "ProposalOutcome" &&
+            item.GetProperty("text").GetString()!.Contains(publicCode, StringComparison.Ordinal) &&
+            item.GetProperty("text").GetString()!.Contains("Accepted", StringComparison.Ordinal) &&
+            item.GetProperty("text").GetString()!.Contains("Cliente aceitou os termos da v1", StringComparison.Ordinal));
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));

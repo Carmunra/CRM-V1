@@ -714,6 +714,76 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalTrackingEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("canal_contato");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_evento");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("observacao");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorrido_em");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado_comercial");
+
+                    b.Property<Guid>("ProposalVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_versao_id");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_em");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OpportunityId", "OccurredAt");
+
+                    b.HasIndex("ProposalVersionId", "OccurredAt");
+
+                    b.ToTable("proposta_eventos", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_proposta_eventos_canal", "canal_contato IS NULL OR canal_contato IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_outcome_data", "tipo_evento <> 'OutcomeRecorded' OR resultado_comercial IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_resultado", "resultado_comercial IS NULL OR resultado_comercial IN ('Pending', 'Accepted', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_sent_data", "tipo_evento <> 'Sent' OR (canal_contato IS NOT NULL AND enviado_em IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_proposta_eventos_tipo", "tipo_evento IN ('Sent', 'OutcomeRecorded')");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Proposals.ProposalVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -933,6 +1003,27 @@ namespace Renaissance.Api.Migrations
                         .WithMany("Items")
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Proposals.ProposalTrackingEvent", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.ProposalVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

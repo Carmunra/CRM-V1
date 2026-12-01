@@ -1,3 +1,5 @@
+using Renaissance.Api.Data;
+
 namespace Renaissance.Api.Proposals;
 
 public enum ProposalApprovalStatus
@@ -59,4 +61,25 @@ public sealed class ProposalVersion
     public required string SnapshotJson { get; set; }
     public Guid IssuedByUserId { get; set; }
     public DateTimeOffset IssuedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum ProposalCommercialOutcome
+{
+    Pending,
+    Accepted,
+    Rejected
+}
+
+public sealed class ProposalTrackingEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProposalVersionId { get; set; }
+    public Guid OpportunityId { get; set; }
+    public required string EventType { get; set; }
+    public OpportunityContactChannel? Channel { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    public ProposalCommercialOutcome? Outcome { get; set; }
+    public string? Notes { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
 }

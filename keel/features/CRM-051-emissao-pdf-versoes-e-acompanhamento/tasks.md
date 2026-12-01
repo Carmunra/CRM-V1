@@ -72,17 +72,18 @@ Checks: Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; Buil
 Review: unavailable (isolated reviewer)
 
 ### T4
-Status: in review
+Status: done (ee0fff5)
 RED: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users` exited with 1 at 2026-12-01T17:07:45Z (Expected Unauthorized, Actual OK)
 GREEN: `dotnet test Renaissance.Crm.sln --no-restore --no-build -m:1 --filter FullyQualifiedName~Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users` exited with 0 at 2026-12-01T17:12:22Z (1/1)
 Checks: Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; Testes `dotnet test Renaissance.Crm.sln --no-restore --no-build -m:1` exited with 0 (59/59); JS syntax OK; PostgreSQL real e navegador: não disponível
 Review: unavailable (isolated reviewer)
 
 ### T5
-Status: pendente
-RED: não executado
-GREEN: não executado
-Review: pendente
+Status: in review
+RED: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline` exited with 1 at 2026-12-01T17:17:03Z (Expected Forbidden, Actual MethodNotAllowed)
+GREEN: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline` exited with 0 at 2026-12-01T17:21:56Z (1/1)
+Checks: Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; Testes `dotnet test Renaissance.Crm.sln --no-restore --no-build -m:1` exited with 0 (60/60); EF Core `has-pending-model-changes` e `migrations script --idempotent --no-build` exited with 0; JS syntax OK; PostgreSQL real e navegador: não disponível
+Review: unavailable (isolated reviewer)
 
 ## Convergência
 
@@ -92,7 +93,7 @@ Review: pendente
 | R2 | `ProposalApiTests.Manager_approval_requires_notes_and_edits_invalidate_prior_approval` (AC-2.2–2.4); `ProposalApiTests.Issued_proposal_versions_freeze_snapshots_block_unapproved_drafts_and_prevent_duplicates` (AC-2.1) | verificado |
 | R3 | `ProposalApiTests.Issued_proposal_versions_freeze_snapshots_block_unapproved_drafts_and_prevent_duplicates` (AC-3.1–3.3) | verificado |
 | R4 | `ProposalApiTests.Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users` (AC-4.1, AC-4.2) | verificado |
-| R5 | pendente | pendente |
-| R6 | pendente | pendente |
-| R7 | `ProposalApiTests.Issued_proposal_versions_freeze_snapshots_block_unapproved_drafts_and_prevent_duplicates` (emissão/leitura); `ProposalApiTests.Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users` (PDF); envio/resultado em T5 | parcial |
+| R5 | `ProposalApiTests.Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline` (AC-5.1, AC-5.2) | verificado |
+| R6 | `ProposalApiTests.Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline` (AC-6.1, AC-6.2) | verificado |
+| R7 | `ProposalApiTests.Issued_proposal_versions_freeze_snapshots_block_unapproved_drafts_and_prevent_duplicates`; `ProposalApiTests.Proposal_version_pdf_renders_immutable_snapshot_in_selected_language_for_authorized_users`; `ProposalApiTests.Proposal_send_and_commercial_outcome_persist_and_appear_in_opportunity_timeline` (AC-7.1) | verificado |
 | R8 | `CompanySettingsApiTests.Draft_commercial_terms_and_company_settings_are_validated_and_persisted` (AC-8.1, AC-8.2) | verificado |
