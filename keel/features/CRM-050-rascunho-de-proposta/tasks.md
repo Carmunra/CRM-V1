@@ -55,13 +55,17 @@ GREEN evidence: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter Full
 Checks: - Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; - Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; - Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0
 Review: unavailable (isolated reviewer)
 ### T3
-Status: in review
+Status: done (f761258)
 RED evidence: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.CatalogApiTests Catalog_prices_can_be_changed_only_by_authorized_managers` exited with 1 at 2026-12-01T13:39:15Z (HTTP 405 MethodNotAllowed)
 GREEN evidence: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.CatalogApiTests Catalog_prices_can_be_changed_only_by_authorized_managers` exited with 0 at 2026-12-01T13:42:48Z; `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Catalog_prices_can_be_changed_only_by_authorized_managers` exited with 0
 Checks: - Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; - Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; - Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0 (54/54)
 Review: unavailable (isolated reviewer)
 ### T4
-Status: pending
+Status: in review
+RED evidence: `node src/Renaissance.Api.Tests/run-fact-direct.mjs Renaissance.Api.Tests.ProposalApiTests Catalog_quote_below_floor_persists_pending_and_preserves_prices` exited with 1 at 2026-12-01T14:36:43Z (HTTP 400 BadRequest)
+GREEN evidence: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Catalog_quote_below_floor_persists_pending_and_preserves_prices` exited with 0 at 2026-12-01T14:40:36Z (1/1)
+Checks: - Fluxo documental `node --test keel/tests/*.test.mjs` exited with 0; - Build `dotnet build Renaissance.Crm.sln --no-restore -m:1` exited with 0; - Testes `dotnet test Renaissance.Crm.sln --no-restore -m:1` exited with 0 (55/55)
+Review: unavailable (isolated reviewer)
 
 ## Implementation notes
 - T1: o VSTest não se conectou ao `testhost`. Após autorização da mudança da verificação, o Keel registrou o RED com HTTP 405 no POST e o GREEN com criação, reconsulta, edição e validação de entradas. Build, verificação sintática do script da página e teste documental passaram. O EF gerou a migration aditiva e o SQL idempotente e confirmou o alinhamento do modelo. Aplicação em PostgreSQL real e teste no navegador: não disponíveis nesta execução.
@@ -70,10 +74,18 @@ Status: pending
 - T1: após os commits do Funil e da documentação, as verificações foram repetidas e o Keel confirmou que os 11 arquivos de implementação correspondem ao escopo aprovado. A revisão isolada foi registrada como indisponível porque o revisor não está configurado no projeto.
 - T2, 2026-12-01: no RED, a edição do gerente retornou 403. No GREEN, outro vendedor leu o rascunho e recebeu 403 ao editar, o gerente alterou o total de US$ 10 para US$ 45, a revisão antiga retornou 409 e a outra proposta manteve US$ 20. O script da página passou no `node --check`. O revisor isolado ainda está indisponível.
 - T3, 2026-12-01: T2 commitada em `01230a0`. No RED, `POST /api/catalog/products` retornou HTTP 405. No GREEN, o gerente comercial criou e editou produto em `/api/catalog/products`, o vendedor comercial consultou e recebeu 403 nas tentativas de escrita preservando o catálogo, o ADM comum recebeu 403 em leitura e escrita, o master global manteve acesso de leitura e escrita (CRM-006 R5) e entradas inválidas retornaram 400 (incluindo piso maior que referência) e 404 para ID inexistente. Migration aditiva `AddCommercialCatalog` gerada sem pendências de modelo e script SQL idempotente gerado com êxito. Build, 54/54 testes no `dotnet test`, fluxo documental e validação sintática JS de `index.html` passaram. Aplicação em PostgreSQL real e teste no navegador: não disponíveis nesta execução.
+- T4, 2026-12-01: T3 commitada em `f761258`. No RED, `POST /api/opportunities/{id}/proposals` com `catalogProductId` retornou HTTP 400. No GREEN, o vendedor consultou o catálogo, criou rascunho combinando produto de catálogo (com preço de referência aplicado automaticamente) e item livre abaixo do piso sem marcar pendência, ajustou o preço exatamente para o piso (sem pendência), cotou abaixo do piso persistindo o preço e `pendingApproval = true`, preservou preço/piso avaliado após alteração posterior do catálogo, rejeitou `catalogProductId` inexistente com 400 e recalculou `pendingApproval = false` ao retornar ao novo piso. Migration aditiva `AddProposalCatalogAndPendingApproval` gerada sem pendências de modelo e script SQL idempotente gerado com êxito. Build, 55/55 testes no `dotnet test`, fluxo documental e validação sintática JS de `index.html` passaram. Aplicação em PostgreSQL real e teste no navegador: não disponíveis nesta execução.
 
 ## Story review
-Review: pending
+Review: unavailable (isolated reviewer)
 
 ## Convergence (filled at the end, checked by script)
 | Rule | Evidence | Outcome |
 |---|---|---|
+| R1 | `ProposalApiTests.Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` (AC-1.1); `ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions` (AC-1.2) | verified |
+| R2 | `ProposalApiTests.Catalog_quote_below_floor_persists_pending_and_preserves_prices` (AC-2.1, AC-2.2); `ProposalApiTests.Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` (AC-2.2) | verified |
+| R3 | `ProposalApiTests.Catalog_quote_below_floor_persists_pending_and_preserves_prices` (AC-3.1, AC-3.2) | verified |
+| R4 | `ProposalApiTests.Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` (AC-4.1); `ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions` (AC-4.2) | verified |
+| R5 | `ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions` (AC-5.1, AC-5.2) | verified |
+| R6 | `ProposalApiTests.Draft_item_prices_are_calculated_and_invalid_edits_preserve_the_draft` (AC-6.1, AC-6.2) | verified |
+| R7 | `CatalogApiTests.Catalog_prices_can_be_changed_only_by_authorized_managers` (AC-7.2, AC-7.3); `ProposalApiTests.Catalog_quote_below_floor_persists_pending_and_preserves_prices` (AC-7.1) | verified |

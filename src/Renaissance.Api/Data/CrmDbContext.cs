@@ -284,6 +284,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(proposal => proposal.ResponsibleUserId).HasColumnName("vendedor_id");
             entity.Property(proposal => proposal.Currency).HasColumnName("moeda").HasMaxLength(3);
             entity.Property(proposal => proposal.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
+            entity.Property(proposal => proposal.PendingApproval).HasColumnName("aprovacao_pendente").HasDefaultValue(false);
             entity.Property(proposal => proposal.CreatedAt).HasColumnName("criado_em");
             entity.Property(proposal => proposal.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne<Opportunity>().WithMany().HasForeignKey(proposal => proposal.OpportunityId)
@@ -300,14 +301,21 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             {
                 table.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
                 table.HasCheckConstraint("ck_proposta_itens_preco", "preco_unitario > 0");
+                table.HasCheckConstraint("ck_proposta_itens_preco_minimo", "preco_minimo_avaliado IS NULL OR preco_minimo_avaliado > 0");
+                table.HasCheckConstraint("ck_proposta_itens_catalogo_piso",
+                    "(catalogo_produto_id IS NULL AND preco_minimo_avaliado IS NULL) OR (catalogo_produto_id IS NOT NULL AND preco_minimo_avaliado IS NOT NULL)");
             });
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.ProposalId).HasColumnName("proposta_id");
+            entity.Property(item => item.CatalogProductId).HasColumnName("catalogo_produto_id");
             entity.Property(item => item.Description).HasColumnName("descricao").HasMaxLength(240);
             entity.Property(item => item.Quantity).HasColumnName("quantidade");
             entity.Property(item => item.UnitPrice).HasColumnName("preco_unitario").HasPrecision(18, 2);
+            entity.Property(item => item.EvaluatedMinimumPrice).HasColumnName("preco_minimo_avaliado").HasPrecision(18, 2);
             entity.Property(item => item.Position).HasColumnName("posicao");
+            entity.HasOne<CatalogProduct>().WithMany().HasForeignKey(item => item.CatalogProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

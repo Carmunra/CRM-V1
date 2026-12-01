@@ -562,6 +562,12 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("oportunidade_id");
 
+                    b.Property<bool>("PendingApproval")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("aprovacao_pendente");
+
                     b.Property<Guid>("ResponsibleUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("vendedor_id");
@@ -596,11 +602,20 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CatalogProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalogo_produto_id");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)")
                         .HasColumnName("descricao");
+
+                    b.Property<decimal?>("EvaluatedMinimumPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("preco_minimo_avaliado");
 
                     b.Property<int>("Position")
                         .HasColumnType("integer")
@@ -621,11 +636,17 @@ namespace Renaissance.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CatalogProductId");
+
                     b.HasIndex("ProposalId");
 
                     b.ToTable("proposta_itens", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_proposta_itens_catalogo_piso", "(catalogo_produto_id IS NULL AND preco_minimo_avaliado IS NULL) OR (catalogo_produto_id IS NOT NULL AND preco_minimo_avaliado IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_proposta_itens_preco", "preco_unitario > 0");
+
+                            t.HasCheckConstraint("ck_proposta_itens_preco_minimo", "preco_minimo_avaliado IS NULL OR preco_minimo_avaliado > 0");
 
                             t.HasCheckConstraint("ck_proposta_itens_quantidade", "quantidade > 0");
                         });
@@ -726,6 +747,11 @@ namespace Renaissance.Api.Migrations
 
             modelBuilder.Entity("Renaissance.Api.Proposals.ProposalItem", b =>
                 {
+                    b.HasOne("Renaissance.Api.Catalog.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogProductId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Renaissance.Api.Proposals.Proposal", null)
                         .WithMany("Items")
                         .HasForeignKey("ProposalId")

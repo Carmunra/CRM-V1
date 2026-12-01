@@ -138,6 +138,125 @@ public sealed class ProposalApiTests
         Assert.Equal(20m, totals[proposals[1].GetProperty("id").GetGuid()]);
     }
 
+    [Fact]
+    public async Task Catalog_quote_below_floor_persists_pending_and_preserves_prices()
+    {
+        await using var factory = new ProposalApiFactory();
+        var (owner, opportunity) = await factory.SeedAsync();
+        var manager = await factory.AddSalesUserAsync("proposal.catalog.manager@example.test", UserProfiles.CommercialManager);
+        using var ownerClient = factory.CreateClient();
+        using var managerClient = factory.CreateClient();
+        await LoginAsync(ownerClient, owner.Email);
+        await LoginAsync(managerClient, manager.Email);
+
+        using var createdProduct = await managerClient.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Bioestimulador 150mg",
+            referencePrice = 15.00m,
+            minimumPrice = 10.00m
+        });
+        Assert.Equal(HttpStatusCode.Created, createdProduct.StatusCode);
+        var productId = (await createdProduct.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var catalogList = await ownerClient.GetFromJsonAsync<JsonElement>("/api/catalog/products");
+        Assert.Equal(productId, Assert.Single(catalogList.EnumerateArray()).GetProperty("id").GetGuid());
+
+        var collection = $"/api/opportunities/{opportunity.Id}/proposals";
+        using var created = await ownerClient.PostAsJsonAsync(collection, new
+        {
+            items = new object[]
+            {
+                new { catalogProductId = (Guid?)productId, quantity = 2 },
+                new { catalogProductId = (Guid?)null, description = "Amostra livre", quantity = 1, unitPrice = (decimal?)5.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        var route = $"/api/proposals/{proposalId}";
+        Assert.False(draft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(35.00m, draft.GetProperty("total").GetDecimal());
+        var items = draft.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(2, items.Length);
+        var catalogItemId = items[0].GetProperty("id").GetGuid();
+        var freeItemId = items[1].GetProperty("id").GetGuid();
+        Assert.Equal(productId, items[0].GetProperty("catalogProductId").GetGuid());
+        Assert.Equal("Bioestimulador 150mg", items[0].GetProperty("description").GetString());
+        Assert.Equal(15.00m, items[0].GetProperty("unitPrice").GetDecimal());
+        Assert.Equal(10.00m, items[0].GetProperty("evaluatedMinimumPrice").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("catalogProductId").ValueKind);
+        Assert.Equal(5.00m, items[1].GetProperty("unitPrice").GetDecimal());
+
+        using var atFloor = await ownerClient.PutAsJsonAsync(route, new
+        {
+            revision = draft.GetProperty("revision").GetInt32(),
+            items = new object[]
+            {
+                new { id = catalogItemId, catalogProductId = (Guid?)productId, description = "Bioestimulador 150mg", quantity = 2, unitPrice = 10.00m },
+                new { id = freeItemId, catalogProductId = (Guid?)null, description = "Amostra livre", quantity = 1, unitPrice = 5.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, atFloor.StatusCode);
+        var atFloorDraft = await atFloor.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(atFloorDraft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(25.00m, atFloorDraft.GetProperty("total").GetDecimal());
+
+        using var belowFloor = await ownerClient.PutAsJsonAsync(route, new
+        {
+            revision = atFloorDraft.GetProperty("revision").GetInt32(),
+            items = new object[]
+            {
+                new { id = catalogItemId, catalogProductId = (Guid?)productId, description = "Bioestimulador 150mg", quantity = 2, unitPrice = 9.00m },
+                new { id = freeItemId, catalogProductId = (Guid?)null, description = "Amostra livre", quantity = 1, unitPrice = 5.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, belowFloor.StatusCode);
+        var belowFloorDraft = await belowFloor.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(belowFloorDraft.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(23.00m, belowFloorDraft.GetProperty("total").GetDecimal());
+
+        using var catalogUpdate = await managerClient.PutAsJsonAsync($"/api/catalog/products/{productId}", new
+        {
+            name = "Bioestimulador 150mg v2",
+            referencePrice = 20.00m,
+            minimumPrice = 12.00m
+        });
+        Assert.Equal(HttpStatusCode.OK, catalogUpdate.StatusCode);
+
+        var reloadedPending = await ownerClient.GetFromJsonAsync<JsonElement>(route);
+        Assert.True(reloadedPending.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(23.00m, reloadedPending.GetProperty("total").GetDecimal());
+        var reloadedItems = reloadedPending.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(9.00m, reloadedItems[0].GetProperty("unitPrice").GetDecimal());
+        Assert.Equal(10.00m, reloadedItems[0].GetProperty("evaluatedMinimumPrice").GetDecimal());
+        Assert.Equal(5.00m, reloadedItems[1].GetProperty("unitPrice").GetDecimal());
+
+        using var invalidProduct = await ownerClient.PutAsJsonAsync(route, new
+        {
+            revision = reloadedPending.GetProperty("revision").GetInt32(),
+            items = new object[]
+            {
+                new { id = catalogItemId, catalogProductId = (Guid?)Guid.NewGuid(), description = "Inexistente", quantity = 1, unitPrice = 20.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidProduct.StatusCode);
+
+        using var backToNewFloor = await ownerClient.PutAsJsonAsync(route, new
+        {
+            revision = reloadedPending.GetProperty("revision").GetInt32(),
+            items = new object[]
+            {
+                new { id = catalogItemId, catalogProductId = (Guid?)productId, description = "Bioestimulador 150mg", quantity = 2, unitPrice = 12.00m },
+                new { id = freeItemId, catalogProductId = (Guid?)null, description = "Amostra livre", quantity = 1, unitPrice = 5.00m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, backToNewFloor.StatusCode);
+        var cleared = await ownerClient.GetFromJsonAsync<JsonElement>(route);
+        Assert.False(cleared.GetProperty("pendingApproval").GetBoolean());
+        Assert.Equal(29.00m, cleared.GetProperty("total").GetDecimal());
+        Assert.Equal(12.00m, cleared.GetProperty("items").EnumerateArray().First().GetProperty("evaluatedMinimumPrice").GetDecimal());
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));

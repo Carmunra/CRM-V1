@@ -262,6 +262,7 @@
         <section id="opportunity-proposals" aria-labelledby="proposals-title" hidden>
           <h3 id="proposals-title">Propostas</h3>
           <label>Rascunho<select id="proposal-select"></select></label>
+          <p id="proposal-approval-badge" class="badge" hidden>Pendente de aprovação da gerência comercial</p>
           <p id="proposal-notice" class="notice" role="status" aria-live="polite"></p>
           <button type="button" class="secondary" id="reload-proposal" hidden>Carregar revisão atual</button>
           <form id="proposal-form">
@@ -632,7 +633,10 @@
       proposalForm.hidden = true;
       document.querySelector('#proposal-total').textContent = '';
       try {
-        const response = await fetch(`/api/opportunities/${opportunity.id}/proposals`);
+        const [response] = await Promise.all([
+          fetch(`/api/opportunities/${opportunity.id}/proposals`),
+          loadCatalog()
+        ]);
         if (!response.ok) throw new Error('Não foi possível carregar os rascunhos.');
         const drafts = await response.json();
         if (proposalOpportunity !== opportunity) return;
@@ -641,7 +645,8 @@
         proposalSelect.replaceChildren();
         if (canCreate) proposalSelect.add(new Option('Novo rascunho', ''));
         for (const draft of drafts) {
-          proposalSelect.add(new Option(`Rascunho ${draft.id.slice(0, 8)} · ${proposalMoney.format(draft.total)}`, draft.id));
+          const pendingLabel = draft.pendingApproval ? ' · Pendente de aprovação' : '';
+          proposalSelect.add(new Option(`Rascunho ${draft.id.slice(0, 8)} · ${proposalMoney.format(draft.total)}${pendingLabel}`, draft.id));
         }
         if (selectedId) proposalSelect.value = selectedId;
         proposalSelect.disabled = proposalSelect.options.length === 0;
@@ -654,6 +659,32 @@
     function addProposalItem(item, editable) {
       const row = document.createElement('fieldset');
       row.dataset.itemId = item?.id ?? '';
+      const productLabel = document.createElement('label');
+      productLabel.textContent = 'Produto do catálogo (opcional)';
+      const productSelect = document.createElement('select');
+      productSelect.name = 'catalogProductId';
+      productSelect.disabled = !editable;
+      productSelect.add(new Option('Item livre', ''));
+      for (const product of catalogProducts) {
+        productSelect.add(new Option(
+          `${product.name} · ref. ${proposalMoney.format(product.referencePrice)} · mín. ${proposalMoney.format(product.minimumPrice)}`,
+          product.id));
+      }
+      if (item?.catalogProductId && !catalogProducts.some(product => product.id === item.catalogProductId)) {
+        productSelect.add(new Option(item.description || 'Produto cadastrado', item.catalogProductId));
+      }
+      productSelect.value = item?.catalogProductId ?? '';
+      productLabel.append(productSelect);
+      row.append(productLabel);
+
+      const floorHint = document.createElement('p');
+      floorHint.className = 'muted';
+      const updateFloorHint = (minimumPrice) => {
+        floorHint.textContent = minimumPrice != null ? `Preço mínimo de referência: ${proposalMoney.format(minimumPrice)}` : '';
+        floorHint.hidden = minimumPrice == null;
+      };
+      updateFloorHint(item?.evaluatedMinimumPrice ?? null);
+
       for (const [name, title, type, value] of [
         ['description', 'Descrição', 'text', item?.description ?? ''],
         ['quantity', 'Quantidade', 'number', item?.quantity ?? 1],
@@ -676,6 +707,19 @@
         label.append(input);
         row.append(label);
       }
+      row.append(floorHint);
+
+      productSelect.addEventListener('change', () => {
+        const selected = catalogProducts.find(product => product.id === productSelect.value);
+        if (!selected) {
+          updateFloorHint(null);
+          return;
+        }
+        row.querySelector('[name="description"]').value = selected.name;
+        row.querySelector('[name="unitPrice"]').value = selected.referencePrice;
+        updateFloorHint(selected.minimumPrice);
+      });
+
       if (editable) {
         const remove = document.createElement('button');
         remove.type = 'button';
@@ -694,6 +738,7 @@
         (!!draft && currentUser.department === 'VENDAS' && currentUser.profile === 'GERENTE_COMERCIAL');
       proposalItems.replaceChildren();
       proposalForm.hidden = !draft && !editable;
+      document.querySelector('#proposal-approval-badge').hidden = !draft?.pendingApproval;
       document.querySelector('#add-proposal-item').hidden = !editable;
       document.querySelector('#save-proposal').hidden = !editable;
       if (draft) {
@@ -720,9 +765,10 @@
       const save = document.querySelector('#save-proposal');
       const items = [...proposalItems.children].map(row => ({
         id: row.dataset.itemId || null,
+        catalogProductId: row.querySelector('[name="catalogProductId"]').value || null,
         description: row.querySelector('[name="description"]').value,
-        quantity: row.querySelector('[name="quantity"]').value,
-        unitPrice: row.querySelector('[name="unitPrice"]').value
+        quantity: Number(row.querySelector('[name="quantity"]').value),
+        unitPrice: row.querySelector('[name="unitPrice"]').value === '' ? null : Number(row.querySelector('[name="unitPrice"]').value)
       }));
       proposalSelect.disabled = true;
       save.disabled = true;
@@ -746,9 +792,12 @@
           proposalDrafts[index] = payload;
         }
         proposalSelect.value = payload.id;
-        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}`;
+        const pendingLabel = payload.pendingApproval ? ' · Pendente de aprovação' : '';
+        proposalSelect.selectedOptions[0].textContent = `Rascunho ${payload.id.slice(0, 8)} · ${proposalMoney.format(payload.total)}${pendingLabel}`;
         renderProposal();
-        proposalNotice.textContent = 'Rascunho salvo.';
+        proposalNotice.textContent = payload.pendingApproval
+          ? 'Rascunho salvo como pendente de aprovação da gerência comercial.'
+          : 'Rascunho salvo.';
       } catch (error) {
         if (proposalOpportunity === opportunity) proposalNotice.textContent = error.message;
       } finally {
