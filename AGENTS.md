@@ -19,4 +19,4 @@ O script é um controle verificável de documentos, não um hook do Codex: ele n
 - Não trate o stack descrito em `docs/STACK Tecnologico - CRM Renaissance.md` como código já implementado.
 - Não invente requisitos, decisões regulatórias nem resultado de testes; marque dúvidas no documento.
 - Mantenha lógica de negócio fora de handlers e componentes de interface; valide permissões e mudanças de estado no servidor.
-- Comandos de teste e build do CRM serão definidos após a criação do código. Até lá, registre `não disponível` em vez de `aprovado`.
+- Os comandos de build e teste do CRM estão em `README.md`, seção “Compilar e testar”. Registre resultados reais; verificações não executadas devem constar como `não disponível`, nunca como `aprovado`.
