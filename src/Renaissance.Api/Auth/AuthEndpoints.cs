@@ -13,13 +13,15 @@ public static class AuthEndpoints
     {
         endpoints.MapGet("/api/auth/login-csrf", (IAntiforgery antiforgery, HttpContext context) =>
             Results.Ok(new { csrfToken = antiforgery.GetAndStoreTokens(context).RequestToken }))
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting("login-csrf");
 
         endpoints.MapPost("/api/auth/login", async (
             LoginRequest request,
             UserAccountService accounts,
             JwtSessionService sessions,
             IAntiforgery antiforgery,
+            IHostEnvironment environment,
             HttpContext context,
             CancellationToken cancellationToken) =>
         {
@@ -35,10 +37,11 @@ public static class AuthEndpoints
             }
 
             var now = DateTimeOffset.UtcNow;
+            var requireSecureCookie = !environment.IsDevelopment() || context.Request.IsHttps;
             context.Response.Cookies.Append(JwtSessionService.CookieName, sessions.CreateToken(user, now), new CookieOptions
             {
                 HttpOnly = true,
-                Secure = context.Request.IsHttps,
+                Secure = requireSecureCookie,
                 SameSite = SameSiteMode.Strict,
                 Path = "/",
                 Expires = now.AddHours(8)
@@ -50,14 +53,20 @@ public static class AuthEndpoints
                 user = new UserSummary(user.Id, user.Name, user.Email, user.Department, user.Profile, user.IsActive, user.IsGlobalMaster, user.CreatedAt),
                 csrfToken = csrf
             });
-        }).AllowAnonymous();
+        }).AllowAnonymous().RequireRateLimiting("login");
 
-        endpoints.MapPost("/api/auth/logout", (HttpContext context) =>
+        endpoints.MapPost("/api/auth/logout", async (
+            UserAccountService accounts,
+            ClaimsPrincipal actor,
+            IHostEnvironment environment,
+            HttpContext context,
+            CancellationToken cancellationToken) =>
         {
+            await accounts.RevokeSessionsAsync(GetActorId(actor), cancellationToken);
             context.Response.Cookies.Delete(JwtSessionService.CookieName, new CookieOptions
             {
                 HttpOnly = true,
-                Secure = context.Request.IsHttps,
+                Secure = !environment.IsDevelopment() || context.Request.IsHttps,
                 SameSite = SameSiteMode.Strict,
                 Path = "/"
             });

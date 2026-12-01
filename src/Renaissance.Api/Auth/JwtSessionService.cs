@@ -15,6 +15,7 @@ public sealed class JwtSessionService
     public const string DepartmentClaim = "department";
     public const string ProfileClaim = "profile";
     public const string GlobalMasterClaim = "global_master";
+    public const string SecurityStampClaim = "security_stamp";
 
     private readonly SigningCredentials _signingCredentials;
 
@@ -57,6 +58,7 @@ public sealed class JwtSessionService
         new Claim(ClaimTypes.Email, user.Email),
         new Claim(DepartmentClaim, user.Department),
         new Claim(ProfileClaim, user.Profile),
-        new Claim(GlobalMasterClaim, user.IsGlobalMaster ? "true" : "false")
+        new Claim(GlobalMasterClaim, user.IsGlobalMaster ? "true" : "false"),
+        new Claim(SecurityStampClaim, user.SecurityStamp)
     ];
 }

@@ -1,9 +1,16 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Renaissance.Api.Auth;
@@ -31,13 +38,65 @@ builder.Services.AddScoped<CompanySettingsService>();
 builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = builder.Configuration.GetValue<int?>("Security:ForwardLimit") ?? 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+builder.Services.AddSingleton<IXmlRepository, DbDataProtectionXmlRepository>();
+builder.Services.AddDataProtection()
+    .SetApplicationName("Renaissance.Crm");
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<IXmlRepository>((options, repository) => options.XmlRepository = repository);
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
     options.Cookie.Name = "crm_csrf";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
+var loginPermitLimit = builder.Configuration.GetValue<int?>("Security:LoginRateLimitPermitLimit") ?? 10;
+var loginCsrfPermitLimit = builder.Configuration.GetValue<int?>("Security:LoginCsrfRateLimitPermitLimit") ?? 30;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Muitas tentativas. Aguarde antes de tentar novamente." },
+            cancellationToken);
+    };
+
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = loginPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("login-csrf", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = loginCsrfPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 var jwtSigningKey = builder.Configuration["Auth:JwtSigningKey"] ?? builder.Configuration["CRM_JWT_SIGNING_KEY"];
@@ -78,8 +137,39 @@ builder.Services.AddAuthorization(AuthorizationPolicies.AddCrmPolicies);
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.TryAdd("X-Content-Type-Options", "nosniff");
+        headers.TryAdd("X-Frame-Options", "DENY");
+        headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+        headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        headers.TryAdd("Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+            "img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; " +
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            headers.CacheControl = "no-store";
+            headers.Pragma = "no-cache";
+        }
+
+        return Task.CompletedTask;
+    });
+
+    await next(context);
+});
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {
@@ -90,7 +180,12 @@ app.Use(async (context, next) =>
         var subject = context.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
         var department = context.User.FindFirstValue(JwtSessionService.DepartmentClaim);
         var profile = context.User.FindFirstValue(JwtSessionService.ProfileClaim);
+        var globalMasterClaim = context.User.FindFirstValue(JwtSessionService.GlobalMasterClaim);
+        var securityStamp = context.User.FindFirstValue(JwtSessionService.SecurityStampClaim);
+        var hasValidGlobalMaster = bool.TryParse(globalMasterClaim, out var isGlobalMaster);
         if (!Guid.TryParse(subject, out var userId) ||
+            !hasValidGlobalMaster ||
+            string.IsNullOrWhiteSpace(securityStamp) ||
             !UserProfilePolicy.IsValidCombination(department ?? string.Empty, profile ?? string.Empty))
         {
             context.User = new ClaimsPrincipal(new ClaimsIdentity());
@@ -99,7 +194,9 @@ app.Use(async (context, next) =>
         {
             var db = context.RequestServices.GetRequiredService<CrmDbContext>();
             var isActive = await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
-                user.Department == department && user.Profile == profile, context.RequestAborted);
+                user.Department == department && user.Profile == profile &&
+                user.IsGlobalMaster == isGlobalMaster && user.SecurityStamp == securityStamp,
+                context.RequestAborted);
             if (!isActive)
             {
                 context.User = new ClaimsPrincipal(new ClaimsIdentity());

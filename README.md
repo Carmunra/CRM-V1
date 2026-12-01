@@ -52,7 +52,7 @@ dotnet run --project src/Renaissance.Api/Renaissance.Api.csproj -- --bootstrap-a
 dotnet run --project src/Renaissance.Api/Renaissance.Api.csproj --launch-profile http
 ```
 
-Execute `--bootstrap-admin` uma vez, com o banco ainda sem usuários. Ele solicita nome, e-mail e uma senha de pelo menos 12 caracteres para a primeira conta, que recebe acesso de master global. Nas próximas execuções, inicie a API com a mesma chave de sessão. Mantenha credenciais fora do Git e, em produção, configure HTTPS e um gerenciador de segredos.
+Execute `--bootstrap-admin` uma vez, com o banco ainda sem usuários. Ele solicita nome, e-mail e uma senha de pelo menos 12 caracteres para a primeira conta, que recebe acesso de master global. Nas próximas execuções, inicie a API com a mesma chave de sessão. Mantenha credenciais fora do Git e, em produção, configure HTTPS, um gerenciador de segredos e `AllowedHosts` com o domínio real da aplicação (o padrão local aceita apenas `localhost;127.0.0.1;[::1]`). O servidor aceita `X-Forwarded-Proto`/`X-Forwarded-For` de proxy reverso, persiste chaves de Data Protection (CSRF) em `core.chaves_protecao_dados`, aplica cabeçalhos HTTP defensivos, limita tentativas de login (rate limiting + bloqueio após 5 senhas inválidas) e revoga sessões no servidor ao fazer logout ou alterar credenciais/privilégios.
 
 Abra [localhost:5150](http://localhost:5150) e faça login. Use a aba **Empresa Emitente** para cadastrar os dados do emitente antes de gerar propostas.
 
