@@ -9,6 +9,9 @@
 # Temporary transfer helpers and metadata
 /.tmp_library/
 
+# Machine-local Codex hooks use absolute paths to the installed plugin.
+/.codex/hooks.json
+
 # User-specific files
 *.rsuser
 *.suo

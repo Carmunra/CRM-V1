@@ -4,6 +4,8 @@
 **Status:** Consolidado para Desenvolvimento  
 **Empresa:** Renaissance (Cosméticos / Exportação)  
 
+**Direção atual (2026-11-29).** Vendas/Comercial, Logística e RH são fronteiras de microsserviços independentes, conforme decisão do usuário registrada em `keel/product.md`, seção “Direção técnica proposta”. As seções abaixo descrevem a proposta original de monólito modular com serviço satélite. A divisão dos demais domínios, os contratos e o plano de implantação por serviço ainda serão detalhados.
+
 ---
 
 ## 1. Visão Geral da Arquitetura

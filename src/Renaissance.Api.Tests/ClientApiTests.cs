@@ -33,6 +33,25 @@ public sealed class ClientApiTests
         Assert.Contains("user.isGlobalMaster || user.department === 'VENDAS'", html, StringComparison.Ordinal);
         Assert.Contains("id=\"responsible-field\"", html, StringComparison.Ordinal);
         Assert.Contains("loadSalesUsers", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"pipeline-tab\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"opportunity-form\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"prospecting-cards\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"paused-cards\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"pause-dialog\"", html, StringComparison.Ordinal);
+        Assert.Contains("function openPauseDialog", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"close-dialog\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"closed-cards\"", html, StringComparison.Ordinal);
+        Assert.Contains("function openCloseDialog", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"opportunity-details-dialog\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"interaction-form\"", html, StringComparison.Ordinal);
+        Assert.Contains("function renderOpportunityTimeline", html, StringComparison.Ordinal);
+        Assert.Contains("text.textContent = item.text", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"outreach-cards\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"pipeline-filter-form\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"previous-pipeline-page\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"next-pipeline-page\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"won-cards\"", html, StringComparison.Ordinal);
+        Assert.Contains("function moveOpportunity", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,6 +190,426 @@ public sealed class ClientApiTests
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(validEdit)).StatusCode);
     }
 
+    [Fact]
+    public async Task Sales_user_can_create_opportunity_and_read_it_after_requery()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+
+        using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(sales.Id));
+        var clientResponse = await client.SendAsync(createClient);
+        Assert.Equal(HttpStatusCode.Created, clientResponse.StatusCode);
+        using var clientJson = JsonDocument.Parse(await clientResponse.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+
+        using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Avaliar catálogo", destinationCountry = "Paraguay" });
+        var opportunityResponse = await client.SendAsync(createOpportunity);
+        Assert.True(opportunityResponse.StatusCode == HttpStatusCode.Created,
+            $"Esperava Created, recebeu {(int)opportunityResponse.StatusCode}: {await opportunityResponse.Content.ReadAsStringAsync()}");
+        using var opportunityJson = JsonDocument.Parse(await opportunityResponse.Content.ReadAsStringAsync());
+        var opportunityId = opportunityJson.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(clientId, opportunityJson.RootElement.GetProperty("clientId").GetGuid());
+        Assert.Equal(sales.Id, opportunityJson.RootElement.GetProperty("responsibleUserId").GetGuid());
+        Assert.Equal("Prospecting", opportunityJson.RootElement.GetProperty("stage").GetString());
+
+        using var requery = AuthorizedRequest(HttpMethod.Get, "/api/opportunities", session);
+        var listResponse = await client.SendAsync(requery);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        using var listJson = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        var card = Assert.Single(listJson.RootElement.EnumerateArray());
+        Assert.Equal(opportunityId, card.GetProperty("id").GetGuid());
+        Assert.Equal("Cliente de teste", card.GetProperty("clientName").GetString());
+        Assert.Equal("Avaliar catálogo", card.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Opportunity_routes_require_sales_and_reject_a_missing_client()
+    {
+        await using var factory = new ClientApiFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/opportunities")).StatusCode);
+
+        var admin = await factory.AddUserAsync(UserDepartments.Admin, UserProfiles.Administrator);
+        var adminSession = await LoginAsync(client, admin.Email, "Correct-password-2026");
+        using var forbidden = AuthorizedRequest(HttpMethod.Get, "/api/opportunities", adminSession);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(forbidden)).StatusCode);
+        using var forbiddenSearch = AuthorizedRequest(HttpMethod.Get, "/api/opportunities/search", adminSession);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(forbiddenSearch)).StatusCode);
+
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        var salesSession = await LoginAsync(client, sales.Email, "Correct-password-2026");
+        using var missingClient = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", salesSession,
+            new { clientId = Guid.NewGuid(), title = "Cliente ausente" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(missingClient)).StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+        Assert.Empty(await db.Opportunities.ToListAsync());
+        Assert.Empty(await db.AuditLogs.Where(log => log.Entity == "oportunidade").ToListAsync());
+    }
+
+    [Fact]
+    public async Task Sales_user_can_move_opportunity_one_stage_and_invalid_skip_does_not_persist()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+
+        using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(sales.Id));
+        var clientResponse = await client.SendAsync(createClient);
+        Assert.Equal(HttpStatusCode.Created, clientResponse.StatusCode);
+        using var clientJson = JsonDocument.Parse(await clientResponse.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+
+        using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Testar novo estágio" });
+        var opportunityResponse = await client.SendAsync(createOpportunity);
+        Assert.Equal(HttpStatusCode.Created, opportunityResponse.StatusCode);
+        using var opportunityJson = JsonDocument.Parse(await opportunityResponse.Content.ReadAsStringAsync());
+        var opportunityId = opportunityJson.RootElement.GetProperty("id").GetGuid();
+
+        using var move = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+            new { stage = "Outreach" });
+        var moveResponse = await client.SendAsync(move);
+        Assert.Equal(HttpStatusCode.OK, moveResponse.StatusCode);
+
+        using var skip = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+            new { stage = "Negotiation" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(skip)).StatusCode);
+
+        foreach (var stage in new[] { "Conversation", "ProposalSent", "Negotiation", "Won" })
+        {
+            using var next = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+                new { stage });
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(next)).StatusCode);
+        }
+        using var terminal = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+            new { stage = "Closed" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(terminal)).StatusCode);
+
+        using var reload = AuthorizedRequest(HttpMethod.Get, "/api/opportunities", session);
+        var listResponse = await client.SendAsync(reload);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        using var listJson = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Won", Assert.Single(listJson.RootElement.EnumerateArray()).GetProperty("stage").GetString());
+
+        await using var verify = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName)
+            .Options);
+        var persisted = await verify.Opportunities.SingleAsync(item => item.Id == opportunityId);
+        var history = await verify.OpportunityStageEvents.OrderBy(item => item.OccurredAt).ToListAsync();
+        Assert.Equal(OpportunityStage.Won, persisted.Stage);
+        Assert.Equal(5, history.Count);
+        var transition = history[0];
+        Assert.Equal(OpportunityStage.Prospecting, transition.FromStage);
+        Assert.Equal(OpportunityStage.Outreach, transition.ToStage);
+        Assert.Equal(sales.Id, transition.UserId);
+        Assert.Equal(OpportunityStage.Negotiation, history[^1].FromStage);
+        Assert.Equal(OpportunityStage.Won, history[^1].ToStage);
+    }
+    [Fact]
+    public async Task Sales_user_can_pause_with_follow_up_and_resume_to_previous_stage()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+        using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(sales.Id));
+        var clientResponse = await client.SendAsync(createClient);
+        Assert.Equal(HttpStatusCode.Created, clientResponse.StatusCode);
+        using var clientJson = JsonDocument.Parse(await clientResponse.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+        using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Aguardar retorno" });
+        var opportunityResponse = await client.SendAsync(createOpportunity);
+        Assert.Equal(HttpStatusCode.Created, opportunityResponse.StatusCode);
+        using var opportunityJson = JsonDocument.Parse(await opportunityResponse.Content.ReadAsStringAsync());
+        var opportunityId = opportunityJson.RootElement.GetProperty("id").GetGuid();
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        using var invalidPause = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/pause", session,
+            new { followUpDate = today.AddDays(-1), feedback = "Data passada" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalidPause)).StatusCode);
+        await using (var unchanged = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName).Options))
+        {
+            Assert.Equal(OpportunityStage.Prospecting,
+                (await unchanged.Opportunities.SingleAsync(item => item.Id == opportunityId)).Stage);
+            Assert.Empty(await unchanged.OpportunityStageEvents.ToListAsync());
+        }
+
+        using var pause = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/pause", session,
+            new { followUpDate = today, feedback = "Retomar contato na próxima semana" });
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(pause)).StatusCode);
+        using var pausedReload = AuthorizedRequest(HttpMethod.Get, $"/api/opportunities/{opportunityId}", session);
+        using var pausedResponse = await client.SendAsync(pausedReload);
+        Assert.Equal(HttpStatusCode.OK, pausedResponse.StatusCode);
+        using var pausedJson = JsonDocument.Parse(await pausedResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Paused", pausedJson.RootElement.GetProperty("stage").GetString());
+        Assert.Equal(today.ToString("yyyy-MM-dd"), pausedJson.RootElement.GetProperty("followUpDate").GetString());
+
+        using var resume = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/resume", session);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(resume)).StatusCode);
+        using var resumedReload = AuthorizedRequest(HttpMethod.Get, $"/api/opportunities/{opportunityId}", session);
+        using var resumedResponse = await client.SendAsync(resumedReload);
+        using var resumedJson = JsonDocument.Parse(await resumedResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Prospecting", resumedJson.RootElement.GetProperty("stage").GetString());
+        Assert.Equal(today.ToString("yyyy-MM-dd"), resumedJson.RootElement.GetProperty("followUpDate").GetString());
+
+        await using var verify = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName).Options);
+        var history = await verify.OpportunityStageEvents.OrderBy(item => item.OccurredAt).ToListAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal("Paused", history[0].Action);
+        Assert.Equal("Retomar contato na próxima semana", history[0].Feedback);
+        Assert.Equal("Resumed", history[1].Action);
+    }
+    [Fact]
+    public async Task Sales_user_can_close_opportunity_with_reason_and_terminal_history()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+        using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(sales.Id));
+        var clientResponse = await client.SendAsync(createClient);
+        Assert.Equal(HttpStatusCode.Created, clientResponse.StatusCode);
+        using var clientJson = JsonDocument.Parse(await clientResponse.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+        using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Encerrar oportunidade" });
+        var opportunityResponse = await client.SendAsync(createOpportunity);
+        Assert.Equal(HttpStatusCode.Created, opportunityResponse.StatusCode);
+        using var opportunityJson = JsonDocument.Parse(await opportunityResponse.Content.ReadAsStringAsync());
+        var opportunityId = opportunityJson.RootElement.GetProperty("id").GetGuid();
+
+        using var invalidClose = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/close", session,
+            new { reason = " ", feedback = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalidClose)).StatusCode);
+        await using (var unchanged = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName).Options))
+        {
+            Assert.Equal(OpportunityStage.Prospecting,
+                (await unchanged.Opportunities.SingleAsync(item => item.Id == opportunityId)).Stage);
+            Assert.Empty(await unchanged.OpportunityStageEvents.ToListAsync());
+        }
+
+        using var close = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/close", session,
+            new { reason = "Cliente optou por outro fornecedor", feedback = "Proposta recusada após revisão" });
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(close)).StatusCode);
+        using var reload = AuthorizedRequest(HttpMethod.Get, $"/api/opportunities/{opportunityId}", session);
+        using var reloadResponse = await client.SendAsync(reload);
+        Assert.Equal(HttpStatusCode.OK, reloadResponse.StatusCode);
+        using var reloaded = JsonDocument.Parse(await reloadResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Closed", reloaded.RootElement.GetProperty("stage").GetString());
+        Assert.Equal("Cliente optou por outro fornecedor", reloaded.RootElement.GetProperty("closedReason").GetString());
+
+        using var repeated = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/close", session,
+            new { reason = "Outro motivo", feedback = "Repetição" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(repeated)).StatusCode);
+        using var move = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+            new { stage = "Outreach" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(move)).StatusCode);
+
+        await using var verify = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName).Options);
+        var history = Assert.Single(await verify.OpportunityStageEvents.ToListAsync());
+        Assert.Equal("Closed", history.Action);
+        Assert.Equal("Proposta recusada após revisão", history.Feedback);
+        Assert.Equal("Cliente optou por outro fornecedor", history.ClosureReason);
+    }
+
+    [Fact]
+    public async Task Sales_user_can_record_immutable_contacts_and_reload_combined_timeline()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+        using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(sales.Id));
+        using var clientResponse = await client.SendAsync(createClient);
+        using var clientJson = JsonDocument.Parse(await clientResponse.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+        using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Registrar histórico" });
+        using var opportunityResponse = await client.SendAsync(createOpportunity);
+        using var opportunityJson = JsonDocument.Parse(await opportunityResponse.Content.ReadAsStringAsync());
+        var opportunityId = opportunityJson.RootElement.GetProperty("id").GetGuid();
+
+        using var invalidChannel = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "SMS", feedbackText = "Canal inválido" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalidChannel)).StatusCode);
+        using var numericChannel = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "0", feedbackText = "Canal numérico não permitido" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(numericChannel)).StatusCode);
+        using var tooLong = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "Email", feedbackText = new string('x', 4001) });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(tooLong)).StatusCode);
+
+        using var firstContact = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "Email", feedbackText = "Primeiro contato por e-mail" });
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(firstContact)).StatusCode);
+        using var move = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/stage", session,
+            new { stage = "Outreach" });
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(move)).StatusCode);
+
+        using var secondContact = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "WhatsApp", feedbackText = "Retorno registrado no WhatsApp" });
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(secondContact)).StatusCode);
+
+        using var timelineRequest = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/{opportunityId}/timeline", session);
+        using var timelineResponse = await client.SendAsync(timelineRequest);
+        Assert.Equal(HttpStatusCode.OK, timelineResponse.StatusCode);
+        using var timeline = JsonDocument.Parse(await timelineResponse.Content.ReadAsStringAsync());
+        var entries = timeline.RootElement.EnumerateArray().ToArray();
+        Assert.Equal(3, entries.Length);
+        Assert.Equal("Interaction", entries[0].GetProperty("type").GetString());
+        Assert.Equal("Email", entries[0].GetProperty("channel").GetString());
+        Assert.Equal("Primeiro contato por e-mail", entries[0].GetProperty("text").GetString());
+        Assert.Equal("Prospecting", entries[0].GetProperty("stageAtMoment").GetString());
+        Assert.Equal("Test user", entries[0].GetProperty("author").GetString());
+        Assert.Equal("StageChanged", entries[1].GetProperty("type").GetString());
+        Assert.Equal("Prospecting", entries[1].GetProperty("fromStage").GetString());
+        Assert.Equal("Outreach", entries[1].GetProperty("toStage").GetString());
+        Assert.Equal("WhatsApp", entries[2].GetProperty("channel").GetString());
+        Assert.Equal("Outreach", entries[2].GetProperty("stageAtMoment").GetString());
+        var times = entries.Select(entry => entry.GetProperty("occurredAt").GetDateTimeOffset()).ToArray();
+        Assert.Equal(times.Order().ToArray(), times);
+
+        using var close = AuthorizedRequest(HttpMethod.Post, $"/api/opportunities/{opportunityId}/close", session,
+            new { reason = "Sem interesse", feedback = "Encerrado após follow-up" });
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(close)).StatusCode);
+        using var forbiddenAfterClose = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityId}/interactions", session,
+            new { channel = "Other", feedbackText = "Não deve ser gravado" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(forbiddenAfterClose)).StatusCode);
+
+        using var reloadedTimelineRequest = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/{opportunityId}/timeline", session);
+        using var reloadedTimelineResponse = await client.SendAsync(reloadedTimelineRequest);
+        using var reloadedTimeline = JsonDocument.Parse(await reloadedTimelineResponse.Content.ReadAsStringAsync());
+        var allEntries = reloadedTimeline.RootElement.EnumerateArray().ToArray();
+        Assert.Equal(4, allEntries.Length);
+        Assert.Equal("Closed", allEntries[^1].GetProperty("type").GetString());
+        Assert.Equal("Sem interesse", allEntries[^1].GetProperty("closureReason").GetString());
+        await using var verify = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(factory.DatabaseName).Options);
+        Assert.Equal(2, await verify.OpportunityInteractions.CountAsync());
+        Assert.Equal(4, allEntries.Length);
+    }
+
+    [Fact]
+    public async Task Opportunity_timeline_requires_sales_authorization()
+    {
+        await using var factory = new ClientApiFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.GetAsync($"/api/opportunities/{Guid.NewGuid()}/timeline")).StatusCode);
+        var admin = await factory.AddUserAsync(UserDepartments.Admin, UserProfiles.Administrator);
+        var session = await LoginAsync(client, admin.Email, "Correct-password-2026");
+        using var request = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/{Guid.NewGuid()}/timeline", session);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sales_user_can_filter_pipeline_with_validated_server_pagination()
+    {
+        await using var factory = new ClientApiFactory();
+        var sales = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, sales.Email, "Correct-password-2026");
+        var opportunityIds = new List<Guid>();
+        foreach (var (company, country) in new[]
+                 {
+                     ("Cliente PY 1", "Paraguay"),
+                     ("Cliente BR", "Brazil"),
+                     ("Cliente PY 2", "Paraguay")
+                 })
+        {
+            var payload = ValidPayload(sales.Id);
+            payload["companyName"] = company;
+            payload["country"] = country;
+            using var createClient = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, payload);
+            using var createdClient = await client.SendAsync(createClient);
+            Assert.Equal(HttpStatusCode.Created, createdClient.StatusCode);
+            using var clientJson = JsonDocument.Parse(await createdClient.Content.ReadAsStringAsync());
+            var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+            using var createOpportunity = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+                new { clientId, title = $"Contato {company}" });
+            using var createdOpportunity = await client.SendAsync(createOpportunity);
+            Assert.Equal(HttpStatusCode.Created, createdOpportunity.StatusCode);
+            using var opportunityJson = JsonDocument.Parse(await createdOpportunity.Content.ReadAsStringAsync());
+            opportunityIds.Add(opportunityJson.RootElement.GetProperty("id").GetGuid());
+        }
+
+        using var move = AuthorizedRequest(HttpMethod.Post,
+            $"/api/opportunities/{opportunityIds[1]}/stage", session, new { stage = "Outreach" });
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(move)).StatusCode);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        using var filtered = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/search?country=parag&createdFrom={today}&createdTo={today}&stage=Prospecting&page=1&pageSize=1",
+            session);
+        using var filteredResponse = await client.SendAsync(filtered);
+        Assert.Equal(HttpStatusCode.OK, filteredResponse.StatusCode);
+        using var firstPage = JsonDocument.Parse(await filteredResponse.Content.ReadAsStringAsync());
+        Assert.Equal(2, firstPage.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, firstPage.RootElement.GetProperty("page").GetInt32());
+        Assert.Equal(1, firstPage.RootElement.GetProperty("pageSize").GetInt32());
+        Assert.Equal("Paraguay", Assert.Single(firstPage.RootElement.GetProperty("items").EnumerateArray())
+            .GetProperty("country").GetString());
+
+        using var secondPageRequest = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/search?country=parag&createdFrom={today}&createdTo={today}&stage=Prospecting&page=2&pageSize=1",
+            session);
+        using var secondPageResponse = await client.SendAsync(secondPageRequest);
+        Assert.Equal(HttpStatusCode.OK, secondPageResponse.StatusCode);
+        using var secondPage = JsonDocument.Parse(await secondPageResponse.Content.ReadAsStringAsync());
+        Assert.Equal(2, secondPage.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Single(secondPage.RootElement.GetProperty("items").EnumerateArray());
+
+        var filteredClientId = await GetClientIdForOpportunityAsync(factory.DatabaseName, opportunityIds[2]);
+        using var byClient = AuthorizedRequest(HttpMethod.Get,
+            $"/api/opportunities/search?clientId={filteredClientId}", session);
+        using var byClientResponse = await client.SendAsync(byClient);
+        using var byClientJson = JsonDocument.Parse(await byClientResponse.Content.ReadAsStringAsync());
+        Assert.Equal(1, byClientJson.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(opportunityIds[2], Assert.Single(byClientJson.RootElement.GetProperty("items")
+            .EnumerateArray()).GetProperty("id").GetGuid());
+
+        foreach (var invalidQuery in new[]
+                 {
+                     "?createdFrom=2026-12-01&createdTo=2026-11-01",
+                     "?stage=Unknown",
+                     "?stage=0",
+                     "?page=0",
+                     "?pageSize=101",
+                     "?page=2147483647&pageSize=100"
+                 })
+        {
+            using var invalid = AuthorizedRequest(HttpMethod.Get, $"/api/opportunities/search{invalidQuery}", session);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalid)).StatusCode);
+        }
+    }
+
+    private static async Task<Guid> GetClientIdForOpportunityAsync(string databaseName, Guid opportunityId)
+    {
+        await using var db = new CrmDbContext(new DbContextOptionsBuilder<CrmDbContext>()
+            .UseInMemoryDatabase(databaseName).Options);
+        return await db.Opportunities.AsNoTracking().Where(item => item.Id == opportunityId)
+            .Select(item => item.ClientId).SingleAsync();
+    }
     private static Dictionary<string, object?> ValidPayload(Guid responsibleUserId, string status = "Lead") => new()
     {
         ["companyName"] = "Cliente de teste",
@@ -253,6 +692,13 @@ public sealed class ClientApiTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            var repositoryDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (repositoryDirectory is not null &&
+                   !File.Exists(Path.Combine(repositoryDirectory.FullName, "Renaissance.Crm.sln")))
+                repositoryDirectory = repositoryDirectory.Parent;
+            if (repositoryDirectory is null)
+                throw new InvalidOperationException("Could not locate Renaissance.Crm.sln from the test output directory.");
+            builder.UseContentRoot(Path.Combine(repositoryDirectory.FullName, "src", "Renaissance.Api"));
             builder.UseEnvironment("Development");
             builder.UseSetting("Auth:JwtSigningKey", "test-only-signing-key-with-at-least-32-bytes");
             builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=127.0.0.1;Database=unused;Username=test;Password=test");
@@ -271,6 +717,8 @@ public sealed class ClientApiTests
                 services.AddDbContext<CrmDbContext>(options => options.UseInMemoryDatabase(_databaseName));
             });
         }
+
+        public string DatabaseName => _databaseName;
 
         public async Task<User> AddUserAsync(string department, string profile, bool active = true, bool isGlobalMaster = false)
         {

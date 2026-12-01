@@ -24,16 +24,33 @@ Comercial, financeiro, logística, RH, jurídico, diretoria e administração t�
 
 ## Direção técnica proposta
 
-O documento de stack descreve Next.js/TypeScript no front-end, .NET 8 para o núcleo transacional e Python/FastAPI para documentos e automações. Isto é uma proposta documental; este diretório ainda não contém a aplicação. Fonte: `docs/STACK Tecnologico - CRM Renaissance.md`, seções 1 e 2.
+O alvo é uma arquitetura de microsserviços organizados por domínio de negócio, com Vendas/Comercial, Logística e RH como serviços independentes. Cada serviço tem implantação e responsabilidade pelos próprios dados. Clientes, oportunidades, Kanban e propostas compõem a fronteira de Vendas/Comercial no MVP. A divisão dos demais domínios e os contratos entre serviços serão definidos nas histórias correspondentes. Fonte: direção informada pelo usuário em 2026-11-29; `docs/MVP Comercial - Escopo e Fluxo.md`, “Fluxo mínimo de ponta a ponta”.
+
+O documento de stack descreve Next.js/TypeScript, .NET 8 e Python/FastAPI como proposta documental. Fonte: `docs/STACK Tecnologico - CRM Renaissance.md`, seções 1 e 2.
+
+A base implementada utiliza ASP.NET Core .NET 10, PostgreSQL e interface estática. Consulte `README.md` para preparação e execução local. A proposta documental não representa integralmente a implementação atual.
 
 ## Princípios de engenharia
 
-1. Regras de negócio e autorização ficam no servidor, com testes para mudanças de estado.
-2. Toda tarefa declara o comportamento observável e um comando de verificação real.
-3. Mudança de modelo de dados, contrato ou dependência requer decisão registrada no design da história.
-4. Evidência de teste não executado é `não disponível`, nunca `passou`.
-5. Dados pessoais, financeiros e regulatórios exigem revisão específica de acesso e rastreabilidade.
+1. [review] Siga `AGENTS.md:L21` para separação da lógica de negócio e validação de permissões e mudanças de estado no servidor.
+2. [review] Toda tarefa declara comportamento observável e comando de verificação real.
+3. [review] Mudanças de modelo de dados, contrato ou dependência exigem decisão registrada no design da história.
+4. [review] Siga `AGENTS.md:L22` para registrar resultados reais das verificações.
+5. [review] Dados pessoais, financeiros e regulatórios exigem revisão específica de acesso e rastreabilidade.
+6. [review] Dependências devem apontar para as regras de negócio; regras de domínio não devem depender de handlers HTTP ou componentes de interface.
+7. [review] Abstrações e pontos de extensão precisam atender a um requisito atual; não introduza estrutura para necessidades hipotéticas.
+8. [review] Valide entradas nas fronteiras e trate erros explicitamente, sem ocultar falhas com fallbacks silenciosos.
 
 ## Comandos de verificação
 
-Fluxo documental: `node --test keel/tests/*.test.mjs`. Testes, lint e build da aplicação: não disponíveis até a criação do código.
+### Checks
+
+- Fluxo documental: `node --test keel/tests/*.test.mjs`
+- Build: `dotnet build Renaissance.Crm.sln --no-restore -m:1`
+- Testes: `dotnet test Renaissance.Crm.sln --no-restore -m:1`
+
+### Referências das verificações
+
+- Consulte `keel/README.md`, seção “Começar”, e `README.md`, seção “Compilar e testar”.
+- Lint, complexidade e arquitetura: comandos ainda não definidos.
+- A existência de um comando não comprova sua execução; registre a evidência real.

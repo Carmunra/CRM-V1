@@ -35,6 +35,8 @@
     .directory-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
     .directory-head h2 { margin: 0; }
     .directory-head input { max-width: 300px; }
+    .sales-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    .sales-tabs button[aria-selected="false"] { background: #e8edf1; color: #263746; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 620px; }
     th, td { padding: 12px 10px; border-bottom: 1px solid #e8edf1; text-align: left; vertical-align: top; }
@@ -43,8 +45,33 @@
     td button { padding: 7px 10px; }
     .badge { display: inline-block; padding: 4px 8px; border-radius: 99px; background: #e8f1f7; color: #183b56; font-size: .8rem; font-weight: 700; }
     #empty { padding: 28px 10px; text-align: center; }
+    .opportunity-workspace { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .opportunity-workspace form { display: grid; gap: 12px; }
+    .pipeline-board { display: grid; grid-template-columns: repeat(8, minmax(210px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+    .pipeline-column { min-width: 210px; min-height: 220px; padding: 16px; border: 1px solid #dce4ea; border-radius: 10px; background: #f8fafb; }
+    .pipeline-column h3 { display: flex; justify-content: space-between; margin: 0 0 14px; font-size: 1rem; }
+    .card-list { display: grid; gap: 10px; }
+    .opportunity-card { padding: 14px; border: 1px solid #dce4ea; border-radius: 9px; background: white; box-shadow: 0 2px 8px #17212b0a; }
+    .opportunity-card h4 { margin: 0 0 6px; }
+    .opportunity-card p { margin: 6px 0 0; }
+    .opportunity-card button { width: 100%; margin-top: 12px; }
+    #pause-dialog { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 12px; padding: 24px; box-shadow: 0 20px 60px #10213233; }
+    #pause-dialog::backdrop { background: #15253588; }
+    #pause-form { display: grid; gap: 12px; }
+    #pause-form h2 { margin: 0; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    #opportunity-details-dialog { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 0; border-radius: 12px; padding: 24px; box-shadow: 0 20px 60px #10213233; }
+    #opportunity-details-dialog::backdrop { background: #15253588; }
+    #interaction-form { display: grid; gap: 12px; margin: 18px 0 24px; }
+    .timeline { display: grid; gap: 10px; padding: 0; list-style: none; }
+    .timeline li { padding: 14px; border: 1px solid #dce4ea; border-radius: 9px; background: #f8fafb; }
+    .timeline li p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .pipeline-filters { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)) auto; gap: 10px; align-items: end; margin: 8px 0 18px; }
+    .pipeline-filters .form-actions { flex-wrap: wrap; }
     @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
-    @media (max-width: 520px) { header { padding: 16px; } .grid-two { grid-template-columns: 1fr; } .directory-head { align-items: stretch; flex-direction: column; } .directory-head input { max-width: none; } }
+    @media (max-width: 850px) { .opportunity-workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 850px) { .pipeline-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { header { padding: 16px; } .grid-two { grid-template-columns: 1fr; } .directory-head { align-items: stretch; flex-direction: column; } .directory-head input { max-width: none; } .sales-tabs button { flex: 1; } }
   </style>
 </head>
 <body>
@@ -66,6 +93,10 @@
     </header>
     <main>
       <p id="access-notice" class="notice" role="status" hidden></p>
+      <nav id="sales-tabs" class="sales-tabs" aria-label="Área comercial" hidden>
+        <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">Clientes</button>
+        <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">Funil</button>
+      </nav>
       <div id="workspace" class="workspace">
         <section class="panel" aria-labelledby="form-title">
           <h2 id="form-title">Novo cliente</h2>
@@ -125,6 +156,84 @@
           </div>
         </section>
       </div>
+      <section id="opportunity-workspace" class="opportunity-workspace" aria-label="Funil de oportunidades" hidden>
+        <section class="panel" aria-labelledby="opportunity-form-title">
+          <h2 id="opportunity-form-title">Nova oportunidade</h2>
+          <form id="opportunity-form">
+            <label>Cliente
+              <select name="clientId" required><option value="">Selecione um cliente</option></select>
+            </label>
+            <label>Necessidade / oportunidade
+              <input name="title" required maxlength="200" placeholder="Ex.: interesse em toxinas e fillers">
+            </label>
+            <label>País de destino (opcional)<input name="destinationCountry" maxlength="100"></label>
+            <label id="opportunity-responsible-field" hidden>Vendedor responsável (opcional)
+              <select name="responsibleUserId"><option value="">Usar responsável do cliente</option></select>
+            </label>
+            <p id="opportunity-form-notice" class="notice" role="status" aria-live="polite"></p>
+            <button id="save-opportunity" type="submit">Criar em Prospecção</button>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="pipeline-title">
+          <div class="directory-head">
+            <div><h2 id="pipeline-title">Pipeline comercial</h2><p class="muted">Acompanhe as oportunidades da carteira de VENDAS.</p></div>
+            <button id="refresh-opportunities" class="secondary" type="button">Atualizar</button>
+          </div>
+          <p id="pipeline-notice" class="notice" role="status" aria-live="polite"></p>
+          <form id="pipeline-filter-form" class="pipeline-filters">
+            <label>Cliente<select name="clientId"><option value="">Todos os clientes</option></select></label>
+            <label>País<input name="country" maxlength="100" placeholder="Buscar país"></label>
+            <label>Criado a partir de<input name="createdFrom" type="date"></label>
+            <label>Criado até<input name="createdTo" type="date"></label>
+            <label>Etapa<select name="stage"><option value="">Todas as etapas</option><option value="Prospecting">Prospecção</option><option value="Outreach">Abordagem</option><option value="Conversation">Conversa</option><option value="ProposalSent">Proposta enviada</option><option value="Negotiation">Negociação</option><option value="Won">Fechado / ganho</option><option value="Paused">Pausado</option><option value="Closed">Encerrado</option></select></label>
+            <div class="form-actions"><button type="submit">Filtrar</button><button id="clear-pipeline-filters" class="secondary" type="button">Limpar</button></div>
+          </form>
+          <div class="form-actions" aria-label="Paginação do pipeline">
+            <button id="previous-pipeline-page" class="secondary" type="button" disabled>Anterior</button>
+            <span id="pipeline-page-status" class="muted" aria-live="polite"></span>
+            <button id="next-pipeline-page" class="secondary" type="button" disabled>Próxima</button>
+          </div>
+          <div class="pipeline-board">
+            <section class="pipeline-column"><h3>Prospecção <span id="prospecting-count" class="badge">0</span></h3><div id="prospecting-cards" class="card-list"></div><p id="opportunity-empty" class="muted" hidden>Nenhuma oportunidade nesta etapa.</p></section>
+            <section class="pipeline-column"><h3>Abordagem <span id="outreach-count" class="badge">0</span></h3><div id="outreach-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Conversa <span id="conversation-count" class="badge">0</span></h3><div id="conversation-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Proposta Enviada <span id="proposal-sent-count" class="badge">0</span></h3><div id="proposal-sent-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Negociação <span id="negotiation-count" class="badge">0</span></h3><div id="negotiation-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Fechado/Ganho <span id="won-count" class="badge">0</span></h3><div id="won-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Pausado <span id="paused-count" class="badge">0</span></h3><div id="paused-cards" class="card-list"></div></section>
+            <section class="pipeline-column"><h3>Encerrado <span id="closed-count" class="badge">0</span></h3><div id="closed-cards" class="card-list"></div></section>
+          </div>
+        </section>
+      </section>
+      <dialog id="pause-dialog" aria-labelledby="pause-dialog-title">
+        <form id="pause-form">
+          <h2 id="pause-dialog-title">Pausar oportunidade</h2>
+          <label>Data de follow-up<input name="followUpDate" type="date" required></label>
+          <label>Feedback da ação<textarea name="feedback" rows="4" maxlength="4000" required></textarea></label>
+          <p id="pause-form-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="dialog-actions"><button id="cancel-pause" class="secondary" type="button">Cancelar</button><button id="save-pause" type="submit">Salvar pausa</button></div>
+        </form>
+      </dialog>
+      <dialog id="close-dialog" aria-labelledby="close-dialog-title">
+        <form id="close-form">
+          <h2 id="close-dialog-title">Encerrar oportunidade</h2>
+          <label>Motivo do encerramento<textarea name="reason" rows="3" maxlength="4000" required></textarea></label>
+          <label>Feedback da ação<textarea name="feedback" rows="4" maxlength="4000" required></textarea></label>
+          <p id="close-form-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="dialog-actions"><button id="cancel-close" class="secondary" type="button">Cancelar</button><button id="save-close" type="submit">Encerrar</button></div>
+        </form>
+      </dialog>
+      <dialog id="opportunity-details-dialog" aria-labelledby="opportunity-details-title">
+        <div class="directory-head"><div><h2 id="opportunity-details-title">Detalhes da oportunidade</h2><p id="opportunity-details-summary" class="muted"></p></div><button id="close-opportunity-details" class="secondary" type="button">Fechar</button></div>
+        <p id="opportunity-details-notice" class="notice" role="status" aria-live="polite"></p>
+        <form id="interaction-form">
+          <h3>Registrar contato</h3>
+          <label>Canal<select name="channel" required><option value="">Selecione</option><option value="Email">E-mail</option><option value="Phone">Telefone</option><option value="WhatsApp">WhatsApp</option><option value="LinkedIn">LinkedIn</option><option value="Meeting">Reunião</option><option value="Other">Outros</option></select></label>
+          <label>Feedback<textarea name="feedbackText" rows="4" maxlength="4000" required></textarea></label>
+          <button id="save-interaction" type="submit">Salvar contato</button>
+        </form>
+        <section aria-labelledby="timeline-title"><h3 id="timeline-title">Histórico</h3><ol id="opportunity-timeline" class="timeline"></ol><p id="timeline-empty" class="muted" hidden>Nenhum registro nesta oportunidade.</p></section>
+      </dialog>
     </main>
   </div>
 
@@ -135,6 +244,13 @@
     const loginNotice = document.querySelector('#login-notice');
     const clientForm = document.querySelector('#client-form');
     const formNotice = document.querySelector('#form-notice');
+    const opportunityForm = document.querySelector('#opportunity-form');
+    const pauseForm = document.querySelector('#pause-form');
+    const pauseDialog = document.querySelector('#pause-dialog');
+    const closeForm = document.querySelector('#close-form');
+    const closeDialog = document.querySelector('#close-dialog');
+    const interactionForm = document.querySelector('#interaction-form');
+    const detailsDialog = document.querySelector('#opportunity-details-dialog');
     const rows = document.querySelector('#client-rows');
     const empty = document.querySelector('#empty');
     let csrfToken = '';
@@ -142,6 +258,9 @@
     let editingId = null;
     let editingResponsibleUserId = null;
     let clients = [];
+    let opportunities = [];
+    let pipelinePage = 1;
+    let pipelineTotalCount = 0;
 
     async function readCsrf() {
       const response = await fetch('/api/auth/csrf');
@@ -155,18 +274,23 @@
       const masterLabel = user.isGlobalMaster ? ' · MASTER GLOBAL' : '';
       document.querySelector('#account-label').textContent = `${user.name} · ${user.department} / ${user.profile}${masterLabel}`;
       const workspace = document.querySelector('#workspace');
+      const salesTabs = document.querySelector('#sales-tabs');
       const accessNotice = document.querySelector('#access-notice');
       if (!(user.isGlobalMaster || user.department === 'VENDAS')) {
         workspace.hidden = true;
+        salesTabs.hidden = true;
+        document.querySelector('#opportunity-workspace').hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'O diretório de clientes está disponível para usuários ativos do departamento VENDAS.';
         return;
       }
-      workspace.hidden = false;
+      salesTabs.hidden = false;
       accessNotice.hidden = true;
       await readCsrf();
       await loadSalesUsers();
       await loadClients();
+      await loadOpportunitySalesUsers();
+      await selectSalesView('pipeline');
     }
 
     async function loadSalesUsers() {
@@ -207,7 +331,343 @@
         return;
       }
       clients = await response.json();
+      populateOpportunityClients();
+      populatePipelineClients();
       renderClients();
+    }
+
+    function populateOpportunityClients() {
+      const select = opportunityForm.elements.namedItem('clientId');
+      select.replaceChildren(new Option('Selecione um cliente', ''));
+      for (const client of clients)
+        select.add(new Option(client.companyName, client.id));
+    }
+
+    function populatePipelineClients() {
+      const select = document.querySelector('#pipeline-filter-form').elements.namedItem('clientId');
+      const selected = select.value;
+      select.replaceChildren(new Option('Todos os clientes', ''));
+      for (const client of clients)
+        select.add(new Option(client.companyName, client.id));
+      select.value = selected;
+    }
+
+    async function loadOpportunitySalesUsers() {
+      const field = document.querySelector('#opportunity-responsible-field');
+      const select = opportunityForm.elements.namedItem('responsibleUserId');
+      field.hidden = !currentUser.isGlobalMaster;
+      if (!currentUser.isGlobalMaster) return;
+
+      const response = await fetch('/api/admin/users');
+      if (!response.ok) {
+        select.disabled = true;
+        document.querySelector('#opportunity-form-notice').textContent = 'Nao foi possivel carregar os vendedores ativos.';
+        return;
+      }
+      const users = await response.json();
+      for (const user of users.filter(user => user.isActive && user.department === 'VENDAS'))
+        select.add(new Option(user.name, user.id));
+    }
+
+    async function loadOpportunities() {
+      const notice = document.querySelector('#pipeline-notice');
+      notice.textContent = '';
+      const filters = Object.fromEntries(new FormData(document.querySelector('#pipeline-filter-form')).entries());
+      const params = new URLSearchParams({ page: String(pipelinePage), pageSize: '50' });
+      for (const [key, value] of Object.entries(filters))
+        if (value.trim()) params.set(key, value.trim());
+      const response = await fetch(`/api/opportunities/search?${params}`);
+      if (!response.ok) {
+        notice.textContent = response.status === 403
+          ? 'O funil esta disponivel para usuarios do departamento VENDAS.'
+          : 'Nao foi possivel carregar as oportunidades.';
+        return;
+      }
+      const result = await response.json();
+      opportunities = result.items;
+      pipelineTotalCount = result.totalCount;
+      const pageCount = Math.max(1, Math.ceil(pipelineTotalCount / result.pageSize));
+      if (pipelinePage > pageCount) {
+        pipelinePage = pageCount;
+        await loadOpportunities();
+        return;
+      }
+      document.querySelector('#pipeline-page-status').textContent = `Página ${pipelinePage} de ${pageCount} · ${pipelineTotalCount} oportunidades`;
+      document.querySelector('#previous-pipeline-page').disabled = pipelinePage <= 1;
+      document.querySelector('#next-pipeline-page').disabled = pipelinePage >= pageCount;
+      renderOpportunities();
+    }
+
+    const pipelineStages = [
+      { key: 'Prospecting', cardId: 'prospecting-cards', countId: 'prospecting-count', label: 'Prospecção' },
+      { key: 'Outreach', cardId: 'outreach-cards', countId: 'outreach-count', label: 'Abordagem' },
+      { key: 'Conversation', cardId: 'conversation-cards', countId: 'conversation-count', label: 'Conversa' },
+      { key: 'ProposalSent', cardId: 'proposal-sent-cards', countId: 'proposal-sent-count', label: 'Proposta Enviada' },
+      { key: 'Negotiation', cardId: 'negotiation-cards', countId: 'negotiation-count', label: 'Negociação' },
+      { key: 'Won', cardId: 'won-cards', countId: 'won-count', label: 'Fechado/Ganho' }
+    ];
+
+    function renderOpportunities() {
+      for (let index = 0; index < pipelineStages.length; index++) {
+        const stage = pipelineStages[index];
+        const stageOpportunities = opportunities.filter(opportunity => opportunity.stage === stage.key);
+        const cards = document.querySelector(`#${stage.cardId}`);
+        cards.replaceChildren();
+        for (const opportunity of stageOpportunities) {
+          const card = document.createElement('article');
+          card.className = 'opportunity-card';
+          const company = document.createElement('h4');
+          company.textContent = opportunity.clientName;
+          const title = document.createElement('p');
+          title.textContent = opportunity.title;
+          const country = document.createElement('p');
+          country.className = 'muted';
+          country.textContent = opportunity.country || 'País não informado';
+          const responsible = document.createElement('p');
+          responsible.className = 'muted';
+          responsible.textContent = `Responsável: ${opportunity.responsibleUserName}`;
+          card.append(company, title, country, responsible);
+          const detailsButton = document.createElement('button');
+          detailsButton.type = 'button';
+          detailsButton.className = 'secondary';
+          detailsButton.textContent = 'Histórico / contato';
+          detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
+          card.append(detailsButton);
+          const nextStage = pipelineStages[index + 1];
+          if (nextStage) {
+            const moveButton = document.createElement('button');
+            moveButton.type = 'button';
+            moveButton.textContent = `Avançar para ${nextStage.label}`;
+            moveButton.addEventListener('click', () => moveOpportunity(opportunity.id, nextStage.key, moveButton));
+            card.append(moveButton);
+          }
+          if (stage.key !== 'Won') {
+            const pauseButton = document.createElement('button');
+            pauseButton.type = 'button';
+            pauseButton.className = 'secondary';
+            pauseButton.textContent = 'Pausar';
+            pauseButton.addEventListener('click', () => openPauseDialog(opportunity.id));
+            card.append(pauseButton);
+            const closeButton = document.createElement('button');
+            closeButton.type = 'button';
+            closeButton.className = 'secondary';
+            closeButton.textContent = 'Encerrar';
+            closeButton.addEventListener('click', () => openCloseDialog(opportunity.id));
+            card.append(closeButton);
+          }
+          cards.append(card);
+        }
+        document.querySelector(`#${stage.countId}`).textContent = String(stageOpportunities.length);
+      }
+      const hasProspecting = opportunities.some(opportunity => opportunity.stage === 'Prospecting');
+      document.querySelector('#opportunity-empty').hidden = hasProspecting;
+      const pausedCards = document.querySelector('#paused-cards');
+      const paused = opportunities.filter(opportunity => opportunity.stage === 'Paused');
+      pausedCards.replaceChildren();
+      for (const opportunity of paused) {
+        const card = document.createElement('article');
+        card.className = 'opportunity-card';
+        const company = document.createElement('h4');
+        company.textContent = opportunity.clientName;
+        const title = document.createElement('p');
+        title.textContent = opportunity.title;
+        const followUp = document.createElement('p');
+        followUp.className = 'muted';
+        followUp.textContent = `Follow-up: ${opportunity.followUpDate || 'não informado'}`;
+        const detailsButton = document.createElement('button');
+        detailsButton.type = 'button';
+        detailsButton.className = 'secondary';
+        detailsButton.textContent = 'Histórico / contato';
+        detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
+        const resume = document.createElement('button');
+        resume.type = 'button';
+        resume.textContent = 'Retomar etapa anterior';
+        resume.addEventListener('click', () => resumeOpportunity(opportunity.id, resume));
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'secondary';
+        closeButton.textContent = 'Encerrar';
+        closeButton.addEventListener('click', () => openCloseDialog(opportunity.id));
+        card.append(company, title, followUp, detailsButton, resume, closeButton);
+        pausedCards.append(card);
+      }
+      document.querySelector('#paused-count').textContent = String(paused.length);
+      const closedCards = document.querySelector('#closed-cards');
+      const closed = opportunities.filter(opportunity => opportunity.stage === 'Closed');
+      closedCards.replaceChildren();
+      for (const opportunity of closed) {
+        const card = document.createElement('article');
+        card.className = 'opportunity-card';
+        const company = document.createElement('h4');
+        company.textContent = opportunity.clientName;
+        const title = document.createElement('p');
+        title.textContent = opportunity.title;
+        const reason = document.createElement('p');
+        reason.className = 'muted';
+        reason.textContent = `Motivo: ${opportunity.closedReason || 'não informado'}`;
+        const detailsButton = document.createElement('button');
+        detailsButton.type = 'button';
+        detailsButton.className = 'secondary';
+        detailsButton.textContent = 'Consultar histórico';
+        detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
+        card.append(company, title, reason, detailsButton);
+        closedCards.append(card);
+      }
+      document.querySelector('#closed-count').textContent = String(closed.length);
+    }
+
+    function openPauseDialog(id) {
+      pauseForm.reset();
+      pauseForm.dataset.opportunityId = id;
+      const today = new Date();
+      pauseForm.elements.namedItem('followUpDate').min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      document.querySelector('#pause-form-notice').textContent = '';
+      pauseDialog.showModal();
+    }
+
+    async function openOpportunityDetails(id) {
+      interactionForm.reset();
+      interactionForm.dataset.opportunityId = id;
+      document.querySelector('#opportunity-details-notice').textContent = '';
+      detailsDialog.showModal();
+      await loadOpportunityDetails(id);
+    }
+
+    async function loadOpportunityDetails(id) {
+      const notice = document.querySelector('#opportunity-details-notice');
+      notice.textContent = '';
+      try {
+        const [opportunityResponse, timelineResponse] = await Promise.all([
+          fetch(`/api/opportunities/${id}`),
+          fetch(`/api/opportunities/${id}/timeline`)
+        ]);
+        if (!opportunityResponse.ok || !timelineResponse.ok)
+          throw new Error('Não foi possível carregar os detalhes e o histórico.');
+        const opportunity = await opportunityResponse.json();
+        const timeline = await timelineResponse.json();
+        document.querySelector('#opportunity-details-summary').textContent =
+          `${opportunity.clientName} · ${opportunity.title} · ${opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
+        interactionForm.hidden = ['Won', 'Closed'].includes(opportunity.stage);
+        renderOpportunityTimeline(timeline);
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível carregar os detalhes e o histórico.';
+      }
+    }
+
+    function renderOpportunityTimeline(items) {
+      const list = document.querySelector('#opportunity-timeline');
+      list.replaceChildren();
+      for (const item of items) {
+        const entry = document.createElement('li');
+        const heading = document.createElement('strong');
+        const date = new Date(item.occurredAt).toLocaleString('pt-BR');
+        heading.textContent = item.type === 'Interaction'
+          ? `Contato · ${item.channel} · ${date}`
+          : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada' })[item.type] || 'Evento'} · ${date}`;
+        const author = document.createElement('p');
+        author.className = 'muted';
+        author.textContent = `Por ${item.author}${item.stageAtMoment ? ` · Etapa: ${item.stageAtMoment}` : ''}`;
+        entry.append(heading, author);
+        if (item.fromStage || item.toStage) {
+          const transition = document.createElement('p');
+          transition.textContent = `${item.fromStage || 'Início'} → ${item.toStage || ''}`;
+          entry.append(transition);
+        }
+        if (item.followUpDate) {
+          const followUp = document.createElement('p');
+          followUp.textContent = `Follow-up: ${item.followUpDate}`;
+          entry.append(followUp);
+        }
+        if (item.closureReason) {
+          const reason = document.createElement('p');
+          reason.textContent = `Motivo: ${item.closureReason}`;
+          entry.append(reason);
+        }
+        if (item.text) {
+          const text = document.createElement('p');
+          text.textContent = item.text;
+          entry.append(text);
+        }
+        list.append(entry);
+      }
+      document.querySelector('#timeline-empty').hidden = items.length > 0;
+    }
+
+    function openCloseDialog(id) {
+      closeForm.reset();
+      closeForm.dataset.opportunityId = id;
+      document.querySelector('#close-form-notice').textContent = '';
+      closeDialog.showModal();
+    }
+
+    async function closeOpportunity(id, button) {
+      const notice = document.querySelector('#pipeline-notice');
+      button.disabled = true;
+      notice.textContent = '';
+      try {
+        const payload = Object.fromEntries(new FormData(closeForm).entries());
+        const response = await fetch(`/api/opportunities/${id}/close`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível encerrar a oportunidade.');
+        closeDialog.close();
+        await loadOpportunities();
+        notice.textContent = 'Oportunidade encerrada com motivo registrado.';
+      } catch (error) {
+        document.querySelector('#close-form-notice').textContent = error.message || 'Não foi possível encerrar a oportunidade.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+    async function resumeOpportunity(id, button) {
+      const notice = document.querySelector('#pipeline-notice');
+      button.disabled = true;
+      notice.textContent = '';
+      try {
+        const response = await fetch(`/api/opportunities/${id}/resume`, {
+          method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível retomar a oportunidade.');
+        await loadOpportunities();
+        notice.textContent = 'Oportunidade retomada na etapa anterior.';
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível retomar a oportunidade.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function moveOpportunity(id, stage, button) {
+      const notice = document.querySelector('#pipeline-notice');
+      button.disabled = true;
+      notice.textContent = '';
+      try {
+        const response = await fetch(`/api/opportunities/${id}/stage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ stage })
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível mover a oportunidade.');
+        await loadOpportunities();
+        notice.textContent = `Oportunidade movida para ${pipelineStages.find(item => item.key === stage)?.label || stage}.`;
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível mover a oportunidade.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+    async function selectSalesView(view) {
+      const showPipeline = view === 'pipeline';
+      document.querySelector('#workspace').hidden = showPipeline;
+      document.querySelector('#opportunity-workspace').hidden = !showPipeline;
+      document.querySelector('#clients-tab').setAttribute('aria-selected', String(!showPipeline));
+      document.querySelector('#pipeline-tab').setAttribute('aria-selected', String(showPipeline));
+      if (showPipeline) await loadOpportunities();
     }
 
     function renderClients() {
@@ -336,6 +796,120 @@
       }
     });
 
+    opportunityForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#opportunity-form-notice');
+      const button = document.querySelector('#save-opportunity');
+      notice.textContent = '';
+      button.disabled = true;
+      const payload = Object.fromEntries(new FormData(opportunityForm).entries());
+      payload.destinationCountry = payload.destinationCountry?.trim() || null;
+      if (currentUser.isGlobalMaster && payload.responsibleUserId)
+        payload.responsibleUserId = payload.responsibleUserId;
+      else
+        delete payload.responsibleUserId;
+      try {
+        const response = await fetch('/api/opportunities', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Nao foi possivel criar a oportunidade.');
+        opportunityForm.reset();
+        document.querySelector('#pipeline-notice').textContent = 'Oportunidade criada em Prospeccao.';
+        await loadOpportunities();
+      } catch (error) {
+        notice.textContent = error.message || 'Nao foi possivel criar a oportunidade.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    pauseForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.querySelector('#save-pause');
+      const notice = document.querySelector('#pause-form-notice');
+      notice.textContent = '';
+      button.disabled = true;
+      try {
+        const payload = Object.fromEntries(new FormData(pauseForm).entries());
+        const id = pauseForm.dataset.opportunityId;
+        const response = await fetch(`/api/opportunities/${id}/pause`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível pausar a oportunidade.');
+        pauseDialog.close();
+        await loadOpportunities();
+        document.querySelector('#pipeline-notice').textContent = 'Oportunidade pausada com follow-up.';
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível pausar a oportunidade.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    document.querySelector('#cancel-pause').addEventListener('click', () => pauseDialog.close());
+    closeForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.querySelector('#save-close');
+      button.disabled = true;
+      await closeOpportunity(closeForm.dataset.opportunityId, button);
+    });
+    document.querySelector('#cancel-close').addEventListener('click', () => closeDialog.close());
+    interactionForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.querySelector('#save-interaction');
+      const notice = document.querySelector('#opportunity-details-notice');
+      button.disabled = true;
+      notice.textContent = '';
+      try {
+        const payload = Object.fromEntries(new FormData(interactionForm).entries());
+        const id = interactionForm.dataset.opportunityId;
+        const response = await fetch(`/api/opportunities/${id}/interactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível registrar o contato.');
+        interactionForm.reset();
+        await loadOpportunityDetails(id);
+        notice.textContent = 'Contato registrado no histórico.';
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível registrar o contato.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    document.querySelector('#close-opportunity-details').addEventListener('click', () => detailsDialog.close());
+    document.querySelector('#clients-tab').addEventListener('click', () => selectSalesView('clients'));
+    document.querySelector('#pipeline-tab').addEventListener('click', () => selectSalesView('pipeline'));
+    document.querySelector('#refresh-opportunities').addEventListener('click', loadOpportunities);
+    document.querySelector('#pipeline-filter-form').addEventListener('submit', event => {
+      event.preventDefault();
+      pipelinePage = 1;
+      loadOpportunities();
+    });
+    document.querySelector('#clear-pipeline-filters').addEventListener('click', () => {
+      document.querySelector('#pipeline-filter-form').reset();
+      pipelinePage = 1;
+      loadOpportunities();
+    });
+    document.querySelector('#previous-pipeline-page').addEventListener('click', () => {
+      if (pipelinePage > 1) {
+        pipelinePage--;
+        loadOpportunities();
+      }
+    });
+    document.querySelector('#next-pipeline-page').addEventListener('click', () => {
+      if (pipelinePage * 50 < pipelineTotalCount) {
+        pipelinePage++;
+        loadOpportunities();
+      }
+    });
     document.querySelector('#cancel-edit').addEventListener('click', resetClientForm);
     document.querySelector('#search').addEventListener('input', renderClients);
     document.querySelector('#logout').addEventListener('click', async () => {
