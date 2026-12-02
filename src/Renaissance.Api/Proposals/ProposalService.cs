@@ -46,8 +46,8 @@ public sealed record ProposalClientSnapshot(
     string? TaxId,
     string? BillingAddress,
     string? ShippingAddress,
-    string ContactName,
-    string ContactEmail,
+    string? ContactName,
+    string? ContactEmail,
     string ContactPhone);
 public sealed record ProposalOpportunitySnapshot(
     Guid Id,

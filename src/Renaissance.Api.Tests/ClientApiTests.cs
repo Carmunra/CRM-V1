@@ -167,6 +167,53 @@ public sealed class ClientApiTests
     }
 
     [Fact]
+    public async Task Client_can_be_created_with_only_company_name_and_phone()
+    {
+        await using var factory = new ClientApiFactory();
+        var master = await factory.AddUserAsync(UserDepartments.Admin, UserProfiles.Administrator,
+            isGlobalMaster: true);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, master.Email, "Correct-password-2026");
+
+        var minimalPayload = new Dictionary<string, object?>
+        {
+            ["companyName"] = "Dra. Perla Arguello - Medicina Estetica",
+            ["contactPhone"] = "+595 981 000 000",
+            ["responsibleUserId"] = master.Id
+        };
+
+        using var create = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, minimalPayload);
+        var response = await client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Dra. Perla Arguello - Medicina Estetica", json.RootElement.GetProperty("companyName").GetString());
+        Assert.Equal("+595 981 000 000", json.RootElement.GetProperty("contactPhone").GetString());
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("contactEmail").ValueKind);
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("contactName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("supplierType").ValueKind);
+
+        using var list = AuthorizedRequest(HttpMethod.Get, "/api/clients?q=Perla", session);
+        var listRes = await client.SendAsync(list);
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+
+        var clientId = json.RootElement.GetProperty("id").GetGuid();
+        using var logReq = AuthorizedRequest(HttpMethod.Post, $"/api/clients/{clientId}/interactions", session,
+            new { channel = "Phone", contactDate = "2026-12-02", notes = "Falei com ela hoje e pediu catalogo." });
+        var logRes = await client.SendAsync(logReq);
+        Assert.Equal(HttpStatusCode.Created, logRes.StatusCode);
+
+        using var historyReq = AuthorizedRequest(HttpMethod.Get, $"/api/clients/{clientId}/interactions", session);
+        var historyRes = await client.SendAsync(historyReq);
+        Assert.Equal(HttpStatusCode.OK, historyRes.StatusCode);
+        using var historyJson = JsonDocument.Parse(await historyRes.Content.ReadAsStringAsync());
+        var entry = Assert.Single(historyJson.RootElement.EnumerateArray());
+        Assert.Equal("Phone", entry.GetProperty("channel").GetString());
+        Assert.Equal("2026-12-02", entry.GetProperty("contactDate").GetString());
+        Assert.Equal("Falei com ela hoje e pediu catalogo.", entry.GetProperty("notes").GetString());
+    }
+
+    [Fact]
     public async Task Invalid_payload_and_missing_client_are_rejected_without_partial_writes()
     {
         await using var factory = new ClientApiFactory();

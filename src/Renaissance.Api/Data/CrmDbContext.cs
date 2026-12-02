@@ -11,6 +11,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<ClientInteraction> ClientInteractions => Set<ClientInteraction>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityStageEvent> OpportunityStageEvents => Set<OpportunityStageEvent>();
     public DbSet<OpportunityInteraction> OpportunityInteractions => Set<OpportunityInteraction>();
@@ -55,6 +56,10 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         if (ChangeTracker.Entries<ProposalTrackingEvent>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Proposal tracking events are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<ClientInteraction>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Client interactions are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -141,7 +146,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.ToTable("clientes", "comercial", table =>
             {
                 table.HasCheckConstraint("ck_clientes_seguidores_instagram_nonnegative", "seguidores_instagram >= 0");
-                table.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
+                table.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IS NULL OR tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
                 table.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
             });
             entity.HasKey(client => client.Id);
@@ -151,14 +156,14 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(client => client.TaxId).HasColumnName("tax_id").HasMaxLength(80);
             entity.Property(client => client.BillingAddress).HasColumnName("endereco_faturamento").HasMaxLength(500);
             entity.Property(client => client.ShippingAddress).HasColumnName("endereco_entrega_padrao").HasMaxLength(500);
-            entity.Property(client => client.ContactName).HasColumnName("contato_nome").HasMaxLength(160).IsRequired();
-            entity.Property(client => client.ContactEmail).HasColumnName("contato_email").HasMaxLength(254).IsRequired();
+            entity.Property(client => client.ContactName).HasColumnName("contato_nome").HasMaxLength(160);
+            entity.Property(client => client.ContactEmail).HasColumnName("contato_email").HasMaxLength(254);
             entity.Property(client => client.ContactPhone).HasColumnName("contato_telefone").HasMaxLength(40).IsRequired();
-            entity.Property(client => client.Instagram).HasColumnName("instagram").HasMaxLength(500).IsRequired();
-            entity.Property(client => client.Website).HasColumnName("site").HasMaxLength(1000).IsRequired();
+            entity.Property(client => client.Instagram).HasColumnName("instagram").HasMaxLength(500);
+            entity.Property(client => client.Website).HasColumnName("site").HasMaxLength(1000);
             entity.Property(client => client.InstagramFollowers).HasColumnName("seguidores_instagram");
             entity.Property(client => client.InstagramFollowersUpdatedAt).HasColumnName("seguidores_atualizado_em");
-            entity.Property(client => client.SupplierType).HasColumnName("tipo_fornecedor").HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(client => client.SupplierType).HasColumnName("tipo_fornecedor").HasConversion<string>().HasMaxLength(30);
             entity.Property(client => client.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired()
                 .HasDefaultValue(ClientStatus.Lead);
             entity.Property(client => client.ResponsibleUserId).HasColumnName("vendedor_responsavel_id");
@@ -171,6 +176,34 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(client => client.ResponsibleUserId);
             entity.HasIndex(client => client.Status);
             entity.HasIndex(client => client.CompanyName);
+        });
+
+        modelBuilder.Entity<ClientInteraction>(entity =>
+        {
+            entity.ToTable("cliente_interacoes", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_cliente_interacoes_canal",
+                    "canal IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+                table.HasCheckConstraint("ck_cliente_interacoes_texto", "length(trim(texto)) > 0");
+            });
+            entity.HasKey(interaction => interaction.Id);
+            entity.Property(interaction => interaction.Id).HasColumnName("id");
+            entity.Property(interaction => interaction.ClientId).HasColumnName("cliente_id");
+            entity.Property(interaction => interaction.UserId).HasColumnName("usuario_id");
+            entity.Property(interaction => interaction.Channel).HasColumnName("canal")
+                .HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(interaction => interaction.ContactDate).HasColumnName("data_contato");
+            entity.Property(interaction => interaction.Notes).HasColumnName("texto").HasMaxLength(4000).IsRequired();
+            entity.Property(interaction => interaction.CreatedAt).HasColumnName("criado_em");
+            entity.HasOne(interaction => interaction.Client)
+                .WithMany()
+                .HasForeignKey(interaction => interaction.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(interaction => interaction.User)
+                .WithMany()
+                .HasForeignKey(interaction => interaction.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(interaction => new { interaction.ClientId, interaction.ContactDate, interaction.CreatedAt });
         });
 
 
@@ -515,19 +548,32 @@ public sealed class Client
     public string? TaxId { get; set; }
     public string? BillingAddress { get; set; }
     public string? ShippingAddress { get; set; }
-    public required string ContactName { get; set; }
-    public required string ContactEmail { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactEmail { get; set; }
     public required string ContactPhone { get; set; }
-    public required string Instagram { get; set; }
-    public required string Website { get; set; }
+    public string? Instagram { get; set; }
+    public string? Website { get; set; }
     public long InstagramFollowers { get; set; }
     public DateTimeOffset InstagramFollowersUpdatedAt { get; set; } = DateTimeOffset.UtcNow;
-    public SupplierType SupplierType { get; set; }
+    public SupplierType? SupplierType { get; set; }
     public ClientStatus Status { get; set; } = ClientStatus.Lead;
     public Guid ResponsibleUserId { get; set; }
     public User? ResponsibleUser { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class ClientInteraction
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ClientId { get; set; }
+    public Client? Client { get; set; }
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public OpportunityContactChannel Channel { get; set; }
+    public DateOnly ContactDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public required string Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 

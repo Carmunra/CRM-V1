@@ -135,13 +135,11 @@ namespace Renaissance.Api.Migrations
                         .HasColumnName("nome_empresa");
 
                     b.Property<string>("ContactEmail")
-                        .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("contato_email");
 
                     b.Property<string>("ContactName")
-                        .IsRequired()
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")
                         .HasColumnName("contato_nome");
@@ -162,7 +160,6 @@ namespace Renaissance.Api.Migrations
                         .HasColumnName("criado_em");
 
                     b.Property<string>("Instagram")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("instagram");
@@ -193,7 +190,6 @@ namespace Renaissance.Api.Migrations
                         .HasColumnName("status");
 
                     b.Property<string>("SupplierType")
-                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("tipo_fornecedor");
@@ -208,7 +204,6 @@ namespace Renaissance.Api.Migrations
                         .HasColumnName("atualizado_em");
 
                     b.Property<string>("Website")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("site");
@@ -227,7 +222,56 @@ namespace Renaissance.Api.Migrations
 
                             t.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
 
-                            t.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
+                            t.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IS NULL OR tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.ClientInteraction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("canal");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateOnly>("ContactDate")
+                        .HasColumnType("date")
+                        .HasColumnName("data_contato");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("texto");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ClientId", "ContactDate", "CreatedAt");
+
+                    b.ToTable("cliente_interacoes", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_cliente_interacoes_canal", "canal IN ('Email', 'Phone', 'WhatsApp', 'LinkedIn', 'Meeting', 'Other')");
+
+                            t.HasCheckConstraint("ck_cliente_interacoes_texto", "length(trim(texto)) > 0");
                         });
                 });
 
@@ -956,6 +1000,25 @@ namespace Renaissance.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.ClientInteraction", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Data.Opportunity", b =>

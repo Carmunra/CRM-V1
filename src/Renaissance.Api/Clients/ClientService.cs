@@ -8,14 +8,14 @@ namespace Renaissance.Api.Clients;
 
 public sealed record ClientWriteRequest(
     string CompanyName,
-    string ContactName,
-    string ContactEmail,
     string ContactPhone,
-    string Instagram,
-    string Website,
-    long InstagramFollowers,
-    string SupplierType,
     Guid ResponsibleUserId,
+    string? ContactName = null,
+    string? ContactEmail = null,
+    string? Instagram = null,
+    string? Website = null,
+    long? InstagramFollowers = null,
+    string? SupplierType = null,
     string? Country = null,
     string? TaxId = null,
     string? BillingAddress = null,
@@ -29,19 +29,33 @@ public sealed record ClientResponse(
     string? TaxId,
     string? BillingAddress,
     string? ShippingAddress,
-    string ContactName,
-    string ContactEmail,
+    string? ContactName,
+    string? ContactEmail,
     string ContactPhone,
-    string Instagram,
-    string Website,
+    string? Instagram,
+    string? Website,
     long InstagramFollowers,
     DateTimeOffset InstagramFollowersUpdatedAt,
-    string SupplierType,
+    string? SupplierType,
     string Status,
     Guid ResponsibleUserId,
     string ResponsibleUserName,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
+
+public sealed record ClientInteractionRequest(
+    string? Channel,
+    DateOnly? ContactDate,
+    string? Notes);
+
+public sealed record ClientInteractionResponse(
+    Guid Id,
+    Guid ClientId,
+    string Channel,
+    DateOnly ContactDate,
+    string Notes,
+    string Author,
+    DateTimeOffset CreatedAt);
 
 public sealed class ClientService(CrmDbContext db)
 {
@@ -52,7 +66,9 @@ public sealed class ClientService(CrmDbContext db)
         {
             var term = search.Trim().ToLowerInvariant();
             clients = clients.Where(client => client.CompanyName.ToLower().Contains(term) ||
-                client.ContactName.ToLower().Contains(term) || client.ContactEmail.ToLower().Contains(term));
+                (client.ContactName != null && client.ContactName.ToLower().Contains(term)) ||
+                (client.ContactEmail != null && client.ContactEmail.ToLower().Contains(term)) ||
+                client.ContactPhone.ToLower().Contains(term));
         }
 
         return (await clients.OrderBy(client => client.CompanyName).ToListAsync(cancellationToken))
@@ -65,7 +81,7 @@ public sealed class ClientService(CrmDbContext db)
                 client.Id, client.CompanyName, client.Country, client.TaxId, client.BillingAddress,
                 client.ShippingAddress, client.ContactName, client.ContactEmail, client.ContactPhone,
                 client.Instagram, client.Website, client.InstagramFollowers, client.InstagramFollowersUpdatedAt,
-                client.SupplierType.ToString(), client.Status.ToString(), client.ResponsibleUserId,
+                client.SupplierType.HasValue ? client.SupplierType.Value.ToString() : null, client.Status.ToString(), client.ResponsibleUserId,
                 client.ResponsibleUser!.Name, client.CreatedAt, client.UpdatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -145,6 +161,72 @@ public sealed class ClientService(CrmDbContext db)
         return ToResponse(client);
     }
 
+    public async Task<IReadOnlyList<ClientInteractionResponse>?> ListInteractionsAsync(
+        Guid actorId, Guid clientId, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        if (!await db.Clients.AsNoTracking().AnyAsync(client => client.Id == clientId, cancellationToken))
+            return null;
+
+        var items = await db.ClientInteractions.AsNoTracking()
+            .Where(item => item.ClientId == clientId)
+            .Include(item => item.User)
+            .OrderByDescending(item => item.ContactDate)
+            .ThenByDescending(item => item.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return items.Select(item => new ClientInteractionResponse(
+            item.Id,
+            item.ClientId,
+            item.Channel.ToString(),
+            item.ContactDate,
+            item.Notes,
+            item.User?.Name ?? string.Empty,
+            item.CreatedAt)).ToArray();
+    }
+
+    public async Task<ClientInteractionResponse?> RecordInteractionAsync(
+        Guid actorId, Guid clientId, ClientInteractionRequest request, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        if (!await db.Clients.AsNoTracking().AnyAsync(client => client.Id == clientId, cancellationToken))
+            return null;
+
+        var normalizedChannel = request.Channel?.Trim();
+        if (!Enum.GetNames<OpportunityContactChannel>().Contains(normalizedChannel, StringComparer.Ordinal) ||
+            !Enum.TryParse<OpportunityContactChannel>(normalizedChannel, ignoreCase: false, out var parsedChannel) ||
+            !Enum.IsDefined(parsedChannel))
+            throw new ClientValidationException("Selecione um canal de contato válido.");
+
+        var notes = Required(request.Notes, 4000, "Registro do contato");
+        var contactDate = request.ContactDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var actorName = await db.Users.AsNoTracking()
+            .Where(user => user.Id == actorId)
+            .Select(user => user.Name)
+            .SingleAsync(cancellationToken);
+
+        var interaction = new ClientInteraction
+        {
+            ClientId = clientId,
+            UserId = actorId,
+            Channel = parsedChannel,
+            ContactDate = contactDate,
+            Notes = notes,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.ClientInteractions.Add(interaction);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new ClientInteractionResponse(
+            interaction.Id,
+            interaction.ClientId,
+            interaction.Channel.ToString(),
+            interaction.ContactDate,
+            interaction.Notes,
+            actorName,
+            interaction.CreatedAt);
+    }
+
     private async Task EnsureActiveSalesUserAsync(Guid userId, string role, CancellationToken cancellationToken)
     {
         var valid = await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
@@ -166,17 +248,24 @@ public sealed class ClientService(CrmDbContext db)
     private static ValidatedClient Validate(ClientWriteRequest request, ClientStatus currentStatus)
     {
         var companyName = Required(request.CompanyName, 200, "Empresa");
-        var contactName = Required(request.ContactName, 160, "Contato responsável");
-        var email = NormalizeEmail(request.ContactEmail);
+        var contactName = Optional(request.ContactName, 160, "Contato responsável");
+        var email = NormalizeOptionalEmail(request.ContactEmail);
         var phone = Required(request.ContactPhone, 40, "Telefone");
-        var instagram = NormalizeInstagram(request.Instagram);
-        var website = NormalizeWebUrl(request.Website, "Site", 1000);
-        if (request.InstagramFollowers < 0)
+        var instagram = NormalizeOptionalInstagram(request.Instagram);
+        var website = NormalizeOptionalWebUrl(request.Website, "Site", 1000);
+        var followers = request.InstagramFollowers ?? 0;
+        if (followers < 0)
             throw new ClientValidationException("Seguidores do Instagram deve ser um inteiro não negativo.");
-        if (!Enum.TryParse<SupplierType>(request.SupplierType, true, out var supplierType) ||
-            !Enum.IsDefined(supplierType) || !Enum.GetNames<SupplierType>()
-                .Contains(request.SupplierType, StringComparer.OrdinalIgnoreCase))
-            throw new ClientValidationException("Tipo de fornecedor inválido.");
+
+        SupplierType? supplierType = null;
+        if (!string.IsNullOrWhiteSpace(request.SupplierType))
+        {
+            if (!Enum.TryParse<SupplierType>(request.SupplierType.Trim(), true, out var parsedSupplier) ||
+                !Enum.IsDefined(parsedSupplier) || !Enum.GetNames<SupplierType>()
+                    .Contains(request.SupplierType.Trim(), StringComparer.OrdinalIgnoreCase))
+                throw new ClientValidationException("Tipo de fornecedor inválido.");
+            supplierType = parsedSupplier;
+        }
 
         var status = currentStatus;
         if (!string.IsNullOrWhiteSpace(request.Status))
@@ -189,7 +278,7 @@ public sealed class ClientService(CrmDbContext db)
         }
 
         return new ValidatedClient(
-            companyName, contactName, email, phone, instagram, website, request.InstagramFollowers,
+            companyName, contactName, email, phone, instagram, website, followers,
             supplierType, status, request.ResponsibleUserId,
             Optional(request.Country, 100, "País"), Optional(request.TaxId, 80, "Tax ID"),
             Optional(request.BillingAddress, 500, "Endereço de faturamento"),
@@ -212,9 +301,10 @@ public sealed class ClientService(CrmDbContext db)
         return normalized;
     }
 
-    private static string NormalizeEmail(string? value)
+    private static string? NormalizeOptionalEmail(string? value)
     {
-        var email = Required(value, 254, "E-mail").ToLowerInvariant();
+        var email = Optional(value, 254, "E-mail")?.ToLowerInvariant();
+        if (email is null) return null;
         try
         {
             if (!string.Equals(new MailAddress(email).Address, email, StringComparison.OrdinalIgnoreCase))
@@ -227,18 +317,20 @@ public sealed class ClientService(CrmDbContext db)
         return email;
     }
 
-    private static string NormalizeInstagram(string? value)
+    private static string? NormalizeOptionalInstagram(string? value)
     {
-        var instagram = Required(value, 500, "Instagram");
+        var instagram = Optional(value, 500, "Instagram");
+        if (instagram is null) return null;
         if (instagram.StartsWith('@') && instagram.Length > 1 &&
             instagram[1..].All(character => char.IsLetterOrDigit(character) || character is '.' or '_'))
             return instagram;
-        return NormalizeWebUrl(instagram, "Instagram", 500);
+        return NormalizeOptionalWebUrl(instagram, "Instagram", 500);
     }
 
-    private static string NormalizeWebUrl(string? value, string label, int maxLength)
+    private static string? NormalizeOptionalWebUrl(string? value, string label, int maxLength)
     {
-        var input = Required(value, maxLength, label);
+        var input = Optional(value, maxLength, label);
+        if (input is null) return null;
         if (!input.Contains("://", StringComparison.Ordinal)) input = $"https://{input}";
         if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
@@ -270,7 +362,7 @@ public sealed class ClientService(CrmDbContext db)
         client.Instagram,
         client.Website,
         client.InstagramFollowers,
-        supplierType = client.SupplierType.ToString(),
+        supplierType = client.SupplierType?.ToString(),
         status = client.Status.ToString(),
         client.ResponsibleUserId
     }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
@@ -279,12 +371,12 @@ public sealed class ClientService(CrmDbContext db)
         client.Id, client.CompanyName, client.Country, client.TaxId, client.BillingAddress,
         client.ShippingAddress, client.ContactName, client.ContactEmail, client.ContactPhone,
         client.Instagram, client.Website, client.InstagramFollowers, client.InstagramFollowersUpdatedAt,
-        client.SupplierType.ToString(), client.Status.ToString(), client.ResponsibleUserId,
+        client.SupplierType?.ToString(), client.Status.ToString(), client.ResponsibleUserId,
         client.ResponsibleUser?.Name ?? string.Empty, client.CreatedAt, client.UpdatedAt);
 
     private sealed record ValidatedClient(
-        string CompanyName, string ContactName, string ContactEmail, string ContactPhone,
-        string Instagram, string Website, long InstagramFollowers, SupplierType SupplierType,
+        string CompanyName, string? ContactName, string? ContactEmail, string ContactPhone,
+        string? Instagram, string? Website, long InstagramFollowers, SupplierType? SupplierType,
         ClientStatus Status, Guid ResponsibleUserId, string? Country, string? TaxId,
         string? BillingAddress, string? ShippingAddress);
 }

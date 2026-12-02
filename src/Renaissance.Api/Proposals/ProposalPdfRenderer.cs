@@ -252,7 +252,8 @@ public static class ProposalPdfRenderer
     private static List<string> BuildClientLines(ProposalClientSnapshot client, PdfLabels labels)
     {
         var lines = new List<string> { Truncate(client.CompanyName, 38) };
-        lines.Add($"{labels.ContactLabel}: {Truncate(client.ContactName, 32)}");
+        if (!string.IsNullOrWhiteSpace(client.ContactName))
+            lines.Add($"{labels.ContactLabel}: {Truncate(client.ContactName, 32)}");
         var contact = string.Join(" · ", new[] { client.ContactEmail, client.ContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)));
         if (!string.IsNullOrWhiteSpace(contact)) lines.Add(Truncate(contact, 40));
         var location = string.Join(" · ", new[] { client.Country, string.IsNullOrWhiteSpace(client.TaxId) ? null : $"{labels.TaxIdLabel}: {client.TaxId}" }.Where(v => !string.IsNullOrWhiteSpace(v)));

@@ -338,13 +338,14 @@
 
     /* Dialogs / Modals (Screenshot 5 style) */
     dialog {
-      width: min(100% - 28px, 600px); max-height: 90vh; overflow-y: auto;
+      width: min(100% - 28px, 600px); max-height: 90vh; overflow-y: auto; margin: auto;
       border: 1px solid var(--line); border-radius: 16px; padding: 0;
       box-shadow: var(--shadow-md); background: #fff; color: var(--ink);
     }
     dialog.wide { width: min(100% - 28px, 860px); }
     dialog::backdrop { background: rgba(14, 26, 18, .54); backdrop-filter: blur(2px); }
     .modal-head {
+      position: sticky; top: 0; z-index: 2; background: #fff;
       display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
       padding: 22px 26px 14px; border-bottom: 1px solid #eef1ed;
     }
@@ -383,6 +384,69 @@
     .perm-info-box {
       background: #f2f7f3; border: 1px solid #d7e6dc; border-radius: 10px;
       padding: 11px 14px; font-size: 12px; color: #244732; line-height: 1.45;
+    }
+
+    /* Country Flags (Screenshot 1) */
+    .country-cell { display: inline-flex; align-items: center; gap: 7px; }
+    .flag-svg {
+      width: 18px; height: 12px; border-radius: 2px; flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(17, 31, 22, .14); display: inline-block; vertical-align: middle;
+    }
+
+    /* Contact History & Key Updates 2-Column Layout (Screenshot 2) */
+    .contact-split { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(230px, 1fr); gap: 18px; align-items: start; }
+    .contact-history-card {
+      background: #fff; border: 1px solid var(--line); border-left: 3px solid #6b4796;
+      border-radius: 12px; padding: 18px 20px; display: grid; gap: 16px;
+    }
+    .contact-history-kicker {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: #5b4d6e;
+      padding-bottom: 10px; border-bottom: 1px solid #eef1ed; margin: 0;
+    }
+    .contact-log-box {
+      background: #fafbfa; border: 1px solid #e6eae5; border-radius: 11px; padding: 15px 16px; display: grid; gap: 12px;
+    }
+    .contact-feed { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+    .contact-feed-item {
+      display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start;
+      padding: 13px 2px; border-bottom: 1px solid #eff2ee;
+    }
+    .contact-feed-item:last-child { border-bottom: 0; }
+    .channel-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 54px; padding: 3px 9px; border-radius: 999px;
+      font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+      color: #fff; background: #17698f;
+    }
+    .channel-pill.ch-whatsapp { background: #1d7f4e; }
+    .channel-pill.ch-email { background: #4b569e; }
+    .channel-pill.ch-meeting { background: #6b4796; }
+    .channel-pill.ch-linkedin { background: #0a66c2; }
+    .channel-pill.ch-other { background: #6c7a72; }
+    .contact-feed-meta { font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 0 0 3px; }
+    .contact-feed-text { font-size: 13px; color: var(--ink); line-height: 1.45; margin: 0; white-space: pre-wrap; }
+    .key-updates-card {
+      background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      padding: 18px 18px; display: grid; gap: 14px;
+    }
+    .key-updates-kicker {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted);
+      padding-bottom: 10px; border-bottom: 1px solid #eef1ed; margin: 0;
+    }
+    .key-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; }
+    .key-row-label { font-size: 10.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); flex-shrink: 0; }
+    .key-row-val { font-weight: 650; color: var(--ink); text-align: right; word-break: break-word; }
+    .key-divider { border: 0; border-top: 1px solid #eef1ed; margin: 2px 0; }
+    .key-opp-list { display: grid; gap: 6px; }
+    .key-opp-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--surface-soft); font-size: 12px; text-align: left; width: 100%;
+      color: var(--ink); font-weight: 600;
+    }
+    .key-opp-item:hover { background: #eef4f0; border-color: #c8d8cd; color: var(--forest); }
+    @media (max-width: 780px) {
+      .contact-split { grid-template-columns: 1fr; }
     }
 
     .footer-legal {
@@ -838,14 +902,14 @@
           </div>
           <div class="modal-body">
             <form id="client-form" class="modal-form">
-              <label>Empresa<input name="companyName" required maxlength="200" placeholder="Ex.: Distribuidora Andina"></label>
-              <label>País (opcional)<input name="country" maxlength="100" placeholder="Ex.: Colombia, United States, Mexico"></label>
+              <label>Empresa *<input name="companyName" required maxlength="200" placeholder="Ex.: Distribuidora Andina"></label>
+              <label>País (opcional)<input name="country" list="country-options" maxlength="100" placeholder="Ex.: Paraguay, Brazil, Colombia, United States"></label>
               <div class="grid-two">
-                <label>Contato responsável<input name="contactName" required maxlength="160" placeholder="Ex.: María López"></label>
-                <label>Telefone<input name="contactPhone" required maxlength="40" placeholder="+57 300 123 4567"></label>
+                <label>Contato responsável (opcional)<input name="contactName" maxlength="160" placeholder="Ex.: María López"></label>
+                <label>Telefone *<input name="contactPhone" required maxlength="40" placeholder="+57 300 123 4567"></label>
               </div>
               <div class="grid-two">
-                <label>E-mail<input name="contactEmail" type="email" required maxlength="254" placeholder="compras@distribuidora.com"></label>
+                <label>E-mail (opcional)<input name="contactEmail" type="email" maxlength="254" placeholder="compras@distribuidora.com"></label>
                 <label id="status-field" hidden>Status da conta
                   <select name="status">
                     <option value="Lead">Lead (Prospecção ativa)</option>
@@ -859,11 +923,11 @@
               </label>
 
               <div class="form-box">
-                <p class="form-box-title">Perfil da empresa</p>
+                <p class="form-box-title">Perfil da empresa — opcional</p>
                 <div class="grid-two">
-                  <label>Tipo de conta
-                    <select name="supplierType" required>
-                      <option value="">Selecione</option>
+                  <label>Tipo de conta (opcional)
+                    <select name="supplierType">
+                      <option value="">Não definido</option>
                       <option value="Clinic">Clínica</option>
                       <option value="Pharmacy">Farmácia</option>
                       <option value="Wholesaler">Wholesaler</option>
@@ -871,11 +935,11 @@
                       <option value="Reseller">Revendedor</option>
                     </select>
                   </label>
-                  <label>Website<input name="website" required maxlength="1000" placeholder="https://empresa.com"></label>
+                  <label>Website (opcional)<input name="website" maxlength="1000" placeholder="https://empresa.com"></label>
                 </div>
                 <div class="grid-two">
-                  <label>Instagram<input name="instagram" required maxlength="200" placeholder="@empresa ou URL"></label>
-                  <label>Seguidores no Instagram<input name="instagramFollowers" type="number" min="0" step="1" required value="0"></label>
+                  <label>Instagram (opcional)<input name="instagram" maxlength="200" placeholder="@empresa ou URL"></label>
+                  <label>Seguidores no Instagram (opcional)<input name="instagramFollowers" type="number" min="0" step="1" value="0"></label>
                 </div>
                 <label>CNPJ / Tax ID (opcional)<input name="taxId" maxlength="40"></label>
                 <div class="grid-two">
@@ -937,6 +1001,104 @@
             </form>
           </div>
         </dialog>
+
+        <!-- MODAL: ACCOUNT / CLIENT CONTACT HISTORY (Screenshot 2) -->
+        <dialog id="client-details-dialog" class="wide" aria-labelledby="client-details-title">
+          <div class="modal-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 id="client-details-title">Cliente</h2>
+                <span id="client-details-status" class="badge lead">Lead</span>
+                <span id="client-details-country" class="country-cell muted"></span>
+              </div>
+              <p id="client-details-subtitle" class="muted" style="margin:4px 0 0;"></p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="secondary btn-sm" id="client-details-edit">Editar cadastro</button>
+              <button type="button" class="btn-sm" id="client-details-new-opp">+ Nova oportunidade</button>
+              <button type="button" class="modal-close" id="close-client-details" aria-label="Fechar">×</button>
+            </div>
+          </div>
+          <div class="modal-body">
+            <p id="client-details-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="contact-split">
+              <section class="contact-history-card" aria-labelledby="client-contact-history-title">
+                <h3 id="client-contact-history-title" class="contact-history-kicker">Histórico de contatos</h3>
+                <form id="client-interaction-form" class="contact-log-box">
+                  <div class="grid-two">
+                    <label>Tipo / Canal
+                      <select name="channel" required>
+                        <option value="Phone">Call (Telefone)</option>
+                        <option value="WhatsApp">WhatsApp</option>
+                        <option value="Email">E-mail</option>
+                        <option value="Meeting">Reunião</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                        <option value="Other">Outros</option>
+                      </select>
+                    </label>
+                    <label>Data do contato
+                      <input name="contactDate" type="date" required>
+                    </label>
+                  </div>
+                  <label>O que aconteceu
+                    <textarea name="notes" rows="3" maxlength="4000" required placeholder="Ex.: Enviada tabela de preços, pediu 200 unidades, retorno combinado..."></textarea>
+                  </label>
+                  <div>
+                    <button id="save-client-interaction" type="submit">Registrar contato</button>
+                  </div>
+                </form>
+                <ol id="client-contact-feed" class="contact-feed"></ol>
+                <p id="client-contact-empty" class="muted" hidden>Nenhum contato registrado ainda para esta conta.</p>
+              </section>
+
+              <aside class="key-updates-card" aria-label="Resumo da conta">
+                <h3 class="key-updates-kicker">Resumo da conta</h3>
+                <div class="key-row"><span class="key-row-label">Status</span><span class="key-row-val" id="key-client-status">—</span></div>
+                <div class="key-row"><span class="key-row-label">Telefone</span><span class="key-row-val" id="key-client-phone">—</span></div>
+                <div class="key-row"><span class="key-row-label">Contato</span><span class="key-row-val" id="key-client-contact">—</span></div>
+                <div class="key-row"><span class="key-row-label">E-mail</span><span class="key-row-val" id="key-client-email">—</span></div>
+                <div class="key-row"><span class="key-row-label">Responsável</span><span class="key-row-val" id="key-client-owner">—</span></div>
+                <div class="key-row"><span class="key-row-label">Último contato</span><span class="key-row-val" id="key-client-last-contact">—</span></div>
+                <hr class="key-divider">
+                <div>
+                  <div class="key-row-label" style="margin-bottom:8px;">Oportunidades desta conta</div>
+                  <div id="key-client-opportunities" class="key-opp-list"></div>
+                  <p id="key-client-opportunities-empty" class="muted" style="margin:0;" hidden>Nenhuma oportunidade vinculada ainda.</p>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </dialog>
+
+        <datalist id="country-options">
+          <option value="Brazil"></option>
+          <option value="Paraguay"></option>
+          <option value="Peru"></option>
+          <option value="Mexico"></option>
+          <option value="Colombia"></option>
+          <option value="United States"></option>
+          <option value="Argentina"></option>
+          <option value="Chile"></option>
+          <option value="Ecuador"></option>
+          <option value="Uruguay"></option>
+          <option value="Bolivia"></option>
+          <option value="Venezuela"></option>
+          <option value="Panama"></option>
+          <option value="Costa Rica"></option>
+          <option value="Dominican Republic"></option>
+          <option value="Guatemala"></option>
+          <option value="Spain"></option>
+          <option value="Portugal"></option>
+          <option value="Canada"></option>
+          <option value="United Kingdom"></option>
+          <option value="Italy"></option>
+          <option value="France"></option>
+          <option value="Germany"></option>
+          <option value="South Korea"></option>
+          <option value="China"></option>
+          <option value="Japan"></option>
+          <option value="United Arab Emirates"></option>
+        </datalist>
 
         <!-- MODAL: ADD / EDIT USER / PERMISSIONS -->
         <dialog id="user-modal" aria-labelledby="user-form-title">
@@ -1117,6 +1279,9 @@
     const clientModal = document.querySelector('#client-modal');
     const clientForm = document.querySelector('#client-form');
     const formNotice = document.querySelector('#form-notice');
+    const clientDetailsDialog = document.querySelector('#client-details-dialog');
+    const clientInteractionForm = document.querySelector('#client-interaction-form');
+    let activeClientDetail = null;
     const opportunityModal = document.querySelector('#opportunity-modal');
     const opportunityForm = document.querySelector('#opportunity-form');
     const catalogModal = document.querySelector('#catalog-modal');
@@ -1152,6 +1317,139 @@
       'VENDAS|GERENTE_COMERCIAL': 'Tudo do perfil Comercial + edição de propostas da equipe, aprovação de preço abaixo do piso e cadastro/edição do catálogo.',
       'ADM|ADMINISTRATIVO': 'Gestão completa de funcionários/permissões e configuração dos dados da Empresa Emitente (sem acesso à carteira comercial).'
     };
+
+    const countryAliases = {
+      br: 'BR', brasil: 'BR', brazil: 'BR',
+      py: 'PY', paraguai: 'PY', paraguay: 'PY',
+      pe: 'PE', peru: 'PE',
+      mx: 'MX', mexico: 'MX',
+      co: 'CO', colombia: 'CO',
+      us: 'US', usa: 'US', eua: 'US', 'united states': 'US', 'united states of america': 'US', 'estados unidos': 'US',
+      ar: 'AR', argentina: 'AR',
+      cl: 'CL', chile: 'CL',
+      ec: 'EC', equador: 'EC', ecuador: 'EC',
+      uy: 'UY', uruguai: 'UY', uruguay: 'UY',
+      bo: 'BO', bolivia: 'BO',
+      ve: 'VE', venezuela: 'VE',
+      pa: 'PA', panama: 'PA',
+      cr: 'CR', 'costa rica': 'CR',
+      do: 'DO', 'republica dominicana': 'DO', 'dominican republic': 'DO',
+      gt: 'GT', guatemala: 'GT',
+      es: 'ES', espanha: 'ES', spain: 'ES', espana: 'ES',
+      pt: 'PT', portugal: 'PT',
+      ca: 'CA', canada: 'CA',
+      gb: 'GB', uk: 'GB', 'united kingdom': 'GB', 'reino unido': 'GB', england: 'GB', inglaterra: 'GB',
+      it: 'IT', italia: 'IT', italy: 'IT',
+      fr: 'FR', franca: 'FR', france: 'FR',
+      de: 'DE', alemanha: 'DE', germany: 'DE',
+      kr: 'KR', 'coreia do sul': 'KR', 'south korea': 'KR', korea: 'KR',
+      cn: 'CN', china: 'CN',
+      jp: 'JP', japao: 'JP', japan: 'JP',
+      ae: 'AE', uae: 'AE', 'emirados arabes': 'AE', 'united arab emirates': 'AE', dubai: 'AE'
+    };
+
+    function resolveCountryCode(country) {
+      if (!country) return null;
+      const normalized = country.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return countryAliases[normalized] || null;
+    }
+
+    function svgNode(tag, attrs) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
+    }
+
+    function createFlagSvg(country) {
+      const code = resolveCountryCode(country);
+      if (!code) return null;
+      const svg = svgNode('svg', { viewBox: '0 0 18 12', class: 'flag-svg', 'aria-hidden': 'true' });
+      const r = (x, y, w, h, fill) => svg.append(svgNode('rect', { x, y, width: w, height: h, fill }));
+      const c = (cx, cy, rad, fill) => svg.append(svgNode('circle', { cx, cy, r: rad, fill }));
+      const p = (pts, fill) => svg.append(svgNode('polygon', { points: pts, fill }));
+
+      switch (code) {
+        case 'PE': r(0, 0, 6, 12, '#D91023'); r(6, 0, 6, 12, '#FFFFFF'); r(12, 0, 6, 12, '#D91023'); break;
+        case 'MX': r(0, 0, 6, 12, '#006847'); r(6, 0, 6, 12, '#FFFFFF'); r(12, 0, 6, 12, '#CE1126'); c(9, 6, 1.4, '#8C5A2B'); break;
+        case 'IT': r(0, 0, 6, 12, '#009246'); r(6, 0, 6, 12, '#FFFFFF'); r(12, 0, 6, 12, '#CE2B37'); break;
+        case 'FR': r(0, 0, 6, 12, '#002395'); r(6, 0, 6, 12, '#FFFFFF'); r(12, 0, 6, 12, '#ED2939'); break;
+        case 'GT': r(0, 0, 6, 12, '#4997D0'); r(6, 0, 6, 12, '#FFFFFF'); r(12, 0, 6, 12, '#4997D0'); c(9, 6, 1.2, '#7AA84F'); break;
+        case 'CA': r(0, 0, 4.5, 12, '#D80621'); r(4.5, 0, 9, 12, '#FFFFFF'); r(13.5, 0, 4.5, 12, '#D80621'); p('9,3.2 10.6,6 9,8.8 7.4,6', '#D80621'); break;
+        case 'PY': r(0, 0, 18, 4, '#D52B1E'); r(0, 4, 18, 4, '#FFFFFF'); r(0, 8, 18, 4, '#0038A8'); c(9, 6, 1.2, '#E5B82A'); break;
+        case 'AR': r(0, 0, 18, 4, '#74ACDF'); r(0, 4, 18, 4, '#FFFFFF'); r(0, 8, 18, 4, '#74ACDF'); c(9, 6, 1.2, '#F6B40E'); break;
+        case 'CO': r(0, 0, 18, 6, '#FCD116'); r(0, 6, 18, 3, '#003893'); r(0, 9, 18, 3, '#CE1126'); break;
+        case 'EC': r(0, 0, 18, 6, '#FFD100'); r(0, 6, 18, 3, '#0033A0'); r(0, 9, 18, 3, '#EF3340'); c(9, 6, 1.3, '#8B6528'); break;
+        case 'VE': r(0, 0, 18, 4, '#FFCC00'); r(0, 4, 18, 4, '#00247D'); r(0, 8, 18, 4, '#CF142B'); c(9, 6, 1, '#FFFFFF'); break;
+        case 'BO': r(0, 0, 18, 4, '#D52B1E'); r(0, 4, 18, 4, '#F9E300'); r(0, 8, 18, 4, '#007934'); break;
+        case 'DE': r(0, 0, 18, 4, '#111111'); r(0, 4, 18, 4, '#DD0000'); r(0, 8, 18, 4, '#FFCE00'); break;
+        case 'ES': r(0, 0, 18, 3, '#AA151B'); r(0, 3, 18, 6, '#F1BF00'); r(0, 9, 18, 3, '#AA151B'); break;
+        case 'BR': r(0, 0, 18, 12, '#009B3A'); p('9,1.4 16.4,6 9,10.6 1.6,6', '#FFDF00'); c(9, 6, 2.5, '#002776'); break;
+        case 'US':
+          r(0, 0, 18, 12, '#FFFFFF');
+          for (let y = 0; y < 12; y += 2) r(0, y, 18, 1, '#B22234');
+          r(0, 0, 8, 6.5, '#3C3B6E');
+          break;
+        case 'CL': r(0, 0, 18, 6, '#FFFFFF'); r(0, 6, 18, 6, '#D52B1E'); r(0, 0, 6, 6, '#0039A6'); c(3, 3, 1.1, '#FFFFFF'); break;
+        case 'UY':
+          r(0, 0, 18, 12, '#FFFFFF');
+          for (const y of [1.5, 4.5, 7.5, 10.5]) r(0, y, 18, 1.4, '#0038A8');
+          r(0, 0, 6, 6, '#FFFFFF'); c(3, 3, 1.5, '#FCD116');
+          break;
+        case 'PA': r(0, 0, 9, 6, '#FFFFFF'); r(9, 0, 9, 6, '#D21034'); r(0, 6, 9, 6, '#005293'); r(9, 6, 9, 6, '#FFFFFF'); c(4.5, 3, 1.1, '#005293'); c(13.5, 9, 1.1, '#D21034'); break;
+        case 'CR': r(0, 0, 18, 2, '#002B7F'); r(0, 2, 18, 2, '#FFFFFF'); r(0, 4, 18, 4, '#CE1126'); r(0, 8, 18, 2, '#FFFFFF'); r(0, 10, 18, 2, '#002B7F'); break;
+        case 'DO': r(0, 0, 18, 12, '#FFFFFF'); r(0, 0, 7.5, 4.8, '#002D62'); r(10.5, 0, 7.5, 4.8, '#CE1126'); r(0, 7.2, 7.5, 4.8, '#CE1126'); r(10.5, 7.2, 7.5, 4.8, '#002D62'); break;
+        case 'PT': r(0, 0, 7, 12, '#006600'); r(7, 0, 11, 12, '#FF0000'); c(7, 6, 2, '#FFCC00'); break;
+        case 'GB': r(0, 0, 18, 12, '#012169'); r(7.5, 0, 3, 12, '#FFFFFF'); r(0, 4.5, 18, 3, '#FFFFFF'); r(8.1, 0, 1.8, 12, '#C8102E'); r(0, 5.1, 18, 1.8, '#C8102E'); break;
+        case 'KR': r(0, 0, 18, 12, '#FFFFFF'); c(9, 6, 2.8, '#CD2E3A'); r(6.2, 6, 5.6, 2.8, '#0047A0'); break;
+        case 'CN': r(0, 0, 18, 12, '#DE2910'); c(4, 3.5, 1.5, '#FFDE00'); break;
+        case 'JP': r(0, 0, 18, 12, '#FFFFFF'); c(9, 6, 3.2, '#BC002D'); break;
+        case 'AE': r(0, 0, 5, 12, '#FF0000'); r(5, 0, 13, 4, '#00732F'); r(5, 4, 13, 4, '#FFFFFF'); r(5, 8, 13, 4, '#000000'); break;
+        default: return null;
+      }
+      return svg;
+    }
+
+    function createCountryDisplay(country) {
+      const wrap = document.createElement('span');
+      wrap.className = 'country-cell';
+      if (!country) {
+        wrap.textContent = '—';
+        return wrap;
+      }
+      const flag = createFlagSvg(country);
+      if (flag) wrap.append(flag);
+      const label = document.createElement('span');
+      label.textContent = country;
+      wrap.append(label);
+      return wrap;
+    }
+
+    function createChannelPill(channel) {
+      const pill = document.createElement('span');
+      const map = {
+        Phone: { label: 'CALL', cls: '' },
+        WhatsApp: { label: 'WHATSAPP', cls: 'ch-whatsapp' },
+        Email: { label: 'E-MAIL', cls: 'ch-email' },
+        Meeting: { label: 'REUNIÃO', cls: 'ch-meeting' },
+        LinkedIn: { label: 'LINKEDIN', cls: 'ch-linkedin' },
+        Other: { label: 'OUTROS', cls: 'ch-other' }
+      };
+      const entry = map[channel] || { label: channel || 'CONTATO', cls: 'ch-other' };
+      pill.className = `channel-pill ${entry.cls}`.trim();
+      pill.textContent = entry.label;
+      return pill;
+    }
+
+    function formatShortDate(isoDate) {
+      if (!isoDate) return '—';
+      const parts = String(isoDate).slice(0, 10).split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : isoDate;
+    }
+
+    function todayIsoLocal() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
 
     let csrfToken = '';
     let currentUser = null;
@@ -1547,8 +1845,12 @@
       top.append(code);
       if (opportunity.country) {
         const ctry = document.createElement('span');
-        ctry.className = 'card-stage-dot';
-        ctry.textContent = opportunity.country;
+        ctry.className = 'card-stage-dot country-cell';
+        const flag = createFlagSvg(opportunity.country);
+        if (flag) ctry.append(flag);
+        const text = document.createElement('span');
+        text.textContent = opportunity.country;
+        ctry.append(text);
         top.append(ctry);
       }
       return top;
@@ -2199,17 +2501,26 @@
       list.replaceChildren();
       for (const item of items) {
         const entry = document.createElement('li');
+        const headingRow = document.createElement('div');
+        headingRow.style.display = 'flex';
+        headingRow.style.alignItems = 'center';
+        headingRow.style.gap = '8px';
+        headingRow.style.flexWrap = 'wrap';
+        if (item.type === 'Interaction' && item.channel) {
+          headingRow.append(createChannelPill(item.channel));
+        }
         const heading = document.createElement('strong');
         const date = new Date(item.occurredAt).toLocaleString('pt-BR');
         heading.textContent = item.type === 'Interaction'
-          ? `Contato · ${item.channel} · ${date}`
+          ? `${date}`
           : item.type === 'ProposalSent'
             ? `Proposta enviada · ${item.channel || ''} · ${date}`
             : `${({ StageChanged: 'Etapa alterada', Paused: 'Oportunidade pausada', Resumed: 'Oportunidade retomada', Closed: 'Oportunidade encerrada', ProposalOutcome: 'Resultado comercial da proposta' })[item.type] || 'Evento'} · ${date}`;
+        headingRow.append(heading);
         const author = document.createElement('p');
         author.className = 'muted';
         author.textContent = `Por ${item.author}${item.stageAtMoment ? ` · Etapa: ${item.stageAtMoment}` : ''}`;
-        entry.append(heading, author);
+        entry.append(headingRow, author);
         if (item.fromStage || item.toStage) {
           const transition = document.createElement('p');
           transition.textContent = `${item.fromStage || 'Início'} → ${item.toStage || ''}`;
@@ -2405,7 +2716,7 @@
 
     function renderClients() {
       const term = document.querySelector('#search').value.trim().toLocaleLowerCase('pt-BR');
-      const filtered = clients.filter(client => [client.companyName, client.country || '', client.contactName, client.contactEmail, client.contactPhone || '']
+      const filtered = clients.filter(client => [client.companyName, client.country || '', client.contactName || '', client.contactEmail || '', client.contactPhone || '']
         .some(value => value.toLocaleLowerCase('pt-BR').includes(term)));
       rows.replaceChildren();
       for (const client of filtered) {
@@ -2421,7 +2732,9 @@
         const type = document.createElement('td');
         const typePill = document.createElement('span');
         typePill.className = 'badge type-pill';
-        typePill.textContent = ({ Clinic: 'Clínica', Pharmacy: 'Farmácia', Wholesaler: 'Wholesaler', Distributor: 'Distribuidor', Reseller: 'Revendedor' })[client.supplierType] || client.supplierType;
+        typePill.textContent = client.supplierType
+          ? (({ Clinic: 'Clínica', Pharmacy: 'Farmácia', Wholesaler: 'Wholesaler', Distributor: 'Distribuidor', Reseller: 'Revendedor' })[client.supplierType] || client.supplierType)
+          : 'Não definido';
         type.append(typePill);
 
         const status = document.createElement('td');
@@ -2431,16 +2744,19 @@
         status.append(badge);
 
         const country = document.createElement('td');
-        country.textContent = client.country || '—';
+        country.append(createCountryDisplay(client.country));
 
         const contact = document.createElement('td');
         const contactName = document.createElement('span');
         contactName.className = 'cell-title';
-        contactName.textContent = client.contactName;
-        const contactEmail = document.createElement('span');
-        contactEmail.className = 'cell-sub';
-        contactEmail.textContent = client.contactEmail;
-        contact.append(contactName, contactEmail);
+        contactName.textContent = client.contactName || '—';
+        contact.append(contactName);
+        if (client.contactEmail) {
+          const contactEmail = document.createElement('span');
+          contactEmail.className = 'cell-sub';
+          contactEmail.textContent = client.contactEmail;
+          contact.append(contactEmail);
+        }
 
         const phone = document.createElement('td');
         phone.textContent = client.contactPhone || '—';
@@ -2449,6 +2765,17 @@
         responsible.textContent = client.responsibleUserName;
 
         const actions = document.createElement('td');
+        const actionsWrap = document.createElement('div');
+        actionsWrap.style.display = 'flex';
+        actionsWrap.style.gap = '6px';
+        const logBtn = document.createElement('button');
+        logBtn.type = 'button';
+        logBtn.className = 'secondary btn-sm';
+        logBtn.textContent = 'Log';
+        logBtn.addEventListener('click', event => {
+          event.stopPropagation();
+          openClientDetails(client);
+        });
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'secondary btn-sm';
@@ -2457,13 +2784,93 @@
           event.stopPropagation();
           beginEdit(client);
         });
-        actions.append(edit);
+        actionsWrap.append(logBtn, edit);
+        actions.append(actionsWrap);
 
-        row.addEventListener('click', () => beginEdit(client));
+        row.addEventListener('click', () => openClientDetails(client));
         row.append(company, type, status, country, contact, phone, responsible, actions);
         rows.append(row);
       }
       empty.hidden = filtered.length > 0;
+    }
+
+    async function openClientDetails(client) {
+      activeClientDetail = client;
+      document.querySelector('#client-details-title').textContent = client.companyName;
+      const statusBadge = document.querySelector('#client-details-status');
+      statusBadge.className = client.status === 'Customer' ? 'badge customer' : 'badge lead';
+      statusBadge.textContent = client.status === 'Customer' ? 'Customer' : 'Lead';
+      const countryWrap = document.querySelector('#client-details-country');
+      countryWrap.replaceChildren(createCountryDisplay(client.country));
+      document.querySelector('#client-details-subtitle').textContent =
+        [client.contactName, client.contactPhone, client.contactEmail].filter(Boolean).join(' · ');
+
+      document.querySelector('#key-client-status').textContent = client.status === 'Customer' ? 'Customer' : 'Lead';
+      document.querySelector('#key-client-phone').textContent = client.contactPhone || '—';
+      document.querySelector('#key-client-contact').textContent = client.contactName || '—';
+      document.querySelector('#key-client-email').textContent = client.contactEmail || '—';
+      document.querySelector('#key-client-owner').textContent = client.responsibleUserName || '—';
+      document.querySelector('#key-client-last-contact').textContent = '—';
+
+      const oppList = document.querySelector('#key-client-opportunities');
+      const clientOpps = opportunities.filter(o => o.clientId === client.id);
+      oppList.replaceChildren();
+      for (const opp of clientOpps) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'key-opp-item';
+        const left = document.createElement('span');
+        left.textContent = opp.title;
+        const right = document.createElement('span');
+        right.className = 'badge lead';
+        right.textContent = opp.stage;
+        btn.append(left, right);
+        btn.addEventListener('click', () => {
+          clientDetailsDialog.close();
+          openOpportunityDetails(opp.id);
+        });
+        oppList.append(btn);
+      }
+      document.querySelector('#key-client-opportunities-empty').hidden = clientOpps.length > 0;
+
+      clientInteractionForm.reset();
+      clientInteractionForm.elements.namedItem('contactDate').value = todayIsoLocal();
+      document.querySelector('#client-details-notice').textContent = '';
+      clientDetailsDialog.showModal();
+      await loadClientInteractions(client.id);
+    }
+
+    async function loadClientInteractions(clientId) {
+      const feed = document.querySelector('#client-contact-feed');
+      const emptyMsg = document.querySelector('#client-contact-empty');
+      const notice = document.querySelector('#client-details-notice');
+      feed.replaceChildren();
+      const response = await fetch(`/api/clients/${clientId}/interactions`);
+      if (!response.ok) {
+        notice.textContent = 'Não foi possível carregar o histórico de contatos.';
+        return;
+      }
+      const items = await response.json();
+      if (activeClientDetail?.id !== clientId) return;
+      document.querySelector('#key-client-last-contact').textContent = items.length > 0
+        ? formatShortDate(items[0].contactDate)
+        : '—';
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.className = 'contact-feed-item';
+        const pill = createChannelPill(item.channel);
+        const body = document.createElement('div');
+        const meta = document.createElement('p');
+        meta.className = 'contact-feed-meta';
+        meta.textContent = `${formatShortDate(item.contactDate)} · ${item.author}`;
+        const notes = document.createElement('p');
+        notes.className = 'contact-feed-text';
+        notes.textContent = item.notes;
+        body.append(meta, notes);
+        li.append(pill, body);
+        feed.append(li);
+      }
+      emptyMsg.hidden = items.length > 0;
     }
 
     function openNewClientModal() {
@@ -2543,7 +2950,12 @@
       button.disabled = true;
       const data = new FormData(clientForm);
       const payload = Object.fromEntries(data.entries());
-      payload.instagramFollowers = Number(payload.instagramFollowers);
+      payload.instagramFollowers = payload.instagramFollowers === '' ? 0 : Number(payload.instagramFollowers);
+      for (const optionalKey of ['country', 'contactName', 'contactEmail', 'supplierType', 'website', 'instagram', 'taxId', 'billingAddress', 'shippingAddress']) {
+        if (typeof payload[optionalKey] === 'string' && !payload[optionalKey].trim()) {
+          payload[optionalKey] = null;
+        }
+      }
       payload.responsibleUserId = currentUser.isGlobalMaster
         ? clientForm.elements.namedItem('responsibleUserId').value
         : editingId ? editingResponsibleUserId : currentUser.id;
@@ -2790,6 +3202,56 @@
     document.querySelector('#dash-new-client').addEventListener('click', openNewClientModal);
     document.querySelector('#close-client-modal').addEventListener('click', () => { clientModal.close(); resetClientForm(); });
     document.querySelector('#cancel-edit').addEventListener('click', () => { clientModal.close(); resetClientForm(); });
+
+    document.querySelector('#close-client-details').addEventListener('click', () => clientDetailsDialog.close());
+    document.querySelector('#client-details-edit').addEventListener('click', () => {
+      if (!activeClientDetail) return;
+      const target = activeClientDetail;
+      clientDetailsDialog.close();
+      beginEdit(target);
+    });
+    document.querySelector('#client-details-new-opp').addEventListener('click', () => {
+      if (!activeClientDetail) return;
+      const clientId = activeClientDetail.id;
+      clientDetailsDialog.close();
+      opportunityForm.reset();
+      opportunityForm.elements.namedItem('clientId').value = clientId;
+      document.querySelector('#opportunity-form-notice').textContent = '';
+      opportunityModal.showModal();
+    });
+    clientInteractionForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!activeClientDetail) return;
+      const button = document.querySelector('#save-client-interaction');
+      const notice = document.querySelector('#client-details-notice');
+      button.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const data = new FormData(clientInteractionForm);
+        const payload = {
+          channel: String(data.get('channel') || 'Phone'),
+          contactDate: String(data.get('contactDate') || todayIsoLocal()),
+          notes: String(data.get('notes') || '')
+        };
+        const response = await fetch(`/api/clients/${activeClientDetail.id}/interactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível registrar o contato.');
+        clientInteractionForm.reset();
+        clientInteractionForm.elements.namedItem('contactDate').value = todayIsoLocal();
+        notice.textContent = 'Contato registrado no histórico.';
+        notice.classList.add('ok');
+        await loadClientInteractions(activeClientDetail.id);
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível registrar o contato.';
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     const openOppModal = () => {
       opportunityForm.reset();

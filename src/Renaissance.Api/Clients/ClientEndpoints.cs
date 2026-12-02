@@ -65,6 +65,43 @@ public static class ClientEndpoints
                 return Results.Conflict(new { error = "Não foi possível salvar o cliente e sua auditoria." });
             }
         });
+
+        clients.MapGet("/{id:guid}/interactions", async (
+            Guid id,
+            ClientService service,
+            ClaimsPrincipal actor,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var interactions = await service.ListInteractionsAsync(GetActorId(actor), id, cancellationToken);
+                return interactions is null ? Results.NotFound() : Results.Ok(interactions);
+            }
+            catch (ClientValidationException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
+        });
+
+        clients.MapPost("/{id:guid}/interactions", async (
+            Guid id,
+            ClientInteractionRequest request,
+            ClientService service,
+            ClaimsPrincipal actor,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var created = await service.RecordInteractionAsync(GetActorId(actor), id, request, cancellationToken);
+                return created is null
+                    ? Results.NotFound()
+                    : Results.Created($"/api/clients/{id}/interactions", created);
+            }
+            catch (ClientValidationException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
+        });
     }
 
     private static Guid GetActorId(ClaimsPrincipal actor)
