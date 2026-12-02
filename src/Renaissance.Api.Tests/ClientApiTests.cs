@@ -137,6 +137,36 @@ public sealed class ClientApiTests
     }
 
     [Fact]
+    public async Task Global_master_can_assign_self_as_responsible_while_regular_admin_is_rejected()
+    {
+        await using var factory = new ClientApiFactory();
+        var master = await factory.AddUserAsync(UserDepartments.Admin, UserProfiles.Administrator,
+            isGlobalMaster: true);
+        var regularAdmin = await factory.AddUserAsync(UserDepartments.Admin, UserProfiles.Administrator,
+            isGlobalMaster: false);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, master.Email, "Correct-password-2026");
+
+        using var assignRegularAdmin = AuthorizedRequest(HttpMethod.Post, "/api/clients", session,
+            ValidPayload(regularAdmin.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(assignRegularAdmin)).StatusCode);
+
+        using var assignSelf = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, ValidPayload(master.Id));
+        var clientRes = await client.SendAsync(assignSelf);
+        Assert.Equal(HttpStatusCode.Created, clientRes.StatusCode);
+        using var clientJson = JsonDocument.Parse(await clientRes.Content.ReadAsStringAsync());
+        var clientId = clientJson.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(master.Id, clientJson.RootElement.GetProperty("responsibleUserId").GetGuid());
+
+        using var createOpp = AuthorizedRequest(HttpMethod.Post, "/api/opportunities", session,
+            new { clientId, title = "Operação direta do master", destinationCountry = "Brazil" });
+        var oppRes = await client.SendAsync(createOpp);
+        Assert.Equal(HttpStatusCode.Created, oppRes.StatusCode);
+        using var oppJson = JsonDocument.Parse(await oppRes.Content.ReadAsStringAsync());
+        Assert.Equal(master.Id, oppJson.RootElement.GetProperty("responsibleUserId").GetGuid());
+    }
+
+    [Fact]
     public async Task Invalid_payload_and_missing_client_are_rejected_without_partial_writes()
     {
         await using var factory = new ClientApiFactory();

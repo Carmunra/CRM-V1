@@ -326,10 +326,11 @@ public sealed class OpportunityService(CrmDbContext db)
         }
 
         var validResponsible = await db.Users.AsNoTracking().AnyAsync(user =>
-            user.Id == responsibleUserId && user.IsActive && user.Department == UserDepartments.Sales,
+            user.Id == responsibleUserId && user.IsActive &&
+            (user.Department == UserDepartments.Sales || user.IsGlobalMaster),
             cancellationToken);
         if (!validResponsible)
-            throw new OpportunityValidationException("O responsável deve ser um usuário ativo de VENDAS.");
+            throw new OpportunityValidationException("O responsável deve ser um usuário ativo de VENDAS ou Master Global.");
 
         var now = DateTimeOffset.UtcNow;
         var opportunity = new Opportunity

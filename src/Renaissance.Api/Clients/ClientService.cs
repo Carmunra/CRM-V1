@@ -148,11 +148,11 @@ public sealed class ClientService(CrmDbContext db)
     private async Task EnsureActiveSalesUserAsync(Guid userId, string role, CancellationToken cancellationToken)
     {
         var valid = await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
-            user.Department == UserDepartments.Sales, cancellationToken);
+            (user.Department == UserDepartments.Sales || user.IsGlobalMaster), cancellationToken);
         if (!valid)
             throw new ClientValidationException(role == "actor"
                 ? "Usuário autenticado não é um membro ativo de VENDAS."
-                : "O responsável deve ser um usuário ativo de VENDAS.");
+                : "O responsável deve ser um usuário ativo de VENDAS ou Master Global.");
     }
 
     private async Task EnsureAuthorizedActorAsync(Guid actorId, CancellationToken cancellationToken)
