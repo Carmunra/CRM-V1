@@ -22,8 +22,7 @@ using Renaissance.Api.Opportunities;
 using Renaissance.Api.Proposals;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
+var connectionString = DatabaseConnectionString.Resolve(builder.Configuration);
 
 builder.Services.AddDbContext<CrmDbContext>(options =>
     options.UseNpgsql(connectionString, postgres =>
@@ -260,6 +259,39 @@ if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
         .CreateFirstAdminAsync(name, email, password);
     Console.WriteLine("Conta administrativa inicial criada.");
     return;
+}
+
+var autoMigrate = app.Configuration.GetValue<bool>("Database:AutoMigrate");
+var bootstrapName = app.Configuration["BootstrapAdmin:Name"];
+var bootstrapEmail = app.Configuration["BootstrapAdmin:Email"];
+var bootstrapPassword = app.Configuration["BootstrapAdmin:Password"];
+var hasEnvBootstrap = !string.IsNullOrWhiteSpace(bootstrapName) &&
+    !string.IsNullOrWhiteSpace(bootstrapEmail) &&
+    !string.IsNullOrWhiteSpace(bootstrapPassword);
+
+if (autoMigrate || hasEnvBootstrap)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+    if (autoMigrate && db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+
+    if (hasEnvBootstrap)
+    {
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<AdminBootstrapper>()
+                .CreateFirstAdminAsync(bootstrapName!, bootstrapEmail!, bootstrapPassword!);
+            app.Logger.LogInformation(
+                "Initial global master administrator created from BootstrapAdmin environment variables. Remove BootstrapAdmin__Password after verifying login.");
+        }
+        catch (UserAccountConflictException)
+        {
+            app.Logger.LogInformation("BootstrapAdmin skipped because at least one user already exists.");
+        }
+    }
 }
 
 app.MapFallbackToFile("index.html");

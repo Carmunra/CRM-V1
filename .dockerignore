@@ -1,0 +1,14 @@
+.git
+.gitignore
+.vs
+.vscode
+**/bin
+**/obj
+docs
+keel
+src/Renaissance.Api.Tests
+*.dump
+*.log
+docker-compose.yml
+README.md
+AGENTS.md
