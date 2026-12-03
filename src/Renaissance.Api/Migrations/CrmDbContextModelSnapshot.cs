@@ -172,6 +172,28 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("seguidores_atualizado_em");
 
+                    b.Property<string>("NextAction")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("proxima_acao");
+
+                    b.Property<DateOnly?>("NextContactDate")
+                        .HasColumnType("date")
+                        .HasColumnName("data_proximo_contato");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasDefaultValue("C")
+                        .HasColumnName("prioridade");
+
+                    b.Property<string>("ProductsWorked")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("produtos_trabalhados");
+
                     b.Property<Guid>("ResponsibleUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("vendedor_responsavel_id");
@@ -218,6 +240,8 @@ namespace Renaissance.Api.Migrations
 
                     b.ToTable("clientes", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_clientes_prioridade", "prioridade IN ('A', 'B', 'C', 'D', 'E')");
+
                             t.HasCheckConstraint("ck_clientes_seguidores_instagram_nonnegative", "seguidores_instagram >= 0");
 
                             t.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
@@ -544,6 +568,46 @@ namespace Renaissance.Api.Migrations
                             t.HasCheckConstraint("ck_oportunidade_etapas_closed_data", "acao <> 'Closed' OR (motivo_encerramento IS NOT NULL AND length(trim(motivo_encerramento)) > 0 AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
 
                             t.HasCheckConstraint("ck_oportunidade_etapas_paused_data", "acao <> 'Paused' OR (follow_up_date IS NOT NULL AND feedback IS NOT NULL AND length(trim(feedback)) > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.SalesReward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("descricao");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ativo");
+
+                    b.Property<int>("RequiredXp")
+                        .HasColumnType("integer")
+                        .HasColumnName("xp_necessario");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("recompensas_comerciais", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_recompensas_xp_positivo", "xp_necessario > 0");
                         });
                 });
 

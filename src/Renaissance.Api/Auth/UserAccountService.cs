@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
@@ -14,21 +15,38 @@ public sealed record UserSummary(Guid Id, string Name, string Email, string Depa
 public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> passwordHasher)
 {
     public const int MaxFailedLoginAttempts = 5;
+    public const int MinPasswordLength = 12;
+    public const int MaxPasswordLength = 128;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    private static readonly User DummyUser = new()
+    {
+        Name = "dummy",
+        Email = "dummy@invalid.local",
+        Department = UserDepartments.Sales,
+        Profile = UserProfiles.Commercial,
+        PasswordHash = string.Empty
+    };
+    private readonly string _dummyHash = passwordHasher.HashPassword(DummyUser, "Constant-Time-Dummy-Password-2026!");
 
     public async Task<User?> AuthenticateAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var normalizedEmail = NormalizeEmail(email);
-        var user = await db.Users
-            .SingleOrDefaultAsync(item => item.Email == normalizedEmail, cancellationToken);
-        if (user is null || !user.IsActive || !UserProfilePolicy.IsValidCombination(user.Department, user.Profile))
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 254 ||
+            string.IsNullOrEmpty(password) || password.Length > MaxPasswordLength)
         {
+            passwordHasher.VerifyHashedPassword(DummyUser, _dummyHash, "dummy-input");
             return null;
         }
 
+        var normalizedEmail = NormalizeEmail(email);
+        var user = await db.Users
+            .SingleOrDefaultAsync(item => item.Email == normalizedEmail, cancellationToken);
         var now = DateTimeOffset.UtcNow;
-        if (user.LockoutEnd is not null && user.LockoutEnd > now)
+        if (user is null || !user.IsActive || !UserProfilePolicy.IsValidCombination(user.Department, user.Profile) ||
+            (user.LockoutEnd is not null && user.LockoutEnd > now))
         {
+            // Constant-time mitigation against account enumeration via response timing.
+            passwordHasher.VerifyHashedPassword(DummyUser, _dummyHash, password);
             return null;
         }
 
@@ -114,12 +132,17 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
         return ToSummary(user);
     }
 
-    public async Task<UserSummary?> UpdateAsync(Guid actorId, Guid userId, UpdateUserRequest request, CancellationToken cancellationToken)
+    public async Task<UserSummary?> UpdateAsync(
+        Guid actorId,
+        bool actorIsGlobalMaster,
+        Guid userId,
+        UpdateUserRequest request,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 160 ||
-            string.IsNullOrWhiteSpace(request.Email) || request.Email.Trim().Length > 254 ||
+            !IsValidEmail(request.Email) ||
             !UserProfilePolicy.IsValidCombination(request.Department, request.Profile) ||
-            (request.Password is not null && request.Password.Length < 12))
+            (request.Password is not null && (request.Password.Length < MinPasswordLength || request.Password.Length > MaxPasswordLength)))
         {
             throw new UserAccountValidationException("Invalid user fields or department/profile combination.");
         }
@@ -128,6 +151,17 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
         if (user is null)
         {
             return null;
+        }
+
+        if (user.IsGlobalMaster && !actorIsGlobalMaster)
+        {
+            throw new UnauthorizedAccessException("Apenas um Master Global pode alterar outra conta Master Global.");
+        }
+
+        if (user.IsGlobalMaster && user.IsActive && !request.IsActive &&
+            await db.Users.CountAsync(item => item.Id != userId && item.IsActive && item.IsGlobalMaster, cancellationToken) == 0)
+        {
+            throw new UserAccountConflictException("The last active global master cannot be disabled.");
         }
 
         var email = NormalizeEmail(request.Email);
@@ -174,11 +208,26 @@ public sealed class UserAccountService(CrmDbContext db, IPasswordHasher<User> pa
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
+    private static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+        var trimmed = email.Trim();
+        if (trimmed.Length > 254) return false;
+        try
+        {
+            return string.Equals(new MailAddress(trimmed).Address, trimmed, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
     private static void ValidateUser(string name, string email, string password, string department, string profile)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 160 ||
-            string.IsNullOrWhiteSpace(email) || email.Trim().Length > 254 ||
-            string.IsNullOrWhiteSpace(password) || password.Length < 12 ||
+            !IsValidEmail(email) ||
+            string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength || password.Length > MaxPasswordLength ||
             !UserProfilePolicy.IsValidCombination(department, profile))
         {
             throw new UserAccountValidationException("Invalid user fields or department/profile combination.");

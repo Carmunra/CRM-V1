@@ -228,7 +228,22 @@
     .filter-strip .filter-actions { display: flex; gap: 8px; align-items: center; }
 
     /* Grouped Kanban Board */
-    .kanban-groups { display: flex; gap: 18px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
+    .priority-legend {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 10px 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--muted);
+    }
+    .priority-legend-title { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+    .priority-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .priority-bar { width: 3px; height: 13px; border-radius: 2px; display: inline-block; }
+    .priority-bar.p-A { background: #b83232; }
+    .priority-bar.p-B { background: #d07d2b; }
+    .priority-bar.p-C { background: #c49a2c; }
+    .priority-bar.p-D { background: #2f6b9a; }
+    .priority-bar.p-E { background: #7d8a82; }
+    .priority-legend-item strong { color: var(--ink); font-weight: 700; }
+
+    .kanban-groups { display: flex; flex-wrap: nowrap; gap: 18px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
     .stage-group { flex: 0 0 auto; }
     .stage-group-head {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -240,11 +255,12 @@
     .stage-group.proposal .stage-group-title { color: #9c7124; }
     .stage-group.closing .stage-group-title { color: var(--forest); }
     .stage-group-desc { font-size: 11.5px; color: var(--muted); margin: 0 0 12px; }
-    .stage-columns { display: flex; gap: 12px; align-items: flex-start; }
+    .stage-columns { display: flex; flex-wrap: nowrap; gap: 12px; align-items: flex-start; }
     .kanban-column {
-      width: 248px; min-width: 248px; background: var(--surface-soft);
+      width: 256px; min-width: 256px; background: var(--surface-soft);
       border: 1px solid var(--line); border-top: 3px solid var(--teal);
-      border-radius: 12px; padding: 12px; min-height: 220px; transition: background .15s, border-color .15s;
+      border-radius: 12px; padding: 12px; min-height: 240px; max-height: calc(100vh - 330px);
+      display: flex; flex-direction: column; transition: background .15s, border-color .15s;
     }
     .kanban-column.drag-over { background: #edf6f0; border-color: var(--forest); }
     .kanban-column.col-outreach { border-top-color: var(--purple); }
@@ -254,22 +270,63 @@
     .kanban-column.col-won { border-top-color: #1f7a4c; }
     .kanban-column.col-paused { border-top-color: var(--crimson); }
     .kanban-column.col-closed { border-top-color: #7b8880; }
-    .column-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .column-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0; }
     .column-head h3 {
       margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 1.1px;
       text-transform: uppercase; color: #36473c;
     }
     .column-count { font-size: 11.5px; font-weight: 700; color: var(--muted); }
-    .kanban-cards { display: grid; gap: 10px; }
-    .opportunity-card {
-      background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--forest);
-      border-radius: 10px; padding: 12px; box-shadow: 0 2px 8px rgba(17, 31, 22, .035);
-      display: grid; gap: 5px; cursor: grab; transition: transform .12s, box-shadow .12s;
+    .kanban-cards {
+      display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto; flex: 1; padding-right: 4px;
+      scrollbar-width: thin; scrollbar-color: #aeb8b0 transparent;
     }
+    .kanban-cards::-webkit-scrollbar { width: 6px; }
+    .kanban-cards::-webkit-scrollbar-track { background: transparent; }
+    .kanban-cards::-webkit-scrollbar-thumb { background: #bcc6be; border-radius: 999px; }
+    .kanban-cards::-webkit-scrollbar-thumb:hover { background: #8f9d92; }
+    .opportunity-card {
+      background: #fff; border: 1px solid var(--line); border-left: 4px solid #c49a2c;
+      border-radius: 10px; padding: 12px; box-shadow: 0 2px 8px rgba(17, 31, 22, .035);
+      display: grid; gap: 5px; cursor: grab; transition: transform .12s, box-shadow .12s; flex-shrink: 0;
+    }
+    .opportunity-card.prio-A { border-left-color: #b83232; }
+    .opportunity-card.prio-B { border-left-color: #d07d2b; }
+    .opportunity-card.prio-C { border-left-color: #c49a2c; }
+    .opportunity-card.prio-D { border-left-color: #2f6b9a; }
+    .opportunity-card.prio-E { border-left-color: #7d8a82; }
     .opportunity-card:hover { box-shadow: 0 6px 18px rgba(17, 31, 22, .08); transform: translateY(-1px); }
     .opportunity-card.dragging { opacity: .55; cursor: grabbing; }
     .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .card-code { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .6px; text-transform: uppercase; }
+    .priority-square {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 800; color: #fff;
+      background: #c49a2c; flex-shrink: 0;
+    }
+    .priority-square.prio-A { background: #b83232; }
+    .priority-square.prio-B { background: #d07d2b; }
+    .priority-square.prio-C { background: #c49a2c; }
+    .priority-square.prio-D { background: #2f6b9a; }
+    .priority-square.prio-E { background: #7d8a82; }
+    .card-value-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+    .card-value { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+    .followup-due-pill {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+      background: var(--crimson-soft); color: var(--crimson); border: 1px solid #f2c4c0;
+      font-size: 9.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+    }
+    .followup-next-text { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .followup-ok-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      background: #ebf7f0; color: #1b6b42; border: 1px solid #c5e6d3;
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+    }
+    .followup-today-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      background: #fef6e7; color: #a86512; border: 1px solid #f0d7a8;
+      font-size: 10px; font-weight: 800; text-transform: uppercase;
+    }
     .card-stage-dot {
       font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
       background: #eef4f0; color: var(--forest);
@@ -279,6 +336,61 @@
     .opportunity-card .muted { font-size: 11.5px; color: var(--muted); }
     .card-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; padding-top: 7px; border-top: 1px solid #f0f3ef; }
     .card-actions button { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+    /* Gamification & Rewards */
+    .journey-banner.clickable { cursor: pointer; transition: transform .12s, box-shadow .15s; }
+    .journey-banner.clickable:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(17, 45, 29, .18); }
+    .xp-hint { font-size: 11px; font-weight: 700; color: #1b6b42; margin: 0; }
+    .xp-rules-grid { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .xp-rule-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 16px; box-shadow: var(--shadow-sm); display: grid; gap: 4px;
+    }
+    .xp-rule-pts { font-size: 18px; font-weight: 800; color: var(--forest); }
+    .xp-rule-label { font-size: 12px; font-weight: 600; color: var(--ink); }
+    .xp-rule-count { font-size: 11px; color: var(--muted); }
+    .rewards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .reward-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px 18px; box-shadow: var(--shadow-sm); display: grid; gap: 10px;
+    }
+    .reward-card.unlocked { border-color: #9ed4b6; background: #f8fdf9; }
+    .reward-track { height: 7px; border-radius: 999px; background: #e8eee9; overflow: hidden; }
+    .reward-fill { height: 100%; border-radius: 999px; background: var(--forest); transition: width .3s ease; }
+    .reward-card.unlocked .reward-fill { background: var(--accent-mint); }
+    .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .achievement-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px; display: grid; gap: 5px; opacity: .58;
+    }
+    .achievement-card.unlocked { opacity: 1; border-color: #e4c992; background: #fdfaf2; }
+    .achievement-title { font-weight: 750; font-size: 13px; color: var(--ink); }
+    .achievement-desc { font-size: 11.5px; color: var(--muted); }
+    .action-card {
+      background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--teal);
+      border-radius: 12px; padding: 18px 20px; display: grid; gap: 14px;
+    }
+    .action-card-kicker {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--teal);
+      padding-bottom: 10px; border-bottom: 1px solid #eef1ed; margin: 0;
+    }
+    .client-proposals-list { display: grid; gap: 8px; }
+    .client-proposal-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft);
+    }
+    .transfer-box {
+      background: #fdf9f1; border: 1px solid #e7d5b0; border-radius: 10px;
+      padding: 12px; display: grid; gap: 9px;
+    }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600;
+      text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer;
+    }
+    .checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--forest); margin: 0; }
+    @media (max-width: 980px) {
+      .xp-rules-grid { grid-template-columns: repeat(2, 1fr); }
+    }
 
     /* Table Surface (Customers, Catalog, Users) */
     .table-card {
@@ -503,6 +615,15 @@
           <span class="nav-label">Dashboard</span>
           <span id="nav-pipeline-count" class="nav-pill">0</span>
         </button>
+        <button id="followups-tab" type="button" aria-controls="followups-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="nav-label">Follow-ups</span>
+          <span id="nav-followup-count" class="nav-pill alert" hidden>0</span>
+        </button>
+        <button id="gamification-tab" type="button" aria-controls="gamification-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span class="nav-label">Jornada &amp; Recompensas</span>
+        </button>
         <button id="clients-tab" type="button" aria-controls="workspace" aria-selected="false">
           <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span class="nav-label">Clientes</span>
@@ -553,21 +674,21 @@
             </div>
           </div>
 
-          <div class="journey-banner" aria-label="Resumo da operação comercial">
-            <div class="journey-badge" id="banner-won-badge">0</div>
+          <div id="dashboard-journey-banner" class="journey-banner clickable" role="button" tabindex="0" aria-label="Sua jornada de vendas e recompensas">
+            <div class="journey-badge" id="banner-level-badge">1</div>
             <div class="journey-copy">
-              <div class="journey-kicker">OPERAÇÃO COMERCIAL</div>
-              <div class="journey-title" id="banner-status-title">Carteira ativa em acompanhamento</div>
-              <div class="journey-sub" id="banner-status-sub">Cada contato registrado avança seu funil comercial.</div>
+              <div class="journey-kicker">SUA JORNADA DE VENDAS</div>
+              <div class="journey-title" id="banner-status-title">Prospector</div>
+              <div class="journey-sub" id="banner-status-sub">Cada contato registrado avança sua jornada e desbloqueia recompensas.</div>
             </div>
             <div class="journey-progress">
               <div class="journey-progress-meta">
-                <span id="banner-progress-left">0 oportunidades abertas</span>
-                <span id="banner-progress-right">0 ganhas</span>
+                <span id="banner-progress-left">0 XP</span>
+                <span id="banner-progress-right">Próximo nível</span>
               </div>
               <div class="progress-track"><div class="progress-fill" id="banner-progress-fill"></div></div>
             </div>
-            <div class="journey-stat" id="banner-clients-stat">0 clientes cadastrados</div>
+            <div class="journey-stat" id="banner-today-xp">⚡ 0 XP hoje ↗</div>
           </div>
 
           <div class="kpi-grid">
@@ -576,17 +697,20 @@
               <span class="kpi-value" id="kpi-open-deals">0</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Proposta / Negociação</span>
-              <span class="kpi-value" id="kpi-proposal-deals">0</span>
+              <span class="kpi-label">Valor em aberto (USD)</span>
+              <span class="kpi-value" id="kpi-open-value">$0,00</span>
             </div>
             <div class="kpi-card">
               <span class="kpi-label">Ganhas no funil</span>
               <span class="kpi-value" id="kpi-won-deals">0</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Follow-up / Pausadas</span>
-              <span class="kpi-value danger" id="kpi-paused-deals">0</span>
-              <button id="jump-to-paused" type="button" class="kpi-link" hidden>Filtrar pausadas →</button>
+              <span class="kpi-label">Follow-up pendente</span>
+              <span class="kpi-value danger" id="kpi-followup-due">0</span>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button id="jump-to-followups" type="button" class="kpi-link" hidden>Ver follow-ups →</button>
+                <button id="jump-to-paused" type="button" class="kpi-link" hidden>Pausadas →</button>
+              </div>
             </div>
           </div>
 
@@ -618,6 +742,15 @@
               <button id="refresh-opportunities" class="secondary" type="button">Atualizar</button>
             </div>
           </form>
+
+          <div class="priority-legend" aria-label="Legenda de prioridade">
+            <span class="priority-legend-title">Prioridade</span>
+            <span class="priority-legend-item"><span class="priority-bar p-A"></span><strong>A · Crítico</strong> — Conta grande ou retorno urgente</span>
+            <span class="priority-legend-item"><span class="priority-bar p-B"></span><strong>B · Alto</strong> — Bom volume, manter próximo</span>
+            <span class="priority-legend-item"><span class="priority-bar p-C"></span><strong>C · Médio</strong> — Prospecto padrão</span>
+            <span class="priority-legend-item"><span class="priority-bar p-D"></span><strong>D · Baixo</strong> — Pequeno volume</span>
+            <span class="priority-legend-item"><span class="priority-bar p-E"></span><strong>E · Frio</strong> — Sem movimento esperado</span>
+          </div>
 
           <p id="pipeline-notice" class="notice" role="status" aria-live="polite"></p>
           <p id="opportunity-empty" class="muted" hidden>Nenhuma oportunidade em Prospecção ainda. Clique em "+ Nova oportunidade" para começar.</p>
@@ -692,13 +825,158 @@
           </div>
         </section>
 
+        <!-- VIEW 1B: FOLLOW-UPS / AGENDA DE RETORNO -->
+        <section id="followups-workspace" aria-label="Agenda de follow-ups" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">FOLLOW-UP SCHEDULE</div>
+              <h1>Follow-ups</h1>
+              <p class="subtitle">Veja exatamente quando precisa voltar a fazer contato com cada cliente, ordenado por urgência.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-followups" class="secondary" type="button">Atualizar</button>
+              <button id="followups-new-client" type="button">+ Novo cliente</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Atrasados (urgentes)</span>
+              <span class="kpi-value danger" id="kpi-fu-overdue">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Para hoje</span>
+              <span class="kpi-value" id="kpi-fu-today">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Próximos 7 dias</span>
+              <span class="kpi-value" id="kpi-fu-week">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total agendados</span>
+              <span class="kpi-value" id="kpi-fu-total">0</span>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Prioridade</th>
+                    <th>Cliente</th>
+                    <th>País</th>
+                    <th>Status do retorno</th>
+                    <th>Próxima ação</th>
+                    <th>Responsável</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="followup-rows"></tbody>
+              </table>
+              <p id="followup-empty" class="empty-state" hidden>Nenhum follow-up agendado no momento. Abra um cliente para definir a data do próximo contato.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 1C: JORNADA & RECOMPENSAS (GAMIFICAÇÃO) -->
+        <section id="gamification-workspace" aria-label="Jornada de vendas e recompensas" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">SALES JOURNEY &amp; REWARDS</div>
+              <h1>Jornada &amp; Recompensas</h1>
+              <p class="subtitle">Acompanhe seu XP, nível, conquistas, ranking da equipe e metas de recompensas comerciais.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-gamification" class="secondary" type="button">Atualizar</button>
+              <button id="open-reward-modal" type="button" hidden>+ Nova recompensa</button>
+            </div>
+          </div>
+
+          <div class="journey-banner" aria-label="Resumo do seu nível">
+            <div class="journey-badge" id="gam-level-badge">1</div>
+            <div class="journey-copy">
+              <div class="journey-kicker">SEU NÍVEL ATUAL</div>
+              <div class="journey-title" id="gam-level-title">Prospector</div>
+              <div class="journey-sub" id="gam-level-sub">Continue registrando contatos, propostas e fechamentos para subir de nível.</div>
+            </div>
+            <div class="journey-progress">
+              <div class="journey-progress-meta">
+                <span id="gam-xp-total">0 XP</span>
+                <span id="gam-xp-next">Próximo nível</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="gam-progress-fill"></div></div>
+            </div>
+            <div class="journey-stat" id="gam-today-xp">⚡ 0 XP hoje</div>
+          </div>
+
+          <p id="gamification-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <h2 style="font-family:Georgia,serif;font-weight:400;font-size:20px;margin:6px 0 12px;">Como você ganha XP</h2>
+          <div class="xp-rules-grid">
+            <div class="xp-rule-card">
+              <span class="xp-rule-pts">+10 XP</span>
+              <span class="xp-rule-label">Contato registrado</span>
+              <span class="xp-rule-count" id="gam-count-contacts">0 contatos</span>
+            </div>
+            <div class="xp-rule-card">
+              <span class="xp-rule-pts">+25 XP</span>
+              <span class="xp-rule-label">Cliente cadastrado</span>
+              <span class="xp-rule-count" id="gam-count-clients">0 clientes</span>
+            </div>
+            <div class="xp-rule-card">
+              <span class="xp-rule-pts">+30 XP</span>
+              <span class="xp-rule-label">Avanço de etapa</span>
+              <span class="xp-rule-count" id="gam-count-moves">0 avanços</span>
+            </div>
+            <div class="xp-rule-card">
+              <span class="xp-rule-pts">+50 XP</span>
+              <span class="xp-rule-label">Proposta emitida (PDF)</span>
+              <span class="xp-rule-count" id="gam-count-proposals">0 versões</span>
+            </div>
+            <div class="xp-rule-card">
+              <span class="xp-rule-pts">+150 XP</span>
+              <span class="xp-rule-label">Venda ganha</span>
+              <span class="xp-rule-count" id="gam-count-wins">0 vendas</span>
+            </div>
+          </div>
+
+          <h2 style="font-family:Georgia,serif;font-weight:400;font-size:20px;margin:8px 0 12px;">Recompensas dos Vendedores</h2>
+          <div id="rewards-grid" class="rewards-grid"></div>
+          <p id="rewards-empty" class="panel muted" hidden>Nenhuma recompensa cadastrada ainda. O Gerente Comercial pode criar metas e prêmios por XP.</p>
+
+          <h2 style="font-family:Georgia,serif;font-weight:400;font-size:20px;margin:16px 0 12px;">Conquistas &amp; Medalhas</h2>
+          <div id="badges-grid" class="badges-grid"></div>
+
+          <h2 style="font-family:Georgia,serif;font-weight:400;font-size:20px;margin:16px 0 12px;">Ranking da Equipe</h2>
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Vendedor</th>
+                    <th>Nível</th>
+                    <th>Contatos</th>
+                    <th>Propostas</th>
+                    <th>Vendas Ganhas</th>
+                    <th>XP Total</th>
+                  </tr>
+                </thead>
+                <tbody id="leaderboard-rows"></tbody>
+              </table>
+              <p id="leaderboard-empty" class="empty-state" hidden>Nenhum vendedor ativo no ranking ainda.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- VIEW 2: CLIENTES (Screenshot 4) -->
         <section id="workspace" aria-label="Carteira de clientes" hidden>
           <div class="page-head">
             <div>
               <div class="eyebrow">ACCOUNTS</div>
               <h1 id="directory-title">Clientes</h1>
-              <p class="subtitle">Clique em uma empresa para editar os dados ou criar uma nova oportunidade.</p>
+              <p class="subtitle">Clique em uma empresa para abrir a ficha completa: próximo contato, produtos, histórico e propostas em um só lugar.</p>
             </div>
             <div class="page-actions">
               <button id="open-client-modal" class="secondary" type="button">+ Novo cliente</button>
@@ -726,7 +1004,7 @@
           </div>
 
           <div class="search-shell">
-            <input id="search" type="search" placeholder="Buscar empresa, país, contato, e-mail ou telefone..." aria-label="Buscar clientes">
+            <input id="search" type="search" placeholder="Buscar empresa, país, contato, produtos ou telefone..." aria-label="Buscar clientes">
           </div>
 
           <p id="directory-notice" class="notice" role="status" aria-live="polite"></p>
@@ -736,11 +1014,12 @@
               <table>
                 <thead>
                   <tr>
+                    <th>Prio</th>
                     <th>Empresa</th>
                     <th>Tipo</th>
                     <th>Status</th>
                     <th>País</th>
-                    <th>Contato</th>
+                    <th>Próximo contato</th>
                     <th>Telefone</th>
                     <th>Responsável</th>
                     <th></th>
@@ -903,7 +1182,18 @@
           <div class="modal-body">
             <form id="client-form" class="modal-form">
               <label>Empresa *<input name="companyName" required maxlength="200" placeholder="Ex.: Distribuidora Andina"></label>
-              <label>País (opcional)<input name="country" list="country-options" maxlength="100" placeholder="Ex.: Paraguay, Brazil, Colombia, United States"></label>
+              <div class="grid-two">
+                <label>País (opcional)<input name="country" list="country-options" maxlength="100" placeholder="Ex.: Paraguay, Brazil, Colombia"></label>
+                <label>Prioridade
+                  <select name="priority">
+                    <option value="A">A · Crítico (conta grande / urgente)</option>
+                    <option value="B">B · Alto (bom volume)</option>
+                    <option value="C" selected>C · Médio (prospecto padrão)</option>
+                    <option value="D">D · Baixo (pequeno volume)</option>
+                    <option value="E">E · Frio</option>
+                  </select>
+                </label>
+              </div>
               <div class="grid-two">
                 <label>Contato responsável (opcional)<input name="contactName" maxlength="160" placeholder="Ex.: María López"></label>
                 <label>Telefone *<input name="contactPhone" required maxlength="40" placeholder="+57 300 123 4567"></label>
@@ -919,8 +1209,21 @@
               </div>
               <label id="responsible-field" hidden>Vendedor responsável
                 <select name="responsibleUserId" required><option value="">Selecione um vendedor</option></select>
-                <span class="field-hint">Você pode atribuir a qualquer vendedor ativo ou ao Master Global.</span>
+                <span class="field-hint">Apenas o gerente comercial ou Master Global pode escolher/transferir o vendedor responsável.</span>
               </label>
+
+              <div class="form-box">
+                <p class="form-box-title">Follow-up &amp; produtos — opcional</p>
+                <div class="grid-two">
+                  <label>Data do próximo contato<input name="nextContactDate" type="date"></label>
+                  <label>Produtos que trabalham<input name="productsWorked" maxlength="1000" placeholder="Ex.: PDRN, BOTOX, BOTULAX, CELOSOME"></label>
+                </div>
+                <label>Próxima ação<input name="nextAction" maxlength="500" placeholder="Ex.: Enviar tabela atualizada e confirmar volume inicial"></label>
+                <label id="add-to-kanban-row" class="checkbox-row">
+                  <input type="checkbox" name="addToKanban" checked>
+                  <span>Adicionar automaticamente ao Kanban (Prospecção)</span>
+                </label>
+              </div>
 
               <div class="form-box">
                 <p class="form-box-title">Perfil da empresa — opcional</p>
@@ -952,6 +1255,26 @@
               <div class="form-actions">
                 <button id="cancel-edit" class="secondary" type="button">Cancelar</button>
                 <button id="save-client" type="submit">Cadastrar cliente</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: NEW REWARD (GAMIFICATION) -->
+        <dialog id="reward-modal" aria-labelledby="reward-modal-title">
+          <div class="modal-head">
+            <h2 id="reward-modal-title">Nova recompensa</h2>
+            <button type="button" class="modal-close" id="close-reward-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="reward-form" class="modal-form">
+              <label>Título do prêmio / recompensa<input name="title" required maxlength="160" placeholder="Ex.: Bônus $200 · Almoço Executivo · Day Off"></label>
+              <label>XP necessário para desbloquear<input name="requiredXp" type="number" min="10" step="10" required placeholder="Ex.: 500"></label>
+              <label>Descrição / Regras (opcional)<textarea name="description" rows="3" maxlength="500" placeholder="Ex.: Válido ao atingir a meta mensal de XP na carteira comercial."></textarea></label>
+              <p id="reward-form-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-reward-modal">Cancelar</button>
+                <button type="submit" id="save-reward">Criar recompensa</button>
               </div>
             </form>
           </div>
@@ -1002,11 +1325,12 @@
           </div>
         </dialog>
 
-        <!-- MODAL: ACCOUNT / CLIENT CONTACT HISTORY (Screenshot 2) -->
+        <!-- MODAL: UNIFIED CLIENT WORKSPACE (Contact History, Follow-up, Proposals, Priority & Transfer) -->
         <dialog id="client-details-dialog" class="wide" aria-labelledby="client-details-title">
           <div class="modal-head">
             <div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span id="client-details-priority" class="priority-square prio-C">C</span>
                 <h2 id="client-details-title">Cliente</h2>
                 <span id="client-details-status" class="badge lead">Lead</span>
                 <span id="client-details-country" class="country-cell muted"></span>
@@ -1015,53 +1339,115 @@
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button type="button" class="secondary btn-sm" id="client-details-edit">Editar cadastro</button>
-              <button type="button" class="btn-sm" id="client-details-new-opp">+ Nova oportunidade</button>
               <button type="button" class="modal-close" id="close-client-details" aria-label="Fechar">×</button>
             </div>
           </div>
           <div class="modal-body">
+            <div id="client-stage-bar" class="detail-section" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="key-row-label">Etapa no funil:</span>
+                <span id="client-stage-pill" class="badge lead">Sem etapa</span>
+              </div>
+              <div id="client-stage-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+
             <p id="client-details-notice" class="notice" role="status" aria-live="polite"></p>
             <div class="contact-split">
-              <section class="contact-history-card" aria-labelledby="client-contact-history-title">
-                <h3 id="client-contact-history-title" class="contact-history-kicker">Histórico de contatos</h3>
-                <form id="client-interaction-form" class="contact-log-box">
-                  <div class="grid-two">
-                    <label>Tipo / Canal
-                      <select name="channel" required>
-                        <option value="Phone">Call (Telefone)</option>
-                        <option value="WhatsApp">WhatsApp</option>
-                        <option value="Email">E-mail</option>
-                        <option value="Meeting">Reunião</option>
-                        <option value="LinkedIn">LinkedIn</option>
-                        <option value="Other">Outros</option>
-                      </select>
+              <div style="display:grid;gap:16px;">
+                <section class="contact-history-card" aria-labelledby="client-contact-history-title">
+                  <h3 id="client-contact-history-title" class="contact-history-kicker">Histórico de contatos &amp; conversa</h3>
+                  <form id="client-interaction-form" class="contact-log-box">
+                    <div class="grid-two">
+                      <label>Tipo / Canal
+                        <select name="channel" required>
+                          <option value="Phone">Call (Telefone)</option>
+                          <option value="WhatsApp">WhatsApp</option>
+                          <option value="Email">E-mail</option>
+                          <option value="Meeting">Reunião</option>
+                          <option value="LinkedIn">LinkedIn</option>
+                          <option value="Other">Outros</option>
+                        </select>
+                      </label>
+                      <label>Data do contato
+                        <input name="contactDate" type="date" required>
+                      </label>
+                    </div>
+                    <label>O que aconteceu
+                      <textarea name="notes" rows="3" maxlength="4000" required placeholder="Ex.: Enviada tabela de preços para Botulax 100U, pediu 200 unidades, retorno combinado..."></textarea>
                     </label>
-                    <label>Data do contato
-                      <input name="contactDate" type="date" required>
-                    </label>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                      <span class="xp-hint">+10 XP ao salvar</span>
+                      <button id="save-client-interaction" type="submit">Registrar contato</button>
+                    </div>
+                  </form>
+                  <ol id="client-contact-feed" class="contact-feed"></ol>
+                  <p id="client-contact-empty" class="muted" hidden>Nenhum contato registrado ainda para esta conta.</p>
+                </section>
+
+                <section class="action-card" aria-labelledby="client-followup-title">
+                  <h3 id="client-followup-title" class="action-card-kicker">Próxima ação &amp; data de retorno</h3>
+                  <form id="client-followup-form" class="modal-form">
+                    <div class="grid-two">
+                      <label>Próxima ação
+                        <input name="nextAction" maxlength="500" placeholder="Ex.: Retornar ligação para confirmar pedido inicial">
+                      </label>
+                      <label>Data do próximo contato
+                        <input name="nextContactDate" type="date">
+                      </label>
+                    </div>
+                    <div class="form-actions" style="margin-top:0;">
+                      <button id="save-client-followup" type="submit" class="btn-sm">Salvar próximo contato</button>
+                    </div>
+                  </form>
+                </section>
+
+                <section class="detail-section" aria-labelledby="client-proposals-title">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <h3 id="client-proposals-title">Propostas comerciais desta conta</h3>
+                    <button type="button" class="gold-btn btn-sm" id="client-build-proposal">+ Nova proposta</button>
                   </div>
-                  <label>O que aconteceu
-                    <textarea name="notes" rows="3" maxlength="4000" required placeholder="Ex.: Enviada tabela de preços, pediu 200 unidades, retorno combinado..."></textarea>
-                  </label>
-                  <div>
-                    <button id="save-client-interaction" type="submit">Registrar contato</button>
-                  </div>
-                </form>
-                <ol id="client-contact-feed" class="contact-feed"></ol>
-                <p id="client-contact-empty" class="muted" hidden>Nenhum contato registrado ainda para esta conta.</p>
-              </section>
+                  <p class="muted" style="margin:0;">Gere quantas propostas forem necessárias para este cliente sem precisar criar várias oportunidades.</p>
+                  <div id="client-proposals-list" class="client-proposals-list"></div>
+                  <p id="client-proposals-empty" class="muted" style="margin:0;" hidden>Nenhuma proposta criada ainda. Clique em "+ Nova proposta" para montar a primeira.</p>
+                </section>
+              </div>
 
               <aside class="key-updates-card" aria-label="Resumo da conta">
-                <h3 class="key-updates-kicker">Resumo da conta</h3>
+                <h3 class="key-updates-kicker">Resumo &amp; próximo passo</h3>
+                <div class="key-row"><span class="key-row-label">Etapa</span><span class="key-row-val" id="key-client-stage">—</span></div>
+                <div class="key-row"><span class="key-row-label">Valor propostas</span><span class="key-row-val" id="key-client-value">$0,00</span></div>
+                <div class="key-row"><span class="key-row-label">Próxima ação</span><span class="key-row-val" id="key-client-next-action">—</span></div>
+                <div class="key-row"><span class="key-row-label">Último contato</span><span class="key-row-val" id="key-client-last-contact">—</span></div>
+                <hr class="key-divider">
                 <div class="key-row"><span class="key-row-label">Status</span><span class="key-row-val" id="key-client-status">—</span></div>
                 <div class="key-row"><span class="key-row-label">Telefone</span><span class="key-row-val" id="key-client-phone">—</span></div>
                 <div class="key-row"><span class="key-row-label">Contato</span><span class="key-row-val" id="key-client-contact">—</span></div>
                 <div class="key-row"><span class="key-row-label">E-mail</span><span class="key-row-val" id="key-client-email">—</span></div>
                 <div class="key-row"><span class="key-row-label">Responsável</span><span class="key-row-val" id="key-client-owner">—</span></div>
-                <div class="key-row"><span class="key-row-label">Último contato</span><span class="key-row-val" id="key-client-last-contact">—</span></div>
                 <hr class="key-divider">
-                <div>
-                  <div class="key-row-label" style="margin-bottom:8px;">Oportunidades desta conta</div>
+                <form id="client-classification-form" style="display:grid;gap:10px;">
+                  <label>Prioridade da conta
+                    <select name="priority">
+                      <option value="A">A · Crítico</option>
+                      <option value="B">B · Alto</option>
+                      <option value="C">C · Médio</option>
+                      <option value="D">D · Baixo</option>
+                      <option value="E">E · Frio</option>
+                    </select>
+                  </label>
+                  <label>Produtos que trabalham
+                    <textarea name="productsWorked" rows="2" maxlength="1000" placeholder="Ex.: PDRN, BOTOX, BOTULAX, CELOSOME"></textarea>
+                  </label>
+                  <button type="submit" class="secondary btn-sm" id="save-client-classification">Salvar classificação</button>
+                </form>
+                <div id="client-transfer-box" class="transfer-box" hidden>
+                  <div class="key-row-label" style="color:#8c641e;">Transferir carteira (Gerente)</div>
+                  <select id="client-transfer-select" aria-label="Novo vendedor responsável"></select>
+                  <button type="button" class="gold-btn btn-sm" id="client-transfer-btn">Transferir para vendedor</button>
+                </div>
+                <hr class="key-divider">
+                <div id="key-client-opps-wrap">
+                  <div class="key-row-label" style="margin-bottom:8px;">Oportunidades vinculadas</div>
                   <div id="key-client-opportunities" class="key-opp-list"></div>
                   <p id="key-client-opportunities-empty" class="muted" style="margin:0;" hidden>Nenhuma oportunidade vinculada ainda.</p>
                 </div>
@@ -1183,17 +1569,23 @@
         <dialog id="opportunity-details-dialog" class="wide" aria-labelledby="opportunity-details-title">
           <div class="modal-head">
             <div>
-              <h2 id="opportunity-details-title">Detalhes da oportunidade</h2>
+              <h2 id="opportunity-details-title">Propostas &amp; Detalhes</h2>
               <p id="opportunity-details-summary" class="muted" style="margin:4px 0 0;"></p>
             </div>
-            <button id="close-opportunity-details" class="modal-close" type="button" aria-label="Fechar">×</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button id="open-client-from-opp" class="secondary btn-sm" type="button" hidden>← Ficha do cliente</button>
+              <button id="close-opportunity-details" class="modal-close" type="button" aria-label="Fechar">×</button>
+            </div>
           </div>
           <div class="modal-body">
             <p id="opportunity-details-notice" class="notice" role="status" aria-live="polite"></p>
 
             <section id="opportunity-proposals" class="detail-section" aria-labelledby="proposals-title" hidden>
-              <h3 id="proposals-title">Propostas comerciais</h3>
-              <label>Rascunho selecionado<select id="proposal-select"></select></label>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <h3 id="proposals-title">Propostas comerciais</h3>
+                <button type="button" class="gold-btn btn-sm" id="new-proposal-shortcut" hidden>+ Nova proposta</button>
+              </div>
+              <label>Proposta selecionada<select id="proposal-select"></select></label>
               <p id="proposal-approval-badge" class="badge master" hidden>Pendente de aprovação da gerência comercial</p>
               <p id="proposal-approval-details" class="muted" hidden></p>
               <form id="proposal-approval-form" class="modal-form" hidden>
@@ -1451,6 +1843,11 @@
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
+    const rewardModal = document.querySelector('#reward-modal');
+    const rewardForm = document.querySelector('#reward-form');
+    const clientFollowupForm = document.querySelector('#client-followup-form');
+    const clientClassificationForm = document.querySelector('#client-classification-form');
+
     let csrfToken = '';
     let currentUser = null;
     let editingId = null;
@@ -1461,10 +1858,68 @@
     let opportunities = [];
     let catalogProducts = [];
     let adminUsers = [];
+    let commercialSellers = [];
+    let gamificationSummary = null;
+    let activeClientPrimaryOpp = null;
+    let isDraggingCard = false;
     let proposalDrafts = [];
     let proposalOpportunity = null;
     let pipelinePage = 1;
     let pipelineTotalCount = 0;
+
+    const stageLabelMap = {
+      Prospecting: 'Prospecção',
+      Outreach: 'Abordagem',
+      Conversation: 'Conversa',
+      ProposalSent: 'Proposta Enviada',
+      Negotiation: 'Negociação',
+      Won: 'Fechado / Ganho',
+      Paused: 'Pausada',
+      Closed: 'Encerrada'
+    };
+
+    function createPriorityBadge(priority) {
+      const p = ['A', 'B', 'C', 'D', 'E'].includes(priority) ? priority : 'C';
+      const el = document.createElement('span');
+      el.className = `priority-square prio-${p}`;
+      el.textContent = p;
+      el.title = `Prioridade ${p}`;
+      return el;
+    }
+
+    function computeDaysDiffFromToday(isoDate) {
+      if (!isoDate) return null;
+      const today = new Date(`${todayIsoLocal()}T00:00:00`);
+      const target = new Date(`${String(isoDate).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(target.getTime())) return null;
+      return Math.round((target.getTime() - today.getTime()) / 86400000);
+    }
+
+    function createFollowUpStatusNode(isoDate) {
+      const diff = computeDaysDiffFromToday(isoDate);
+      if (diff === null) {
+        const span = document.createElement('span');
+        span.className = 'muted';
+        span.textContent = 'Sem data';
+        return span;
+      }
+      if (diff < 0) {
+        const pill = document.createElement('span');
+        pill.className = 'followup-due-pill';
+        pill.textContent = `Atrasado ${Math.abs(diff)}d (${formatShortDate(isoDate)})`;
+        return pill;
+      }
+      if (diff === 0) {
+        const pill = document.createElement('span');
+        pill.className = 'followup-today-pill';
+        pill.textContent = `Hoje (${formatShortDate(isoDate)})`;
+        return pill;
+      }
+      const pill = document.createElement('span');
+      pill.className = 'followup-ok-pill';
+      pill.textContent = `Em ${diff}d (${formatShortDate(isoDate)})`;
+      return pill;
+    }
 
     async function readCsrf() {
       const response = await fetch('/api/auth/csrf');
@@ -1528,6 +1983,8 @@
       const accessNotice = document.querySelector('#access-notice');
 
       document.querySelector('#pipeline-tab').hidden = !salesAccess;
+      document.querySelector('#followups-tab').hidden = !salesAccess;
+      document.querySelector('#gamification-tab').hidden = !salesAccess;
       document.querySelector('#clients-tab').hidden = !salesAccess;
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#company-tab').hidden = !adminAccess;
@@ -1554,6 +2011,7 @@
         await loadOpportunitySalesUsers();
         resetCatalogForm();
         await loadCatalog();
+        await loadGamificationSummary();
         await selectSalesView('pipeline');
       } else {
         await selectSalesView('users');
@@ -1677,15 +2135,16 @@
       const field = document.querySelector('#responsible-field');
       const select = clientForm.elements.namedItem('responsibleUserId');
       const saveButton = document.querySelector('#save-client');
-      const master = currentUser.isGlobalMaster;
-      field.hidden = !master;
-      select.required = master;
+      const manager = canManageCatalog();
+      field.hidden = !manager;
+      select.required = manager;
       select.disabled = false;
       saveButton.disabled = false;
       select.replaceChildren(new Option('Selecione um vendedor', ''));
-      if (!master) return;
+      commercialSellers = [];
+      if (!manager) return;
 
-      const response = await fetch('/api/admin/users');
+      const response = await fetch('/api/commercial/sellers');
       if (!response.ok) {
         select.disabled = true;
         saveButton.disabled = true;
@@ -1693,10 +2152,10 @@
         return;
       }
 
-      const users = await response.json();
-      const salesUsers = users.filter(user => user.isActive && (user.department === 'VENDAS' || user.isGlobalMaster));
+      const salesUsers = await response.json();
+      commercialSellers = salesUsers;
       for (const user of salesUsers) {
-        const suffix = user.isGlobalMaster ? ' (Master Global)' : '';
+        const suffix = user.isGlobalMaster ? ' (Master Global)' : (user.profile === 'GERENTE_COMERCIAL' ? ' (Gerente)' : '');
         select.add(new Option(`${user.name}${suffix}`, user.id));
       }
       if (salesUsers.length === 0) {
@@ -1711,20 +2170,17 @@
     async function loadOpportunitySalesUsers() {
       const field = document.querySelector('#opportunity-responsible-field');
       const select = opportunityForm.elements.namedItem('responsibleUserId');
-      field.hidden = !currentUser.isGlobalMaster;
+      const manager = canManageCatalog();
+      field.hidden = !manager;
       select.replaceChildren(new Option('Usar responsável do cliente', ''));
-      if (!currentUser.isGlobalMaster) return;
+      if (!manager) return;
 
-      const response = await fetch('/api/admin/users');
-      if (!response.ok) {
-        select.disabled = true;
-        document.querySelector('#opportunity-form-notice').textContent = 'Não foi possível carregar os responsáveis ativos.';
-        return;
-      }
+      const users = commercialSellers.length > 0
+        ? commercialSellers
+        : await fetch('/api/commercial/sellers').then(r => r.ok ? r.json() : []);
       select.disabled = false;
-      const users = await response.json();
-      for (const user of users.filter(user => user.isActive && (user.department === 'VENDAS' || user.isGlobalMaster))) {
-        const suffix = user.isGlobalMaster ? ' (Master Global)' : '';
+      for (const user of users) {
+        const suffix = user.isGlobalMaster ? ' (Master Global)' : (user.profile === 'GERENTE_COMERCIAL' ? ' (Gerente)' : '');
         select.add(new Option(`${user.name}${suffix}`, user.id));
       }
     }
@@ -1742,6 +2198,7 @@
       populatePipelineClients();
       updateDashboardMetrics();
       renderClients();
+      renderFollowUps();
     }
 
     function populateOpportunityClients() {
@@ -1760,22 +2217,69 @@
       select.value = selected;
     }
 
+    function computeFollowUpItems() {
+      const items = [];
+      const seenClients = new Set();
+      const oppByClient = new Map();
+      for (const opp of opportunities) {
+        if (!['Won', 'Closed'].includes(opp.stage)) {
+          if (!oppByClient.has(opp.clientId)) oppByClient.set(opp.clientId, opp);
+        }
+      }
+      for (const client of clients) {
+        const opp = oppByClient.get(client.id);
+        const date = client.nextContactDate || opp?.followUpDate || null;
+        if (!date) continue;
+        seenClients.add(client.id);
+        items.push({
+          client,
+          opportunity: opp || null,
+          date,
+          diff: computeDaysDiffFromToday(date),
+          priority: client.priority || 'C',
+          nextAction: client.nextAction || (opp?.stage === 'Paused' ? 'Retomar oportunidade pausada' : '')
+        });
+      }
+      for (const opp of opportunities) {
+        if (['Won', 'Closed'].includes(opp.stage) || seenClients.has(opp.clientId) || !opp.followUpDate) continue;
+        const client = clients.find(c => c.id === opp.clientId);
+        items.push({
+          client: client || { id: opp.clientId, companyName: opp.clientName, country: opp.country, responsibleUserName: opp.responsibleUserName, priority: opp.priority || 'C' },
+          opportunity: opp,
+          date: opp.followUpDate,
+          diff: computeDaysDiffFromToday(opp.followUpDate),
+          priority: opp.priority || 'C',
+          nextAction: opp.nextAction || opp.title
+        });
+      }
+      items.sort((a, b) => (a.diff ?? 9999) - (b.diff ?? 9999) || a.priority.localeCompare(b.priority));
+      return items;
+    }
+
     function updateDashboardMetrics() {
       const openStages = new Set(['Prospecting', 'Outreach', 'Conversation', 'ProposalSent', 'Negotiation']);
-      const openCount = opportunities.filter(o => openStages.has(o.stage)).length;
-      const proposalCount = opportunities.filter(o => o.stage === 'ProposalSent' || o.stage === 'Negotiation').length;
+      const openOpps = opportunities.filter(o => openStages.has(o.stage));
+      const openCount = openOpps.length;
+      const openValue = openOpps.reduce((sum, o) => sum + Number(o.proposalTotal || 0), 0);
       const wonCount = opportunities.filter(o => o.stage === 'Won').length;
       const pausedCount = opportunities.filter(o => o.stage === 'Paused').length;
       const leadsCount = clients.filter(c => c.status === 'Lead').length;
       const customersCount = clients.filter(c => c.status === 'Customer').length;
 
+      const followUpItems = computeFollowUpItems();
+      const dueFollowUps = followUpItems.filter(item => item.diff !== null && item.diff <= 0).length;
+
       document.querySelector('#kpi-open-deals').textContent = String(openCount);
-      document.querySelector('#kpi-proposal-deals').textContent = String(proposalCount);
+      document.querySelector('#kpi-open-value').textContent = proposalMoney.format(openValue);
       document.querySelector('#kpi-won-deals').textContent = String(wonCount);
-      document.querySelector('#kpi-paused-deals').textContent = String(pausedCount);
+      document.querySelector('#kpi-followup-due').textContent = String(dueFollowUps);
+      document.querySelector('#jump-to-followups').hidden = followUpItems.length === 0;
       document.querySelector('#jump-to-paused').hidden = pausedCount === 0;
 
       document.querySelector('#nav-pipeline-count').textContent = String(openCount);
+      const fuPill = document.querySelector('#nav-followup-count');
+      fuPill.textContent = String(dueFollowUps);
+      fuPill.hidden = dueFollowUps === 0;
       document.querySelector('#nav-clients-count').textContent = String(clients.length);
       document.querySelector('#nav-catalog-count').textContent = String(catalogProducts.length);
 
@@ -1784,16 +2288,246 @@
       document.querySelector('#kpi-clients-customers').textContent = String(customersCount);
       document.querySelector('#kpi-clients-opps').textContent = String(pipelineTotalCount);
 
-      const denom = Math.max(1, openCount + wonCount);
-      const pct = Math.min(100, Math.round((wonCount / denom) * 100));
-      document.querySelector('#banner-won-badge').textContent = String(wonCount);
-      document.querySelector('#banner-progress-left').textContent = `${openCount} oportunidade(s) aberta(s)`;
-      document.querySelector('#banner-progress-right').textContent = `${wonCount} ganha(s) (${pct}%)`;
+      renderJourneyBanner();
+    }
+
+    function renderJourneyBanner() {
+      const summary = gamificationSummary;
+      if (!summary) return;
+      const pct = Math.min(100, Math.max(0, Number(summary.progressPercent || 0)));
+      const remaining = Math.max(0, Number(summary.xpToNextLevel || 0));
+      const nextText = remaining > 0
+        ? `Faltam ${remaining.toLocaleString('pt-BR')} XP para o Nível ${summary.level + 1}`
+        : 'Nível máximo atingido!';
+
+      document.querySelector('#banner-level-badge').textContent = String(summary.level);
+      document.querySelector('#banner-status-title').textContent = summary.levelTitle;
+      document.querySelector('#banner-progress-left').textContent = `${summary.totalXp.toLocaleString('pt-BR')} XP`;
+      document.querySelector('#banner-progress-right').textContent = nextText;
       document.querySelector('#banner-progress-fill').style.width = `${pct}%`;
-      document.querySelector('#banner-clients-stat').textContent = `${clients.length} cliente(s) na carteira`;
-      document.querySelector('#banner-status-title').textContent = openCount > 0
-        ? `${openCount} negociação(ões) em andamento`
-        : 'Pronto para iniciar seu funil comercial';
+      document.querySelector('#banner-today-xp').textContent = `⚡ +${summary.todayXp.toLocaleString('pt-BR')} XP hoje ↗`;
+    }
+
+    async function loadGamificationSummary() {
+      const response = await fetch('/api/gamification/summary');
+      if (!response.ok) return;
+      gamificationSummary = await response.json();
+      renderJourneyBanner();
+      renderGamification();
+    }
+
+    function renderGamification() {
+      const summary = gamificationSummary;
+      if (!summary) return;
+      document.querySelector('#open-reward-modal').hidden = !canManageCatalog();
+
+      const pct = Math.min(100, Math.max(0, Number(summary.progressPercent || 0)));
+      const remaining = Math.max(0, Number(summary.xpToNextLevel || 0));
+
+      document.querySelector('#gam-level-badge').textContent = String(summary.level);
+      document.querySelector('#gam-level-title').textContent = summary.levelTitle;
+      document.querySelector('#gam-xp-total').textContent = `${summary.totalXp.toLocaleString('pt-BR')} XP`;
+      document.querySelector('#gam-xp-next').textContent = remaining > 0
+        ? `Faltam ${remaining.toLocaleString('pt-BR')} XP para o Nível ${summary.level + 1}`
+        : 'Nível máximo atingido!';
+      document.querySelector('#gam-progress-fill').style.width = `${pct}%`;
+      document.querySelector('#gam-today-xp').textContent = `⚡ +${summary.todayXp.toLocaleString('pt-BR')} XP hoje`;
+
+      document.querySelector('#gam-count-contacts').textContent = `${summary.contactsLogged} contato(s)`;
+      document.querySelector('#gam-count-clients').textContent = `${summary.clientsOwned} cliente(s)`;
+      document.querySelector('#gam-count-moves').textContent = `${summary.stageMoves} avanço(s)`;
+      document.querySelector('#gam-count-proposals').textContent = `${summary.proposalsIssued} versão(ões)`;
+      document.querySelector('#gam-count-wins').textContent = `${summary.dealsWon} venda(s)`;
+
+      const rewardsGrid = document.querySelector('#rewards-grid');
+      rewardsGrid.replaceChildren();
+      const canManageRewards = canManageCatalog();
+      for (const reward of summary.rewards || []) {
+        const card = document.createElement('article');
+        card.className = reward.unlocked ? 'reward-card unlocked' : 'reward-card';
+
+        const top = document.createElement('div');
+        top.style.display = 'flex';
+        top.style.justifyContent = 'space-between';
+        top.style.alignItems = 'center';
+        top.style.gap = '8px';
+
+        const title = document.createElement('strong');
+        title.style.fontSize = '14px';
+        title.textContent = reward.title;
+
+        const pill = document.createElement('span');
+        pill.className = reward.unlocked ? 'badge active' : 'badge master';
+        pill.textContent = reward.unlocked ? 'Desbloqueada' : `${reward.requiredXp.toLocaleString('pt-BR')} XP`;
+        top.append(title, pill);
+
+        const desc = document.createElement('p');
+        desc.className = 'muted';
+        desc.style.margin = '0';
+        desc.textContent = reward.description || `Alcance ${reward.requiredXp.toLocaleString('pt-BR')} XP para conquistar esta recompensa.`;
+
+        const rewardPct = Math.min(100, Math.round((summary.totalXp / Math.max(1, reward.requiredXp)) * 100));
+        const track = document.createElement('div');
+        track.className = 'reward-track';
+        const fill = document.createElement('div');
+        fill.className = 'reward-fill';
+        fill.style.width = `${rewardPct}%`;
+        track.append(fill);
+
+        const foot = document.createElement('div');
+        foot.style.display = 'flex';
+        foot.style.justifyContent = 'space-between';
+        foot.style.alignItems = 'center';
+        const progressLabel = document.createElement('span');
+        progressLabel.className = 'muted';
+        progressLabel.textContent = reward.unlocked
+          ? 'Meta alcançada!'
+          : `Faltam ${Math.max(0, reward.requiredXp - summary.totalXp).toLocaleString('pt-BR')} XP (${rewardPct}%)`;
+        foot.append(progressLabel);
+
+        if (canManageRewards) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-ghost btn-sm';
+          delBtn.textContent = 'Remover';
+          delBtn.addEventListener('click', () => deleteReward(reward.id, delBtn));
+          foot.append(delBtn);
+        }
+
+        card.append(top, desc, track, foot);
+        rewardsGrid.append(card);
+      }
+      document.querySelector('#rewards-empty').hidden = (summary.rewards || []).length > 0;
+
+      const badgesGrid = document.querySelector('#badges-grid');
+      badgesGrid.replaceChildren();
+      for (const badge of summary.badges || []) {
+        const card = document.createElement('div');
+        card.className = badge.unlocked ? 'achievement-card unlocked' : 'achievement-card';
+        const head = document.createElement('div');
+        head.style.display = 'flex';
+        head.style.justifyContent = 'space-between';
+        head.style.alignItems = 'center';
+        const t = document.createElement('span');
+        t.className = 'achievement-title';
+        t.textContent = badge.title;
+        const st = document.createElement('span');
+        st.className = badge.unlocked ? 'badge master' : 'badge inactive';
+        st.textContent = badge.unlocked ? 'Conquistada' : 'Bloqueada';
+        head.append(t, st);
+        const d = document.createElement('span');
+        d.className = 'achievement-desc';
+        d.textContent = badge.description;
+        card.append(head, d);
+        badgesGrid.append(card);
+      }
+
+      const lbRows = document.querySelector('#leaderboard-rows');
+      lbRows.replaceChildren();
+      const lbList = summary.leaderboard || [];
+      for (let idx = 0; idx < lbList.length; idx++) {
+        const entry = lbList[idx];
+        const tr = document.createElement('tr');
+        if (entry.isCurrentUser || entry.userId === currentUser?.id) tr.style.background = '#f2f9f5';
+        const rankTd = document.createElement('td');
+        rankTd.textContent = `#${idx + 1}`;
+        rankTd.style.fontWeight = '800';
+        const nameTd = document.createElement('td');
+        const nameEl = document.createElement('span');
+        nameEl.className = 'cell-title';
+        nameEl.textContent = (entry.name || 'Vendedor') + ((entry.isCurrentUser || entry.userId === currentUser?.id) ? ' (Você)' : '');
+        nameTd.append(nameEl);
+        const levelTd = document.createElement('td');
+        const lvlBadge = document.createElement('span');
+        lvlBadge.className = 'badge lead';
+        lvlBadge.textContent = `Nv. ${entry.level} · ${entry.levelTitle}`;
+        levelTd.append(lvlBadge);
+        const cTd = document.createElement('td'); cTd.textContent = String(entry.contactsLogged);
+        const pTd = document.createElement('td'); pTd.textContent = String(entry.proposalsIssued);
+        const wTd = document.createElement('td'); wTd.textContent = String(entry.dealsWon);
+        const xpTd = document.createElement('td');
+        xpTd.style.fontWeight = '800';
+        xpTd.style.color = 'var(--forest)';
+        xpTd.textContent = `${entry.totalXp.toLocaleString('pt-BR')} XP`;
+        tr.append(rankTd, nameTd, levelTd, cTd, pTd, wTd, xpTd);
+        lbRows.append(tr);
+      }
+      document.querySelector('#leaderboard-empty').hidden = (summary.leaderboard || []).length > 0;
+    }
+
+    async function deleteReward(id, btn) {
+      btn.disabled = true;
+      const notice = document.querySelector('#gamification-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch(`/api/gamification/rewards/${id}`, {
+          method: 'DELETE',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        if (!response.ok) throw new Error('Não foi possível remover a recompensa.');
+        notice.textContent = 'Recompensa removida.';
+        notice.classList.add('ok');
+        await loadGamificationSummary();
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível remover a recompensa.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderFollowUps() {
+      const items = computeFollowUpItems();
+      const overdue = items.filter(i => i.diff !== null && i.diff < 0).length;
+      const today = items.filter(i => i.diff === 0).length;
+      const week = items.filter(i => i.diff !== null && i.diff > 0 && i.diff <= 7).length;
+
+      document.querySelector('#kpi-fu-overdue').textContent = String(overdue);
+      document.querySelector('#kpi-fu-today').textContent = String(today);
+      document.querySelector('#kpi-fu-week').textContent = String(week);
+      document.querySelector('#kpi-fu-total').textContent = String(items.length);
+
+      const tbody = document.querySelector('#followup-rows');
+      tbody.replaceChildren();
+      for (const item of items) {
+        const tr = document.createElement('tr');
+        tr.className = 'clickable-row';
+        const prioTd = document.createElement('td');
+        prioTd.append(createPriorityBadge(item.priority));
+        const compTd = document.createElement('td');
+        const name = document.createElement('span');
+        name.className = 'cell-title';
+        name.textContent = item.client.companyName;
+        compTd.append(name);
+        if (item.opportunity) {
+          const sub = document.createElement('span');
+          sub.className = 'cell-sub';
+          sub.textContent = stageLabelMap[item.opportunity.stage] || item.opportunity.stage;
+          compTd.append(sub);
+        }
+        const countryTd = document.createElement('td');
+        countryTd.append(createCountryDisplay(item.client.country));
+        const statusTd = document.createElement('td');
+        statusTd.append(createFollowUpStatusNode(item.date));
+        const actionTd = document.createElement('td');
+        actionTd.textContent = item.nextAction || '—';
+        const ownerTd = document.createElement('td');
+        ownerTd.textContent = item.client.responsibleUserName || '—';
+        const btnTd = document.createElement('td');
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'secondary btn-sm';
+        openBtn.textContent = 'Abrir cliente';
+        openBtn.addEventListener('click', event => {
+          event.stopPropagation();
+          openClientDetailsById(item.client.id);
+        });
+        btnTd.append(openBtn);
+        tr.addEventListener('click', () => openClientDetailsById(item.client.id));
+        tr.append(prioTd, compTd, countryTd, statusTd, actionTd, ownerTd, btnTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#followup-empty').hidden = items.length > 0;
     }
 
     async function loadOpportunities() {
@@ -1825,6 +2559,7 @@
       document.querySelector('#next-pipeline-page').disabled = pipelinePage >= pageCount;
       updateDashboardMetrics();
       renderOpportunities();
+      renderFollowUps();
     }
 
     const pipelineStages = [
@@ -1836,24 +2571,97 @@
       { key: 'Won', cardId: 'won-cards', countId: 'won-count', label: 'Fechado/Ganho' }
     ];
 
-    function buildDealCardHeader(opportunity) {
+    function buildDealCard(opportunity, options = {}) {
+      const priority = ['A', 'B', 'C', 'D', 'E'].includes(opportunity.priority) ? opportunity.priority : 'C';
+      const card = document.createElement('article');
+      card.className = `opportunity-card prio-${priority}`;
+      if (options.borderColor) card.style.borderLeftColor = options.borderColor;
+      card.style.cursor = 'pointer';
+      card.dataset.opportunityId = opportunity.id;
+      card.dataset.clientId = opportunity.clientId;
+      card.dataset.stage = opportunity.stage;
+
+      if (options.draggable) {
+        card.draggable = true;
+        card.addEventListener('dragstart', event => {
+          isDraggingCard = true;
+          card.classList.add('dragging');
+          event.dataTransfer.setData('text/plain', opportunity.id);
+          event.dataTransfer.effectAllowed = 'move';
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('dragging');
+          setTimeout(() => { isDraggingCard = false; }, 60);
+        });
+      }
+
       const top = document.createElement('div');
       top.className = 'card-top';
       const code = document.createElement('span');
       code.className = 'card-code';
       code.textContent = `RB-${opportunity.id.slice(0, 6).toUpperCase()}`;
-      top.append(code);
+      top.append(code, createPriorityBadge(priority));
+
+      const company = document.createElement('h4');
+      company.textContent = opportunity.clientName;
+
+      card.append(top, company);
+
       if (opportunity.country) {
-        const ctry = document.createElement('span');
-        ctry.className = 'card-stage-dot country-cell';
-        const flag = createFlagSvg(opportunity.country);
-        if (flag) ctry.append(flag);
-        const text = document.createElement('span');
-        text.textContent = opportunity.country;
-        ctry.append(text);
-        top.append(ctry);
+        const ctry = createCountryDisplay(opportunity.country);
+        ctry.className = 'country-cell muted';
+        card.append(ctry);
       }
-      return top;
+
+      const valueRow = document.createElement('div');
+      valueRow.className = 'card-value-row';
+      const val = document.createElement('span');
+      val.className = 'card-value';
+      val.textContent = proposalMoney.format(Number(opportunity.proposalTotal || 0));
+      valueRow.append(val);
+
+      if (!['Won', 'Closed'].includes(opportunity.stage) && opportunity.followUpDate) {
+        const diff = computeDaysDiffFromToday(opportunity.followUpDate);
+        if (diff !== null && diff <= 0) {
+          const duePill = document.createElement('span');
+          duePill.className = 'followup-due-pill';
+          duePill.textContent = 'Follow-up vencido';
+          valueRow.append(duePill);
+        }
+      }
+      card.append(valueRow);
+
+      if (opportunity.stage === 'Closed') {
+        const reason = document.createElement('p');
+        reason.className = 'muted';
+        reason.textContent = `Motivo: ${opportunity.closedReason || 'não informado'}`;
+        card.append(reason);
+      } else if (opportunity.followUpDate) {
+        const diff = computeDaysDiffFromToday(opportunity.followUpDate);
+        if (diff === null || diff > 0) {
+          const next = document.createElement('p');
+          next.className = 'followup-next-text';
+          next.textContent = `Próx.: ${formatShortDate(opportunity.followUpDate)}`;
+          card.append(next);
+        }
+      }
+
+      if (opportunity.nextAction) {
+        const actionLine = document.createElement('p');
+        actionLine.className = 'muted';
+        actionLine.style.overflow = 'hidden';
+        actionLine.style.textOverflow = 'ellipsis';
+        actionLine.style.whiteSpace = 'nowrap';
+        actionLine.textContent = opportunity.nextAction;
+        card.append(actionLine);
+      }
+
+      card.addEventListener('click', () => {
+        if (isDraggingCard) return;
+        openClientDetailsById(opportunity.clientId, opportunity);
+      });
+
+      return card;
     }
 
     function renderOpportunities() {
@@ -1863,65 +2671,10 @@
         const cards = document.querySelector(`#${stage.cardId}`);
         cards.replaceChildren();
         for (const opportunity of stageOpportunities) {
-          const card = document.createElement('article');
-          card.className = 'opportunity-card';
-          card.draggable = stage.key !== 'Won';
-          card.dataset.opportunityId = opportunity.id;
-          card.dataset.stage = opportunity.stage;
-          if (card.draggable) {
-            card.addEventListener('dragstart', event => {
-              card.classList.add('dragging');
-              event.dataTransfer.setData('text/plain', opportunity.id);
-              event.dataTransfer.effectAllowed = 'move';
-            });
-            card.addEventListener('dragend', () => card.classList.remove('dragging'));
-          }
-
-          const company = document.createElement('h4');
-          company.textContent = opportunity.clientName;
-          const title = document.createElement('p');
-          title.textContent = opportunity.title;
-          const responsible = document.createElement('p');
-          responsible.className = 'muted';
-          responsible.textContent = `Responsável: ${opportunity.responsibleUserName}`;
-          card.append(buildDealCardHeader(opportunity), company, title, responsible);
-
-          const actions = document.createElement('div');
-          actions.className = 'card-actions';
-          const detailsButton = document.createElement('button');
-          detailsButton.type = 'button';
-          detailsButton.className = 'secondary';
-          detailsButton.textContent = 'Proposta / Histórico';
-          detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
-          actions.append(detailsButton);
-
-          const nextStage = pipelineStages[index + 1];
-          if (nextStage) {
-            const moveButton = document.createElement('button');
-            moveButton.type = 'button';
-            moveButton.textContent = `→ ${nextStage.label}`;
-            moveButton.addEventListener('click', () => moveOpportunity(opportunity.id, nextStage.key, moveButton));
-            actions.append(moveButton);
-          }
-          if (stage.key !== 'Won') {
-            const pauseButton = document.createElement('button');
-            pauseButton.type = 'button';
-            pauseButton.className = 'secondary';
-            pauseButton.textContent = 'Pausar';
-            pauseButton.addEventListener('click', () => openPauseDialog(opportunity.id));
-            actions.append(pauseButton);
-
-            const closeButton = document.createElement('button');
-            closeButton.type = 'button';
-            closeButton.className = 'secondary';
-            closeButton.textContent = 'Encerrar';
-            closeButton.addEventListener('click', () => openCloseDialog(opportunity.id));
-            actions.append(closeButton);
-          }
-          card.append(actions);
-          cards.append(card);
+          cards.append(buildDealCard(opportunity, { draggable: stage.key !== 'Won' }));
         }
-        document.querySelector(`#${stage.countId}`).textContent = String(stageOpportunities.length);
+        const stageTotal = stageOpportunities.reduce((s, o) => s + Number(o.proposalTotal || 0), 0);
+        document.querySelector(`#${stage.countId}`).textContent = `${stageOpportunities.length} · ${proposalMoney.format(stageTotal)}`;
       }
       const hasProspecting = opportunities.some(opportunity => opportunity.stage === 'Prospecting');
       document.querySelector('#opportunity-empty').hidden = hasProspecting || opportunities.length > 0;
@@ -1930,35 +2683,7 @@
       const paused = opportunities.filter(opportunity => opportunity.stage === 'Paused');
       pausedCards.replaceChildren();
       for (const opportunity of paused) {
-        const card = document.createElement('article');
-        card.className = 'opportunity-card';
-        card.style.borderLeftColor = '#b83232';
-        const company = document.createElement('h4');
-        company.textContent = opportunity.clientName;
-        const title = document.createElement('p');
-        title.textContent = opportunity.title;
-        const followUp = document.createElement('p');
-        followUp.className = 'muted';
-        followUp.textContent = `Follow-up: ${opportunity.followUpDate || 'não informado'}`;
-        const actions = document.createElement('div');
-        actions.className = 'card-actions';
-        const detailsButton = document.createElement('button');
-        detailsButton.type = 'button';
-        detailsButton.className = 'secondary';
-        detailsButton.textContent = 'Histórico';
-        detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
-        const resume = document.createElement('button');
-        resume.type = 'button';
-        resume.textContent = 'Retomar';
-        resume.addEventListener('click', () => resumeOpportunity(opportunity.id, resume));
-        const closeButton = document.createElement('button');
-        closeButton.type = 'button';
-        closeButton.className = 'secondary';
-        closeButton.textContent = 'Encerrar';
-        closeButton.addEventListener('click', () => openCloseDialog(opportunity.id));
-        actions.append(detailsButton, resume, closeButton);
-        card.append(buildDealCardHeader(opportunity), company, title, followUp, actions);
-        pausedCards.append(card);
+        pausedCards.append(buildDealCard(opportunity, { draggable: false, borderColor: '#b83232' }));
       }
       document.querySelector('#paused-count').textContent = String(paused.length);
 
@@ -1966,26 +2691,7 @@
       const closed = opportunities.filter(opportunity => opportunity.stage === 'Closed');
       closedCards.replaceChildren();
       for (const opportunity of closed) {
-        const card = document.createElement('article');
-        card.className = 'opportunity-card';
-        card.style.borderLeftColor = '#7b8880';
-        const company = document.createElement('h4');
-        company.textContent = opportunity.clientName;
-        const title = document.createElement('p');
-        title.textContent = opportunity.title;
-        const reason = document.createElement('p');
-        reason.className = 'muted';
-        reason.textContent = `Motivo: ${opportunity.closedReason || 'não informado'}`;
-        const actions = document.createElement('div');
-        actions.className = 'card-actions';
-        const detailsButton = document.createElement('button');
-        detailsButton.type = 'button';
-        detailsButton.className = 'secondary';
-        detailsButton.textContent = 'Consultar histórico';
-        detailsButton.addEventListener('click', () => openOpportunityDetails(opportunity.id));
-        actions.append(detailsButton);
-        card.append(buildDealCardHeader(opportunity), company, title, reason, actions);
-        closedCards.append(card);
+        closedCards.append(buildDealCard(opportunity, { draggable: false, borderColor: '#7b8880' }));
       }
       document.querySelector('#closed-count').textContent = String(closed.length);
     }
@@ -2018,17 +2724,18 @@
       pauseDialog.showModal();
     }
 
-    async function openOpportunityDetails(id) {
+    async function openOpportunityDetails(id, selectedProposalId = '') {
       interactionForm.reset();
       interactionForm.dataset.opportunityId = id;
       proposalSection.hidden = true;
       proposalOpportunity = null;
+      document.querySelector('#open-client-from-opp').hidden = true;
       document.querySelector('#opportunity-details-notice').textContent = '';
       detailsDialog.showModal();
-      await loadOpportunityDetails(id);
+      await loadOpportunityDetails(id, selectedProposalId);
     }
 
-    async function loadOpportunityDetails(id) {
+    async function loadOpportunityDetails(id, selectedProposalId = '') {
       const notice = document.querySelector('#opportunity-details-notice');
       notice.textContent = '';
       try {
@@ -2042,10 +2749,13 @@
         const timeline = await timelineResponse.json();
         if (interactionForm.dataset.opportunityId !== id) return;
         document.querySelector('#opportunity-details-summary').textContent =
-          `${opportunity.clientName} · ${opportunity.title} · ${opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
+          `${opportunity.clientName} · ${opportunity.title} · ${stageLabelMap[opportunity.stage] || opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
+        const backBtn = document.querySelector('#open-client-from-opp');
+        backBtn.hidden = false;
+        backBtn.dataset.clientId = opportunity.clientId;
         interactionForm.hidden = ['Won', 'Closed'].includes(opportunity.stage);
         renderOpportunityTimeline(timeline);
-        if (proposalOpportunity?.id !== opportunity.id) await loadProposals(opportunity);
+        if (proposalOpportunity?.id !== opportunity.id || selectedProposalId) await loadProposals(opportunity, selectedProposalId);
       } catch (error) {
         notice.textContent = error.message || 'Não foi possível carregar os detalhes e o histórico.';
       }
@@ -2064,18 +2774,22 @@
           fetch(`/api/opportunities/${opportunity.id}/proposals`),
           loadCatalog()
         ]);
-        if (!response.ok) throw new Error('Não foi possível carregar os rascunhos.');
+        if (!response.ok) throw new Error('Não foi possível carregar as propostas.');
         const drafts = await response.json();
         if (proposalOpportunity !== opportunity) return;
         proposalDrafts = drafts;
-        const canCreate = currentUser.isGlobalMaster || currentUser.id === opportunity.responsibleUserId;
+        const canCreate = canManageCatalog() || currentUser.id === opportunity.responsibleUserId;
+        document.querySelector('#new-proposal-shortcut').hidden = !canCreate;
         proposalSelect.replaceChildren();
-        if (canCreate) proposalSelect.add(new Option('Novo rascunho', ''));
-        for (const draft of drafts) {
+        if (canCreate) proposalSelect.add(new Option('+ Nova proposta', ''));
+        for (let idx = 0; idx < drafts.length; idx++) {
+          const draft = drafts[idx];
           const pendingLabel = draft.pendingApproval ? ' · Pendente de aprovação' : '';
-          proposalSelect.add(new Option(`Rascunho ${draft.id.slice(0, 8)} · ${proposalMoney.format(draft.total)}${pendingLabel}`, draft.id));
+          proposalSelect.add(new Option(`Proposta ${drafts.length - idx} (${draft.id.slice(0, 6)}) · ${proposalMoney.format(draft.total)}${pendingLabel}`, draft.id));
         }
-        if (selectedId) proposalSelect.value = selectedId;
+        if (selectedId === '__NEW__') proposalSelect.value = '';
+        else if (selectedId) proposalSelect.value = selectedId;
+        else if (drafts.length > 0) proposalSelect.value = drafts[0].id;
         proposalSelect.disabled = proposalSelect.options.length === 0;
         renderProposal();
       } catch (error) {
@@ -2691,23 +3405,31 @@
     async function selectSalesView(view) {
       const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
+      const showFollowUps = view === 'followups';
+      const showGamification = view === 'gamification';
       const showCatalog = view === 'catalog';
       const showCompany = view === 'company';
       const showUsers = view === 'users';
 
       document.querySelector('#workspace').hidden = !showClients;
       document.querySelector('#opportunity-workspace').hidden = !showPipeline;
+      document.querySelector('#followups-workspace').hidden = !showFollowUps;
+      document.querySelector('#gamification-workspace').hidden = !showGamification;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
       document.querySelector('#company-workspace').hidden = !showCompany;
       document.querySelector('#users-workspace').hidden = !showUsers;
 
       document.querySelector('#clients-tab').setAttribute('aria-selected', String(showClients));
       document.querySelector('#pipeline-tab').setAttribute('aria-selected', String(showPipeline));
+      document.querySelector('#followups-tab').setAttribute('aria-selected', String(showFollowUps));
+      document.querySelector('#gamification-tab').setAttribute('aria-selected', String(showGamification));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
       document.querySelector('#users-tab').setAttribute('aria-selected', String(showUsers));
 
       if (showPipeline) await loadOpportunities();
+      if (showFollowUps) { await loadClients(); await loadOpportunities(); }
+      if (showGamification) await loadGamificationSummary();
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
       if (showCompany) await loadCompanySettings();
@@ -2716,18 +3438,34 @@
 
     function renderClients() {
       const term = document.querySelector('#search').value.trim().toLocaleLowerCase('pt-BR');
-      const filtered = clients.filter(client => [client.companyName, client.country || '', client.contactName || '', client.contactEmail || '', client.contactPhone || '']
-        .some(value => value.toLocaleLowerCase('pt-BR').includes(term)));
+      const filtered = clients.filter(client => [
+        client.companyName,
+        client.country || '',
+        client.contactName || '',
+        client.contactEmail || '',
+        client.contactPhone || '',
+        client.productsWorked || '',
+        client.nextAction || ''
+      ].some(value => value.toLocaleLowerCase('pt-BR').includes(term)));
       rows.replaceChildren();
       for (const client of filtered) {
         const row = document.createElement('tr');
         row.className = 'clickable-row';
+
+        const prioTd = document.createElement('td');
+        prioTd.append(createPriorityBadge(client.priority || 'C'));
 
         const company = document.createElement('td');
         const name = document.createElement('span');
         name.className = 'cell-title';
         name.textContent = client.companyName;
         company.append(name);
+        if (client.contactName) {
+          const contactSub = document.createElement('span');
+          contactSub.className = 'cell-sub';
+          contactSub.textContent = client.contactName;
+          company.append(contactSub);
+        }
 
         const type = document.createElement('td');
         const typePill = document.createElement('span');
@@ -2746,17 +3484,8 @@
         const country = document.createElement('td');
         country.append(createCountryDisplay(client.country));
 
-        const contact = document.createElement('td');
-        const contactName = document.createElement('span');
-        contactName.className = 'cell-title';
-        contactName.textContent = client.contactName || '—';
-        contact.append(contactName);
-        if (client.contactEmail) {
-          const contactEmail = document.createElement('span');
-          contactEmail.className = 'cell-sub';
-          contactEmail.textContent = client.contactEmail;
-          contact.append(contactEmail);
-        }
+        const nextContactTd = document.createElement('td');
+        nextContactTd.append(createFollowUpStatusNode(client.nextContactDate));
 
         const phone = document.createElement('td');
         phone.textContent = client.contactPhone || '—';
@@ -2768,11 +3497,11 @@
         const actionsWrap = document.createElement('div');
         actionsWrap.style.display = 'flex';
         actionsWrap.style.gap = '6px';
-        const logBtn = document.createElement('button');
-        logBtn.type = 'button';
-        logBtn.className = 'secondary btn-sm';
-        logBtn.textContent = 'Log';
-        logBtn.addEventListener('click', event => {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'secondary btn-sm';
+        openBtn.textContent = 'Abrir';
+        openBtn.addEventListener('click', event => {
           event.stopPropagation();
           openClientDetails(client);
         });
@@ -2784,18 +3513,192 @@
           event.stopPropagation();
           beginEdit(client);
         });
-        actionsWrap.append(logBtn, edit);
+        actionsWrap.append(openBtn, edit);
         actions.append(actionsWrap);
 
         row.addEventListener('click', () => openClientDetails(client));
-        row.append(company, type, status, country, contact, phone, responsible, actions);
+        row.append(prioTd, company, type, status, country, nextContactTd, phone, responsible, actions);
         rows.append(row);
       }
       empty.hidden = filtered.length > 0;
     }
 
-    async function openClientDetails(client) {
+    async function openClientDetailsById(clientId, preferredOpp = null) {
+      let client = clients.find(c => c.id === clientId);
+      if (!client) {
+        const res = await fetch(`/api/clients/${clientId}`);
+        if (res.ok) client = await res.json();
+      }
+      if (!client) return;
+      await openClientDetails(client, preferredOpp);
+    }
+
+    function renderClientStageBar(client, primaryOpp) {
+      activeClientPrimaryOpp = primaryOpp;
+      const pill = document.querySelector('#client-stage-pill');
+      const actions = document.querySelector('#client-stage-actions');
+      actions.replaceChildren();
+
+      if (!primaryOpp) {
+        pill.className = 'badge inactive';
+        pill.textContent = 'Fora do Kanban';
+        document.querySelector('#key-client-stage').textContent = 'Fora do Kanban';
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn-sm';
+        addBtn.textContent = '+ Colocar no Kanban';
+        addBtn.addEventListener('click', async () => {
+          addBtn.disabled = true;
+          const opp = await ensurePrimaryOpportunityForClient(client.id);
+          addBtn.disabled = false;
+          if (opp) {
+            await loadOpportunities();
+            renderClientStageBar(client, opp);
+            await loadClientProposals(opp);
+          }
+        });
+        actions.append(addBtn);
+        return;
+      }
+
+      const stageName = stageLabelMap[primaryOpp.stage] || primaryOpp.stage;
+      pill.className = primaryOpp.stage === 'Won' ? 'badge active'
+        : primaryOpp.stage === 'Paused' ? 'badge master'
+        : primaryOpp.stage === 'Closed' ? 'badge inactive' : 'badge lead';
+      pill.textContent = stageName;
+      document.querySelector('#key-client-stage').textContent = stageName;
+
+      const stageIdx = pipelineStages.findIndex(s => s.key === primaryOpp.stage);
+      if (stageIdx !== -1 && stageIdx < pipelineStages.length - 1) {
+        const nextStage = pipelineStages[stageIdx + 1];
+        const advBtn = document.createElement('button');
+        advBtn.type = 'button';
+        advBtn.className = 'btn-sm';
+        advBtn.textContent = `→ Avançar para ${nextStage.label}`;
+        advBtn.addEventListener('click', async () => {
+          await moveOpportunity(primaryOpp.id, nextStage.key, advBtn);
+          const refreshed = opportunities.find(o => o.id === primaryOpp.id);
+          if (refreshed) renderClientStageBar(client, refreshed);
+          await loadGamificationSummary();
+        });
+        actions.append(advBtn);
+      }
+
+      if (primaryOpp.stage === 'Paused') {
+        const resumeBtn = document.createElement('button');
+        resumeBtn.type = 'button';
+        resumeBtn.className = 'btn-sm';
+        resumeBtn.textContent = 'Retomar';
+        resumeBtn.addEventListener('click', async () => {
+          await resumeOpportunity(primaryOpp.id, resumeBtn);
+          const refreshed = opportunities.find(o => o.id === primaryOpp.id);
+          if (refreshed) renderClientStageBar(client, refreshed);
+        });
+        actions.append(resumeBtn);
+      } else if (!['Won', 'Closed'].includes(primaryOpp.stage)) {
+        const pauseBtn = document.createElement('button');
+        pauseBtn.type = 'button';
+        pauseBtn.className = 'secondary btn-sm';
+        pauseBtn.textContent = 'Pausar';
+        pauseBtn.addEventListener('click', () => {
+          clientDetailsDialog.close();
+          openPauseDialog(primaryOpp.id);
+        });
+        actions.append(pauseBtn);
+      }
+
+      if (!['Won', 'Closed'].includes(primaryOpp.stage)) {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'secondary btn-sm';
+        closeBtn.textContent = 'Encerrar';
+        closeBtn.addEventListener('click', () => {
+          clientDetailsDialog.close();
+          openCloseDialog(primaryOpp.id);
+        });
+        actions.append(closeBtn);
+      }
+    }
+
+    async function ensurePrimaryOpportunityForClient(clientId) {
+      const notice = document.querySelector('#client-details-notice');
+      const response = await fetch(`/api/clients/${clientId}/primary-opportunity`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => null);
+        notice.textContent = err?.error || 'Não foi possível vincular o cliente ao funil.';
+        return null;
+      }
+      return await response.json();
+    }
+
+    async function loadClientProposals(primaryOpp) {
+      const list = document.querySelector('#client-proposals-list');
+      const emptyEl = document.querySelector('#client-proposals-empty');
+      list.replaceChildren();
+      if (!primaryOpp) {
+        document.querySelector('#key-client-value').textContent = proposalMoney.format(0);
+        emptyEl.hidden = false;
+        return;
+      }
+      const response = await fetch(`/api/opportunities/${primaryOpp.id}/proposals`);
+      if (!response.ok) {
+        emptyEl.hidden = false;
+        return;
+      }
+      const drafts = await response.json();
+      if (activeClientDetail?.id !== primaryOpp.clientId) return;
+      const latestTotal = drafts.length > 0 ? Number(drafts[0].total || 0) : 0;
+      document.querySelector('#key-client-value').textContent = proposalMoney.format(latestTotal);
+      for (let idx = 0; idx < drafts.length; idx++) {
+        const draft = drafts[idx];
+        const row = document.createElement('div');
+        row.className = 'client-proposal-row';
+        const left = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `Proposta ${drafts.length - idx} · ${proposalMoney.format(draft.total)}`;
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        const statusTxt = draft.pendingApproval ? 'Pendente aprovação' : (draft.approvalStatus === 'Approved' ? 'Aprovada' : `Idioma ${draft.language || 'PT'}`);
+        sub.textContent = `${draft.items?.length || 0} item(ns) · ${statusTxt}${draft.validUntil ? ` · Validade ${formatShortDate(draft.validUntil)}` : ''}`;
+        left.append(title, sub);
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'secondary btn-sm';
+        openBtn.textContent = 'Abrir / PDF';
+        openBtn.addEventListener('click', () => {
+          clientDetailsDialog.close();
+          openOpportunityDetails(primaryOpp.id, draft.id);
+        });
+        row.append(left, openBtn);
+        list.append(row);
+      }
+      emptyEl.hidden = drafts.length > 0;
+    }
+
+    function updateKeyNextActionSummary(client) {
+      const el = document.querySelector('#key-client-next-action');
+      const diff = computeDaysDiffFromToday(client.nextContactDate);
+      const suffix = diff === null
+        ? ''
+        : diff < 0 ? ` · atrasado ${Math.abs(diff)}d`
+        : diff === 0 ? ' · HOJE'
+        : ` · em ${diff}d`;
+      el.textContent = client.nextAction
+        ? `${client.nextAction}${suffix}`
+        : (client.nextContactDate ? `${formatShortDate(client.nextContactDate)}${suffix}` : '—');
+      el.style.color = diff !== null && diff < 0 ? 'var(--crimson)' : 'var(--ink)';
+    }
+
+    async function openClientDetails(client, preferredOpp = null) {
       activeClientDetail = client;
+      const priority = ['A', 'B', 'C', 'D', 'E'].includes(client.priority) ? client.priority : 'C';
+      const prioEl = document.querySelector('#client-details-priority');
+      prioEl.className = `priority-square prio-${priority}`;
+      prioEl.textContent = priority;
+
       document.querySelector('#client-details-title').textContent = client.companyName;
       const statusBadge = document.querySelector('#client-details-status');
       statusBadge.className = client.status === 'Customer' ? 'badge customer' : 'badge lead';
@@ -2811,9 +3714,31 @@
       document.querySelector('#key-client-email').textContent = client.contactEmail || '—';
       document.querySelector('#key-client-owner').textContent = client.responsibleUserName || '—';
       document.querySelector('#key-client-last-contact').textContent = '—';
+      updateKeyNextActionSummary(client);
+
+      clientFollowupForm.elements.namedItem('nextAction').value = client.nextAction || '';
+      clientFollowupForm.elements.namedItem('nextContactDate').value = client.nextContactDate || '';
+      clientClassificationForm.elements.namedItem('priority').value = priority;
+      clientClassificationForm.elements.namedItem('productsWorked').value = client.productsWorked || '';
+
+      const transferBox = document.querySelector('#client-transfer-box');
+      const canTransfer = canManageCatalog() && commercialSellers.length > 0;
+      transferBox.hidden = !canTransfer;
+      if (canTransfer) {
+        const transferSelect = document.querySelector('#client-transfer-select');
+        transferSelect.replaceChildren();
+        for (const seller of commercialSellers) {
+          const suffix = seller.isGlobalMaster ? ' (Master Global)' : (seller.profile === 'GERENTE_COMERCIAL' ? ' (Gerente)' : '');
+          transferSelect.add(new Option(`${seller.name}${suffix}`, seller.id));
+        }
+        transferSelect.value = client.responsibleUserId;
+      }
 
       const oppList = document.querySelector('#key-client-opportunities');
       const clientOpps = opportunities.filter(o => o.clientId === client.id);
+      const primaryOpp = preferredOpp || clientOpps.find(o => !['Won', 'Closed'].includes(o.stage)) || clientOpps[0] || null;
+      renderClientStageBar(client, primaryOpp);
+
       oppList.replaceChildren();
       for (const opp of clientOpps) {
         const btn = document.createElement('button');
@@ -2823,7 +3748,7 @@
         left.textContent = opp.title;
         const right = document.createElement('span');
         right.className = 'badge lead';
-        right.textContent = opp.stage;
+        right.textContent = stageLabelMap[opp.stage] || opp.stage;
         btn.append(left, right);
         btn.addEventListener('click', () => {
           clientDetailsDialog.close();
@@ -2835,9 +3760,14 @@
 
       clientInteractionForm.reset();
       clientInteractionForm.elements.namedItem('contactDate').value = todayIsoLocal();
-      document.querySelector('#client-details-notice').textContent = '';
+      const notice = document.querySelector('#client-details-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
       clientDetailsDialog.showModal();
-      await loadClientInteractions(client.id);
+      await Promise.all([
+        loadClientInteractions(client.id),
+        loadClientProposals(primaryOpp)
+      ]);
     }
 
     async function loadClientInteractions(clientId) {
@@ -2875,7 +3805,7 @@
 
     function openNewClientModal() {
       resetClientForm();
-      if (currentUser?.isGlobalMaster) {
+      if (canManageCatalog()) {
         const select = clientForm.elements.namedItem('responsibleUserId');
         if ([...select.options].some(opt => opt.value === currentUser.id)) {
           select.value = currentUser.id;
@@ -2890,14 +3820,16 @@
       document.querySelector('#form-title').textContent = 'Editar cliente';
       document.querySelector('#save-client').textContent = 'Salvar alterações';
       document.querySelector('#status-field').hidden = false;
+      document.querySelector('#add-to-kanban-row').hidden = true;
       for (const [key, value] of Object.entries(client)) {
         const field = clientForm.elements.namedItem(key);
         if (field && !['responsibleUserName', 'responsibleUserId', 'createdAt', 'updatedAt', 'id', 'instagramFollowersUpdatedAt'].includes(key))
           field.value = value ?? '';
       }
+      clientForm.elements.namedItem('priority').value = client.priority || 'C';
       clientForm.elements.namedItem('status').value = client.status;
       clientForm.elements.namedItem('status').querySelector('option[value="Lead"]').disabled = client.status === 'Customer';
-      if (currentUser.isGlobalMaster)
+      if (canManageCatalog())
         clientForm.elements.namedItem('responsibleUserId').value = client.responsibleUserId;
       formNotice.textContent = '';
       clientModal.showModal();
@@ -2909,10 +3841,13 @@
       clientForm.reset();
       clientForm.elements.namedItem('status').querySelector('option[value="Lead"]').disabled = false;
       clientForm.elements.namedItem('instagramFollowers').value = '0';
+      clientForm.elements.namedItem('priority').value = 'C';
+      clientForm.elements.namedItem('addToKanban').checked = true;
       document.querySelector('#form-title').textContent = 'Novo cliente';
       document.querySelector('#save-client').textContent = 'Cadastrar cliente';
       document.querySelector('#status-field').hidden = true;
-      document.querySelector('#responsible-field').hidden = !currentUser?.isGlobalMaster;
+      document.querySelector('#add-to-kanban-row').hidden = false;
+      document.querySelector('#responsible-field').hidden = !canManageCatalog();
       formNotice.textContent = '';
     }
 
@@ -2949,14 +3884,16 @@
       const button = document.querySelector('#save-client');
       button.disabled = true;
       const data = new FormData(clientForm);
+      const addToKanban = Boolean(clientForm.elements.namedItem('addToKanban')?.checked);
       const payload = Object.fromEntries(data.entries());
+      delete payload.addToKanban;
       payload.instagramFollowers = payload.instagramFollowers === '' ? 0 : Number(payload.instagramFollowers);
-      for (const optionalKey of ['country', 'contactName', 'contactEmail', 'supplierType', 'website', 'instagram', 'taxId', 'billingAddress', 'shippingAddress']) {
+      for (const optionalKey of ['country', 'contactName', 'contactEmail', 'supplierType', 'website', 'instagram', 'taxId', 'billingAddress', 'shippingAddress', 'productsWorked', 'nextAction', 'nextContactDate']) {
         if (typeof payload[optionalKey] === 'string' && !payload[optionalKey].trim()) {
           payload[optionalKey] = null;
         }
       }
-      payload.responsibleUserId = currentUser.isGlobalMaster
+      payload.responsibleUserId = canManageCatalog()
         ? clientForm.elements.namedItem('responsibleUserId').value
         : editingId ? editingResponsibleUserId : currentUser.id;
       if (!editingId) payload.status = 'Lead';
@@ -2969,12 +3906,18 @@
         });
         const result = response.status === 204 ? null : await response.json().catch(() => null);
         if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar o cadastro.');
+        if (!wasEditing && addToKanban && result?.id) {
+          await fetch(`/api/clients/${result.id}/primary-opportunity`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken }
+          }).catch(() => {});
+        }
         clientModal.close();
         resetClientForm();
         const notice = document.querySelector('#directory-notice');
-        notice.textContent = wasEditing ? 'Cadastro atualizado.' : 'Cliente cadastrado com sucesso.';
+        notice.textContent = wasEditing ? 'Cadastro atualizado.' : 'Cliente cadastrado com sucesso (+25 XP).';
         notice.classList.add('ok');
-        await loadClients();
+        await Promise.all([loadClients(), loadOpportunities(), loadGamificationSummary()]);
       } catch (error) {
         formNotice.textContent = error.message || 'Não foi possível salvar o cadastro.';
       } finally {
@@ -2990,7 +3933,7 @@
       button.disabled = true;
       const payload = Object.fromEntries(new FormData(opportunityForm).entries());
       payload.destinationCountry = payload.destinationCountry?.trim() || null;
-      if (currentUser.isGlobalMaster && payload.responsibleUserId)
+      if (canManageCatalog() && payload.responsibleUserId)
         payload.responsibleUserId = payload.responsibleUserId;
       else
         delete payload.responsibleUserId;
@@ -3130,8 +4073,8 @@
         const result = await response.json().catch(() => null);
         if (!response.ok) throw new Error(result?.error || 'Não foi possível registrar o contato.');
         interactionForm.reset();
-        await loadOpportunityDetails(id);
-        notice.textContent = 'Contato registrado no histórico.';
+        await Promise.all([loadOpportunityDetails(id), loadGamificationSummary()]);
+        notice.textContent = 'Contato registrado no histórico (+10 XP).';
         notice.classList.add('ok');
       } catch (error) {
         notice.textContent = error.message || 'Não foi possível registrar o contato.';
@@ -3197,11 +4140,166 @@
       }
     });
 
+    rewardForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#reward-form-notice');
+      const button = document.querySelector('#save-reward');
+      notice.textContent = '';
+      button.disabled = true;
+      const data = new FormData(rewardForm);
+      const payload = {
+        title: String(data.get('title') || ''),
+        description: String(data.get('description') || '').trim() || null,
+        requiredXp: Number(data.get('requiredXp'))
+      };
+      try {
+        const response = await fetch('/api/gamification/rewards', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível criar a recompensa.');
+        rewardForm.reset();
+        rewardModal.close();
+        const gamNotice = document.querySelector('#gamification-notice');
+        gamNotice.textContent = 'Recompensa criada para a equipe.';
+        gamNotice.classList.add('ok');
+        await loadGamificationSummary();
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível criar a recompensa.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    async function saveClientFollowUpOrClass(noticeMessage) {
+      if (!activeClientDetail) return;
+      const notice = document.querySelector('#client-details-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      const payload = {
+        priority: clientClassificationForm.elements.namedItem('priority').value || 'C',
+        productsWorked: clientClassificationForm.elements.namedItem('productsWorked').value.trim() || null,
+        nextAction: clientFollowupForm.elements.namedItem('nextAction').value.trim() || null,
+        nextContactDate: clientFollowupForm.elements.namedItem('nextContactDate').value.trim() || null
+      };
+      const response = await fetch(`/api/clients/${activeClientDetail.id}/followup`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar os dados.');
+      activeClientDetail = result;
+      const prio = result.priority || 'C';
+      const prioEl = document.querySelector('#client-details-priority');
+      prioEl.className = `priority-square prio-${prio}`;
+      prioEl.textContent = prio;
+      updateKeyNextActionSummary(result);
+      notice.textContent = noticeMessage;
+      notice.classList.add('ok');
+      await Promise.all([loadClients(), loadOpportunities()]);
+    }
+
+    clientFollowupForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const btn = document.querySelector('#save-client-followup');
+      btn.disabled = true;
+      try {
+        await saveClientFollowUpOrClass('Próxima ação e data de retorno salvas.');
+      } catch (error) {
+        document.querySelector('#client-details-notice').textContent = error.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    clientClassificationForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const btn = document.querySelector('#save-client-classification');
+      btn.disabled = true;
+      try {
+        await saveClientFollowUpOrClass('Prioridade e produtos atualizados.');
+      } catch (error) {
+        document.querySelector('#client-details-notice').textContent = error.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#client-transfer-btn').addEventListener('click', async () => {
+      if (!activeClientDetail) return;
+      const btn = document.querySelector('#client-transfer-btn');
+      const notice = document.querySelector('#client-details-notice');
+      const targetUserId = document.querySelector('#client-transfer-select').value;
+      if (!targetUserId) return;
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch(`/api/clients/${activeClientDetail.id}/transfer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ responsibleUserId: targetUserId })
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível transferir o cliente.');
+        activeClientDetail = result;
+        document.querySelector('#key-client-owner').textContent = result.responsibleUserName;
+        notice.textContent = `Cliente transferido para ${result.responsibleUserName} (incluindo oportunidades e propostas).`;
+        notice.classList.add('ok');
+        await Promise.all([loadClients(), loadOpportunities()]);
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível transferir o cliente.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#client-build-proposal').addEventListener('click', async () => {
+      if (!activeClientDetail) return;
+      const btn = document.querySelector('#client-build-proposal');
+      btn.disabled = true;
+      try {
+        const opp = activeClientPrimaryOpp || await ensurePrimaryOpportunityForClient(activeClientDetail.id);
+        if (!opp) return;
+        await loadOpportunities();
+        clientDetailsDialog.close();
+        await openOpportunityDetails(opp.id, '__NEW__');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#open-client-from-opp').addEventListener('click', async () => {
+      const clientId = document.querySelector('#open-client-from-opp').dataset.clientId;
+      if (!clientId) return;
+      detailsDialog.close();
+      await openClientDetailsById(clientId, proposalOpportunity);
+    });
+
+    document.querySelector('#new-proposal-shortcut').addEventListener('click', () => {
+      proposalSelect.value = '';
+      proposalNotice.textContent = '';
+      reloadProposal.hidden = true;
+      renderProposal();
+    });
+
     // Modal triggers & closers
     document.querySelector('#open-client-modal').addEventListener('click', openNewClientModal);
     document.querySelector('#dash-new-client').addEventListener('click', openNewClientModal);
+    document.querySelector('#followups-new-client').addEventListener('click', openNewClientModal);
     document.querySelector('#close-client-modal').addEventListener('click', () => { clientModal.close(); resetClientForm(); });
     document.querySelector('#cancel-edit').addEventListener('click', () => { clientModal.close(); resetClientForm(); });
+
+    document.querySelector('#open-reward-modal').addEventListener('click', () => {
+      rewardForm.reset();
+      document.querySelector('#reward-form-notice').textContent = '';
+      rewardModal.showModal();
+    });
+    document.querySelector('#close-reward-modal').addEventListener('click', () => rewardModal.close());
+    document.querySelector('#cancel-reward-modal').addEventListener('click', () => rewardModal.close());
 
     document.querySelector('#close-client-details').addEventListener('click', () => clientDetailsDialog.close());
     document.querySelector('#client-details-edit').addEventListener('click', () => {
@@ -3209,15 +4307,6 @@
       const target = activeClientDetail;
       clientDetailsDialog.close();
       beginEdit(target);
-    });
-    document.querySelector('#client-details-new-opp').addEventListener('click', () => {
-      if (!activeClientDetail) return;
-      const clientId = activeClientDetail.id;
-      clientDetailsDialog.close();
-      opportunityForm.reset();
-      opportunityForm.elements.namedItem('clientId').value = clientId;
-      document.querySelector('#opportunity-form-notice').textContent = '';
-      opportunityModal.showModal();
     });
     clientInteractionForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -3243,9 +4332,9 @@
         if (!response.ok) throw new Error(result?.error || 'Não foi possível registrar o contato.');
         clientInteractionForm.reset();
         clientInteractionForm.elements.namedItem('contactDate').value = todayIsoLocal();
-        notice.textContent = 'Contato registrado no histórico.';
+        notice.textContent = 'Contato registrado no histórico (+10 XP).';
         notice.classList.add('ok');
-        await loadClientInteractions(activeClientDetail.id);
+        await Promise.all([loadClientInteractions(activeClientDetail.id), loadGamificationSummary()]);
       } catch (error) {
         notice.textContent = error.message || 'Não foi possível registrar o contato.';
       } finally {
@@ -3280,12 +4369,24 @@
     // Navigation & filters
     document.querySelector('#clients-tab').addEventListener('click', () => selectSalesView('clients'));
     document.querySelector('#pipeline-tab').addEventListener('click', () => selectSalesView('pipeline'));
+    document.querySelector('#followups-tab').addEventListener('click', () => selectSalesView('followups'));
+    document.querySelector('#gamification-tab').addEventListener('click', () => selectSalesView('gamification'));
+    document.querySelector('#dashboard-journey-banner').addEventListener('click', () => selectSalesView('gamification'));
+    document.querySelector('#dashboard-journey-banner').addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectSalesView('gamification');
+      }
+    });
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
     document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
     document.querySelector('#users-tab').addEventListener('click', () => selectSalesView('users'));
     document.querySelector('#refresh-catalog').addEventListener('click', loadCatalog);
     document.querySelector('#refresh-users').addEventListener('click', loadAdminUsers);
     document.querySelector('#refresh-opportunities').addEventListener('click', loadOpportunities);
+    document.querySelector('#refresh-followups').addEventListener('click', async () => { await loadClients(); await loadOpportunities(); });
+    document.querySelector('#refresh-gamification').addEventListener('click', loadGamificationSummary);
+    document.querySelector('#jump-to-followups').addEventListener('click', () => selectSalesView('followups'));
     document.querySelector('#jump-to-paused').addEventListener('click', () => {
       document.querySelector('#pipeline-filter-form').elements.namedItem('stage').value = 'Paused';
       pipelinePage = 1;

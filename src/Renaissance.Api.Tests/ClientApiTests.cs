@@ -242,11 +242,12 @@ public sealed class ClientApiTests
     }
 
     [Fact]
-    public async Task Another_sales_user_can_edit_shared_client_and_inactive_responsible_is_rejected()
+    public async Task Regular_seller_cannot_access_other_sellers_client_and_manager_can_transfer_portfolio()
     {
         await using var factory = new ClientApiFactory();
         var owner = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
-        var editor = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        var otherSeller = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        var manager = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.CommercialManager);
         var inactive = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial, active: false);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         var ownerSession = await LoginAsync(client, owner.Email, "Correct-password-2026");
@@ -257,14 +258,30 @@ public sealed class ClientApiTests
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var clientId = json.RootElement.GetProperty("id").GetGuid();
 
-        var editorSession = await LoginAsync(client, editor.Email, "Correct-password-2026");
+        var otherSession = await LoginAsync(client, otherSeller.Email, "Correct-password-2026");
+        using var otherGet = AuthorizedRequest(HttpMethod.Get, $"/api/clients/{clientId}", otherSession);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(otherGet)).StatusCode);
+        using var otherList = AuthorizedRequest(HttpMethod.Get, "/api/clients", otherSession);
+        var otherListJson = await (await client.SendAsync(otherList)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, otherListJson.GetArrayLength());
+        using var otherEdit = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", otherSession, ValidPayload(otherSeller.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(otherEdit)).StatusCode);
+        using var otherTransfer = AuthorizedRequest(HttpMethod.Post, $"/api/clients/{clientId}/transfer", otherSession, new { responsibleUserId = otherSeller.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(otherTransfer)).StatusCode);
+
+        var managerSession = await LoginAsync(client, manager.Email, "Correct-password-2026");
         var reassignment = ValidPayload(inactive.Id);
-        using var invalidOwner = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", editorSession, reassignment);
+        using var invalidOwner = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", managerSession, reassignment);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalidOwner)).StatusCode);
 
-        reassignment["responsibleUserId"] = editor.Id;
-        using var validEdit = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", editorSession, reassignment);
+        reassignment["responsibleUserId"] = otherSeller.Id;
+        using var validEdit = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", managerSession, reassignment);
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(validEdit)).StatusCode);
+
+        using var afterTransferOther = AuthorizedRequest(HttpMethod.Get, $"/api/clients/{clientId}", otherSession);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(afterTransferOther)).StatusCode);
+        using var afterTransferOldOwner = AuthorizedRequest(HttpMethod.Get, $"/api/clients/{clientId}", ownerSession);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(afterTransferOldOwner)).StatusCode);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ public sealed class GlobalMasterUserTests
         var user = await db.Users.SingleAsync(item => item.Id == created.Id);
         Assert.False(user.IsGlobalMaster);
 
-        await service.UpdateAsync(actor.Id, user.Id, new UpdateUserRequest(
+        await service.UpdateAsync(actor.Id, actor.IsGlobalMaster, user.Id, new UpdateUserRequest(
             user.Name, user.Email, UserDepartments.Admin, UserProfiles.Administrator,
             IsActive: true, Password: null), CancellationToken.None);
 

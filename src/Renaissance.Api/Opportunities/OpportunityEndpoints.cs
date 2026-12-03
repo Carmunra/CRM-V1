@@ -20,12 +20,14 @@ public static class OpportunityEndpoints
             string? stage,
             int? page,
             int? pageSize,
+            ClaimsPrincipal actor,
             OpportunityService service,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 return Results.Ok(await service.SearchAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor),
                     clientId, country, createdFrom, createdTo, stage, page, pageSize, cancellationToken));
             }
             catch (OpportunityValidationException exception)
@@ -34,14 +36,24 @@ public static class OpportunityEndpoints
             }
         });
 
-        opportunities.MapGet("/", async (OpportunityService service, CancellationToken cancellationToken) =>
-            Results.Ok(await service.ListAsync(cancellationToken)));
+        opportunities.MapGet("/", async (
+            ClaimsPrincipal actor, OpportunityService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.ListAsync(
+                GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken)));
 
         opportunities.MapGet("/{id:guid}", async (
-            Guid id, OpportunityService service, CancellationToken cancellationToken) =>
+            Guid id, ClaimsPrincipal actor, OpportunityService service, CancellationToken cancellationToken) =>
         {
-            var opportunity = await service.GetAsync(id, cancellationToken);
-            return opportunity is null ? Results.NotFound() : Results.Ok(opportunity);
+            try
+            {
+                var opportunity = await service.GetAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), id, cancellationToken);
+                return opportunity is null ? Results.NotFound() : Results.Ok(opportunity);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         });
 
         opportunities.MapGet("/{id:guid}/timeline", async (
@@ -52,8 +64,13 @@ public static class OpportunityEndpoints
         {
             try
             {
-                var timeline = await service.GetTimelineAsync(GetActorId(actor), id, cancellationToken);
+                var timeline = await service.GetTimelineAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), id, cancellationToken);
                 return timeline is null ? Results.NotFound() : Results.Ok(timeline);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException)
             {
@@ -71,8 +88,13 @@ public static class OpportunityEndpoints
             try
             {
                 var interaction = await service.RecordInteractionAsync(
-                    GetActorId(actor), id, request.Channel, request.FeedbackText, cancellationToken);
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor),
+                    id, request.Channel, request.FeedbackText, cancellationToken);
                 return Results.Created($"/api/opportunities/{id}/timeline", interaction);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {
@@ -98,7 +120,12 @@ public static class OpportunityEndpoints
             try
             {
                 return Results.Ok(await service.CloseAsync(
-                    GetActorId(actor), id, request.Reason, request.Feedback, cancellationToken));
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor),
+                    id, request.Reason, request.Feedback, cancellationToken));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {
@@ -113,6 +140,7 @@ public static class OpportunityEndpoints
                 return Results.Conflict(new { error = "Could not save the closure and its history." });
             }
         });
+
         opportunities.MapPost("/{id:guid}/pause", async (
             Guid id,
             PauseOpportunityRequest request,
@@ -123,7 +151,12 @@ public static class OpportunityEndpoints
             try
             {
                 return Results.Ok(await service.PauseAsync(
-                    GetActorId(actor), id, request.FollowUpDate, request.Feedback, cancellationToken));
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor),
+                    id, request.FollowUpDate, request.Feedback, cancellationToken));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {
@@ -147,7 +180,12 @@ public static class OpportunityEndpoints
         {
             try
             {
-                return Results.Ok(await service.ResumeAsync(GetActorId(actor), id, cancellationToken));
+                return Results.Ok(await service.ResumeAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), id, cancellationToken));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {
@@ -162,6 +200,7 @@ public static class OpportunityEndpoints
                 return Results.Conflict(new { error = "Could not save the resume and its history." });
             }
         });
+
         opportunities.MapPost("/{id:guid}/stage", async (
             Guid id,
             MoveOpportunityStageRequest request,
@@ -172,8 +211,13 @@ public static class OpportunityEndpoints
             try
             {
                 var moved = await service.MoveToStageAsync(
-                    GetActorId(actor), id, request.Stage, cancellationToken);
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor),
+                    id, request.Stage, cancellationToken);
                 return Results.Ok(moved);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {
@@ -184,6 +228,7 @@ public static class OpportunityEndpoints
                 return Results.Conflict(new { error = "Could not save the opportunity transition." });
             }
         });
+
         opportunities.MapPost("/", async (
             OpportunityCreateRequest request,
             OpportunityService service,
@@ -192,8 +237,13 @@ public static class OpportunityEndpoints
         {
             try
             {
-                var created = await service.CreateAsync(GetActorId(actor), request, cancellationToken);
+                var created = await service.CreateAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), request, cancellationToken);
                 return Results.Created($"/api/opportunities/{created.Id}", created);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (OpportunityValidationException exception)
             {

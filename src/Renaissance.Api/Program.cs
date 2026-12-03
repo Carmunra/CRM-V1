@@ -18,10 +18,16 @@ using Renaissance.Api.Catalog;
 using Renaissance.Api.Clients;
 using Renaissance.Api.Company;
 using Renaissance.Api.Data;
+using Renaissance.Api.Gamification;
 using Renaissance.Api.Opportunities;
 using Renaissance.Api.Proposals;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = 512 * 1024;
+});
 var connectionString = DatabaseConnectionString.Resolve(builder.Configuration);
 
 builder.Services.AddDbContext<CrmDbContext>(options =>
@@ -35,6 +41,7 @@ builder.Services.AddScoped<OpportunityService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CompanySettingsService>();
 builder.Services.AddScoped<ProposalService>();
+builder.Services.AddScoped<GamificationService>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -61,6 +68,7 @@ builder.Services.AddAntiforgery(options =>
 });
 var loginPermitLimit = builder.Configuration.GetValue<int?>("Security:LoginRateLimitPermitLimit") ?? 10;
 var loginCsrfPermitLimit = builder.Configuration.GetValue<int?>("Security:LoginCsrfRateLimitPermitLimit") ?? 30;
+var pdfPermitLimit = builder.Configuration.GetValue<int?>("Security:PdfRateLimitPermitLimit") ?? 30;
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -93,6 +101,17 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = loginCsrfPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("pdf-render", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = pdfPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -139,6 +158,12 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
+    app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { error = "Erro interno no servidor." });
+    }));
     app.UseHsts();
 }
 app.Use(async (context, next) =>
@@ -150,6 +175,8 @@ app.Use(async (context, next) =>
         headers.TryAdd("X-Frame-Options", "DENY");
         headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
         headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        headers.TryAdd("Cross-Origin-Opener-Policy", "same-origin");
+        headers.TryAdd("Cross-Origin-Resource-Policy", "same-origin");
         headers.TryAdd("Content-Security-Policy",
             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; " +
@@ -243,6 +270,7 @@ app.MapOpportunityEndpoints();
 app.MapCatalogEndpoints();
 app.MapCompanySettingsEndpoints();
 app.MapProposalEndpoints();
+app.MapGamificationEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {

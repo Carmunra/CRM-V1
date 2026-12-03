@@ -23,7 +23,11 @@ public sealed record OpportunityResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateOnly? FollowUpDate,
-    string? ClosedReason);
+    string? ClosedReason,
+    string Priority = "C",
+    string? NextAction = null,
+    string? ProductsWorked = null,
+    decimal ProposalTotal = 0m);
 
 public sealed record OpportunityTimelineItemResponse(
     Guid Id,
@@ -47,6 +51,8 @@ public sealed record OpportunitySearchResponse(
 public sealed class OpportunityService(CrmDbContext db)
 {
     public async Task<OpportunitySearchResponse> SearchAsync(
+        Guid actorId,
+        bool canViewAll,
         Guid? clientId,
         string? country,
         DateOnly? createdFrom,
@@ -82,6 +88,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .Include(opportunity => opportunity.Client)
             .Include(opportunity => opportunity.ResponsibleUser)
             .AsQueryable();
+        if (!canViewAll)
+            query = query.Where(opportunity => opportunity.ResponsibleUserId == actorId);
         if (clientId is { } selectedClient)
             query = query.Where(opportunity => opportunity.ClientId == selectedClient);
         if (normalizedCountry is not null)
@@ -106,17 +114,20 @@ public sealed class OpportunityService(CrmDbContext db)
 
         var totalCount = await query.CountAsync(cancellationToken);
         var opportunities = await query
-            .OrderByDescending(opportunity => opportunity.CreatedAt)
+            .OrderBy(opportunity => opportunity.Client!.Priority)
+            .ThenByDescending(opportunity => opportunity.CreatedAt)
             .ThenBy(opportunity => opportunity.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+        var proposalTotals = await LoadProposalTotalsAsync(opportunities.Select(o => o.Id), cancellationToken);
         return new OpportunitySearchResponse(
-            opportunities.Select(ToResponse).ToArray(), totalCount, page, pageSize);
+            opportunities.Select(o => ToResponse(o, proposalTotals.GetValueOrDefault(o.Id, 0m))).ToArray(), totalCount, page, pageSize);
     }
 
     public async Task<OpportunityTimelineItemResponse> RecordInteractionAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         string? channel,
         string? feedbackText,
@@ -137,6 +148,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == opportunityId, cancellationToken);
         if (opportunity is null)
             throw new OpportunityValidationException("Opportunity was not found.");
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode registrar interações em oportunidades da sua carteira.");
         if (opportunity.Stage is OpportunityStage.Won or OpportunityStage.Closed)
             throw new OpportunityValidationException("Won and closed opportunities cannot receive new interactions.");
 
@@ -168,6 +181,7 @@ public sealed class OpportunityService(CrmDbContext db)
 
     public async Task<IReadOnlyList<OpportunityTimelineItemResponse>?> GetTimelineAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         CancellationToken cancellationToken)
     {
@@ -175,9 +189,14 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(user => user.Id == actorId && user.IsActive, cancellationToken);
         if (actor is null || (actor.Department != UserDepartments.Sales && !actor.IsGlobalMaster))
             throw new OpportunityValidationException("Authenticated user cannot read opportunity timelines.");
-        if (!await db.Opportunities.AsNoTracking()
-                .AnyAsync(item => item.Id == opportunityId, cancellationToken))
+        var opportunity = await db.Opportunities.AsNoTracking()
+            .Where(item => item.Id == opportunityId)
+            .Select(item => new { item.Id, item.ClientId, item.ResponsibleUserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (opportunity is null)
             return null;
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode consultar oportunidades da sua própria carteira.");
 
         var stageEventEntities = await db.OpportunityStageEvents.AsNoTracking()
             .Where(item => item.OpportunityId == opportunityId)
@@ -264,44 +283,65 @@ public sealed class OpportunityService(CrmDbContext db)
                 item.OccurredAt);
         });
 
-        return stageEvents.Concat(interactions).Concat(proposalEvents)
+        var clientInteractionEntities = await db.ClientInteractions.AsNoTracking()
+            .Where(item => item.ClientId == opportunity.ClientId)
+            .Include(item => item.User)
+            .ToListAsync(cancellationToken);
+        var clientInteractions = clientInteractionEntities.Select(item => new OpportunityTimelineItemResponse(
+            item.Id,
+            "Interaction",
+            item.Channel.ToString(),
+            item.Notes,
+            null,
+            null,
+            null,
+            null,
+            null,
+            item.User?.Name ?? string.Empty,
+            item.CreatedAt));
+
+        return stageEvents.Concat(interactions).Concat(clientInteractions).Concat(proposalEvents)
             .OrderBy(item => item.OccurredAt)
             .ThenBy(item => item.Id)
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<OpportunityResponse>> ListAsync(CancellationToken cancellationToken) =>
-        (await db.Opportunities.AsNoTracking()
+    public async Task<IReadOnlyList<OpportunityResponse>> ListAsync(
+        Guid actorId, bool canViewAll, CancellationToken cancellationToken)
+    {
+        var query = db.Opportunities.AsNoTracking()
             .Include(opportunity => opportunity.Client)
             .Include(opportunity => opportunity.ResponsibleUser)
-            .OrderByDescending(opportunity => opportunity.CreatedAt)
-            .ThenBy(opportunity => opportunity.Id)
-            .ToListAsync(cancellationToken))
-        .Select(ToResponse)
-        .ToArray();
+            .AsQueryable();
+        if (!canViewAll)
+            query = query.Where(opportunity => opportunity.ResponsibleUserId == actorId);
 
-    public async Task<OpportunityResponse?> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.Opportunities.AsNoTracking()
-            .Include(opportunity => opportunity.Client)
-            .Include(opportunity => opportunity.ResponsibleUser)
-            .Where(opportunity => opportunity.Id == id)
-            .Select(opportunity => new OpportunityResponse(
-                opportunity.Id,
-                opportunity.ClientId,
-                opportunity.Client!.CompanyName,
-                opportunity.DestinationCountry ?? opportunity.Client.Country,
-                opportunity.Title,
-                opportunity.Stage.ToString(),
-                opportunity.ResponsibleUserId,
-                opportunity.ResponsibleUser!.Name,
-                opportunity.CreatedAt,
-                opportunity.UpdatedAt,
-                opportunity.FollowUpDate,
-                opportunity.ClosedReason))
-            .SingleOrDefaultAsync(cancellationToken);
+        var items = await query
+            .OrderBy(opportunity => opportunity.Client!.Priority)
+            .ThenByDescending(opportunity => opportunity.CreatedAt)
+            .ThenBy(opportunity => opportunity.Id)
+            .ToListAsync(cancellationToken);
+        var totals = await LoadProposalTotalsAsync(items.Select(o => o.Id), cancellationToken);
+        return items.Select(o => ToResponse(o, totals.GetValueOrDefault(o.Id, 0m))).ToArray();
+    }
+
+    public async Task<OpportunityResponse?> GetAsync(
+        Guid actorId, bool canViewAll, Guid id, CancellationToken cancellationToken)
+    {
+        var opportunity = await db.Opportunities.AsNoTracking()
+            .Include(item => item.Client)
+            .Include(item => item.ResponsibleUser)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (opportunity is null) return null;
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode consultar oportunidades da sua própria carteira.");
+        var totals = await LoadProposalTotalsAsync([opportunity.Id], cancellationToken);
+        return ToResponse(opportunity, totals.GetValueOrDefault(opportunity.Id, 0m));
+    }
 
     public async Task<OpportunityResponse> CreateAsync(
         Guid actorId,
+        bool canViewAll,
         OpportunityCreateRequest request,
         CancellationToken cancellationToken)
     {
@@ -316,11 +356,13 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == request.ClientId, cancellationToken);
         if (client is null)
             throw new OpportunityValidationException("Selecione um cliente cadastrado.");
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode criar oportunidades para clientes da sua própria carteira.");
 
         var responsibleUserId = client.ResponsibleUserId;
         if (request.ResponsibleUserId is { } requestedResponsible)
         {
-            if (!actor.IsGlobalMaster && requestedResponsible != client.ResponsibleUserId)
+            if (!canViewAll && requestedResponsible != client.ResponsibleUserId)
                 throw new OpportunityValidationException("VENDAS herda o responsável definido no cadastro do cliente.");
             responsibleUserId = requestedResponsible;
         }
@@ -362,6 +404,7 @@ public sealed class OpportunityService(CrmDbContext db)
 
     public async Task<OpportunityResponse> MoveToStageAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         string? requestedStage,
         CancellationToken cancellationToken)
@@ -380,6 +423,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == opportunityId, cancellationToken);
         if (opportunity is null)
             throw new OpportunityValidationException("Opportunity was not found.");
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode mover oportunidades da sua própria carteira.");
 
         OpportunityStage[] activeStages =
         [
@@ -411,6 +456,7 @@ public sealed class OpportunityService(CrmDbContext db)
     }
     public async Task<OpportunityResponse> PauseAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         DateOnly? followUpDate,
         string? feedback,
@@ -430,6 +476,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == opportunityId, cancellationToken);
         if (opportunity is null)
             throw new OpportunityValidationException("Opportunity was not found.");
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode pausar oportunidades da sua própria carteira.");
         if (opportunity.Stage is OpportunityStage.Paused or OpportunityStage.Won or OpportunityStage.Closed)
             throw new OpportunityValidationException("Only an active, non-terminal opportunity can be paused.");
 
@@ -455,6 +503,7 @@ public sealed class OpportunityService(CrmDbContext db)
 
     public async Task<OpportunityResponse> ResumeAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         CancellationToken cancellationToken)
     {
@@ -469,6 +518,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == opportunityId, cancellationToken);
         if (opportunity is null)
             throw new OpportunityValidationException("Opportunity was not found.");
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode retomar oportunidades da sua própria carteira.");
         if (opportunity.Stage != OpportunityStage.Paused)
             throw new OpportunityValidationException("Only a paused opportunity can be resumed.");
 
@@ -498,6 +549,7 @@ public sealed class OpportunityService(CrmDbContext db)
     }
     public async Task<OpportunityResponse> CloseAsync(
         Guid actorId,
+        bool canViewAll,
         Guid opportunityId,
         string? reason,
         string? feedback,
@@ -516,6 +568,8 @@ public sealed class OpportunityService(CrmDbContext db)
             .SingleOrDefaultAsync(item => item.Id == opportunityId, cancellationToken);
         if (opportunity is null)
             throw new OpportunityValidationException("Opportunity was not found.");
+        if (!canViewAll && opportunity.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode encerrar oportunidades da sua própria carteira.");
         if (opportunity.Stage is OpportunityStage.Won or OpportunityStage.Closed)
             throw new OpportunityValidationException("Won and closed opportunities are terminal.");
 
@@ -565,7 +619,26 @@ public sealed class OpportunityService(CrmDbContext db)
             stage = opportunity.Stage.ToString()
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
-    private static OpportunityResponse ToResponse(Opportunity opportunity) => new(
+    private async Task<Dictionary<Guid, decimal>> LoadProposalTotalsAsync(
+        IEnumerable<Guid> opportunityIds, CancellationToken cancellationToken)
+    {
+        var ids = opportunityIds.Distinct().ToArray();
+        if (ids.Length == 0) return [];
+        var proposals = await db.Proposals.AsNoTracking()
+            .Include(p => p.Items)
+            .Where(p => ids.Contains(p.OpportunityId))
+            .ToListAsync(cancellationToken);
+        var totals = new Dictionary<Guid, decimal>();
+        foreach (var group in proposals.GroupBy(p => p.OpportunityId))
+        {
+            var latest = group.OrderByDescending(p => p.UpdatedAt).First();
+            var subtotal = latest.Items.Sum(i => i.Quantity * i.UnitPrice);
+            totals[group.Key] = Math.Max(0m, subtotal - latest.DiscountAmount + latest.FreightAmount);
+        }
+        return totals;
+    }
+
+    private static OpportunityResponse ToResponse(Opportunity opportunity, decimal proposalTotal = 0m) => new(
         opportunity.Id,
         opportunity.ClientId,
         opportunity.Client?.CompanyName ?? string.Empty,
@@ -576,8 +649,12 @@ public sealed class OpportunityService(CrmDbContext db)
         opportunity.ResponsibleUser?.Name ?? string.Empty,
         opportunity.CreatedAt,
         opportunity.UpdatedAt,
-        opportunity.FollowUpDate,
-        opportunity.ClosedReason);
+        opportunity.FollowUpDate ?? opportunity.Client?.NextContactDate,
+        opportunity.ClosedReason,
+        opportunity.Client?.Priority ?? "C",
+        opportunity.Client?.NextAction,
+        opportunity.Client?.ProductsWorked,
+        proposalTotal);
 }
 
 public sealed class OpportunityValidationException(string message) : Exception(message);

@@ -127,8 +127,13 @@ public static class AuthEndpoints
         {
             try
             {
-                var updated = await accounts.UpdateAsync(GetActorId(actor), id, request, cancellationToken);
+                var actorIsMaster = actor.HasClaim(JwtSessionService.GlobalMasterClaim, "true");
+                var updated = await accounts.UpdateAsync(GetActorId(actor), actorIsMaster, id, request, cancellationToken);
                 return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
             }
             catch (UserAccountValidationException exception)
             {

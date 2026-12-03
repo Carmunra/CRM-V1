@@ -20,7 +20,26 @@ public sealed record ClientWriteRequest(
     string? TaxId = null,
     string? BillingAddress = null,
     string? ShippingAddress = null,
-    string? Status = null);
+    string? Status = null,
+    string? Priority = null,
+    string? ProductsWorked = null,
+    string? NextAction = null,
+    DateOnly? NextContactDate = null);
+
+public sealed record ClientFollowUpRequest(
+    string? NextAction,
+    DateOnly? NextContactDate,
+    string? Priority = null,
+    string? ProductsWorked = null);
+
+public sealed record TransferClientRequest(Guid ResponsibleUserId);
+
+public sealed record CommercialSellerSummary(
+    Guid Id,
+    string Name,
+    string Email,
+    string Profile,
+    bool IsGlobalMaster);
 
 public sealed record ClientResponse(
     Guid Id,
@@ -38,6 +57,10 @@ public sealed record ClientResponse(
     DateTimeOffset InstagramFollowersUpdatedAt,
     string? SupplierType,
     string Status,
+    string Priority,
+    string? ProductsWorked,
+    string? NextAction,
+    DateOnly? NextContactDate,
     Guid ResponsibleUserId,
     string ResponsibleUserName,
     DateTimeOffset CreatedAt,
@@ -59,41 +82,66 @@ public sealed record ClientInteractionResponse(
 
 public sealed class ClientService(CrmDbContext db)
 {
-    public async Task<IReadOnlyList<ClientResponse>> ListAsync(string? search, CancellationToken cancellationToken)
+    private static readonly string[] ValidPriorities = ["A", "B", "C", "D", "E"];
+
+    public async Task<IReadOnlyList<CommercialSellerSummary>> ListCommercialSellersAsync(
+        CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking()
+            .Where(user => user.IsActive && (user.Department == UserDepartments.Sales || user.IsGlobalMaster))
+            .OrderBy(user => user.Name)
+            .Select(user => new CommercialSellerSummary(
+                user.Id, user.Name, user.Email, user.Profile, user.IsGlobalMaster))
+            .ToArrayAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ClientResponse>> ListAsync(
+        Guid actorId, bool canViewAll, string? search, CancellationToken cancellationToken)
     {
         var clients = db.Clients.AsNoTracking().Include(client => client.ResponsibleUser).AsQueryable();
+        if (!canViewAll)
+        {
+            clients = clients.Where(client => client.ResponsibleUserId == actorId);
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLowerInvariant();
+            var trimmed = search.Trim();
+            var term = (trimmed.Length > 200 ? trimmed[..200] : trimmed).ToLowerInvariant();
             clients = clients.Where(client => client.CompanyName.ToLower().Contains(term) ||
                 (client.ContactName != null && client.ContactName.ToLower().Contains(term)) ||
                 (client.ContactEmail != null && client.ContactEmail.ToLower().Contains(term)) ||
+                (client.Country != null && client.Country.ToLower().Contains(term)) ||
+                (client.ProductsWorked != null && client.ProductsWorked.ToLower().Contains(term)) ||
                 client.ContactPhone.ToLower().Contains(term));
         }
 
-        return (await clients.OrderBy(client => client.CompanyName).ToListAsync(cancellationToken))
+        return (await clients.OrderBy(client => client.Priority).ThenBy(client => client.CompanyName).ToListAsync(cancellationToken))
             .Select(ToResponse).ToArray();
     }
 
-    public async Task<ClientResponse?> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.Clients.AsNoTracking().Include(client => client.ResponsibleUser)
-            .Where(client => client.Id == id).Select(client => new ClientResponse(
-                client.Id, client.CompanyName, client.Country, client.TaxId, client.BillingAddress,
-                client.ShippingAddress, client.ContactName, client.ContactEmail, client.ContactPhone,
-                client.Instagram, client.Website, client.InstagramFollowers, client.InstagramFollowersUpdatedAt,
-                client.SupplierType.HasValue ? client.SupplierType.Value.ToString() : null, client.Status.ToString(), client.ResponsibleUserId,
-                client.ResponsibleUser!.Name, client.CreatedAt, client.UpdatedAt))
-            .SingleOrDefaultAsync(cancellationToken);
+    public async Task<ClientResponse?> GetAsync(
+        Guid actorId, bool canViewAll, Guid id, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.AsNoTracking().Include(item => item.ResponsibleUser)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode visualizar clientes da sua própria carteira.");
+        return ToResponse(client);
+    }
 
     public async Task<ClientResponse> CreateAsync(
-        Guid actorId, ClientWriteRequest request, CancellationToken cancellationToken)
+        Guid actorId, bool canViewAll, ClientWriteRequest request, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.Status) &&
             !string.Equals(request.Status, nameof(ClientStatus.Lead), StringComparison.OrdinalIgnoreCase))
             throw new ClientValidationException("Todo novo cadastro começa com status Lead.");
-        var input = Validate(request, ClientStatus.Lead);
-        await EnsureActiveSalesUserAsync(input.ResponsibleUserId, "responsible", cancellationToken);
+
         await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        if (!canViewAll && request.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Vendedores só podem cadastrar clientes atribuídos à própria carteira.");
+
+        var input = Validate(request, ClientStatus.Lead, "C");
+        await EnsureActiveSalesUserAsync(input.ResponsibleUserId, "responsible", cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
         var client = new Client
@@ -112,6 +160,10 @@ public sealed class ClientService(CrmDbContext db)
             InstagramFollowersUpdatedAt = now,
             SupplierType = input.SupplierType,
             Status = ClientStatus.Lead,
+            Priority = input.Priority,
+            ProductsWorked = input.ProductsWorked,
+            NextAction = input.NextAction,
+            NextContactDate = input.NextContactDate,
             ResponsibleUserId = input.ResponsibleUserId,
             CreatedAt = now,
             UpdatedAt = now
@@ -125,18 +177,24 @@ public sealed class ClientService(CrmDbContext db)
     }
 
     public async Task<ClientResponse?> UpdateAsync(
-        Guid actorId, Guid id, ClientWriteRequest request, CancellationToken cancellationToken)
+        Guid actorId, bool canViewAll, Guid id, ClientWriteRequest request, CancellationToken cancellationToken)
     {
         await EnsureAuthorizedActorAsync(actorId, cancellationToken);
         var client = await db.Clients.Include(item => item.ResponsibleUser)
             .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode editar clientes da sua própria carteira.");
+        if (!canViewAll && request.ResponsibleUserId != client.ResponsibleUserId)
+            throw new UnauthorizedAccessException("Apenas a gerência comercial pode transferir um cliente para outro vendedor.");
 
-        var input = Validate(request, client.Status);
+        var input = Validate(request, client.Status, client.Priority);
         await EnsureActiveSalesUserAsync(input.ResponsibleUserId, "responsible", cancellationToken);
         var previous = Snapshot(client);
         var followersChanged = client.InstagramFollowers != input.InstagramFollowers;
         var statusChanged = client.Status != input.Status;
+        var transferred = client.ResponsibleUserId != input.ResponsibleUserId;
+
         client.CompanyName = input.CompanyName;
         client.Country = input.Country;
         client.TaxId = input.TaxId;
@@ -151,22 +209,145 @@ public sealed class ClientService(CrmDbContext db)
         if (followersChanged) client.InstagramFollowersUpdatedAt = DateTimeOffset.UtcNow;
         client.SupplierType = input.SupplierType;
         client.Status = input.Status;
+        client.Priority = input.Priority;
+        client.ProductsWorked = input.ProductsWorked;
+        client.NextAction = input.NextAction;
+        client.NextContactDate = input.NextContactDate;
         client.ResponsibleUserId = input.ResponsibleUserId;
         client.UpdatedAt = DateTimeOffset.UtcNow;
-        db.AuditLogs.Add(CreateAudit(actorId, client, statusChanged ? "status_alterado" : "atualizado",
-            previous, Snapshot(client)));
+
+        if (transferred)
+        {
+            await PropagateTransferAsync(client.Id, input.ResponsibleUserId, cancellationToken);
+        }
+
+        if (input.NextContactDate is not null)
+        {
+            await SyncOpenOpportunityFollowUpAsync(client.Id, input.NextContactDate, cancellationToken);
+        }
+
+        var action = transferred ? "transferido" : statusChanged ? "status_alterado" : "atualizado";
+        db.AuditLogs.Add(CreateAudit(actorId, client, action, previous, Snapshot(client)));
         await db.SaveChangesAsync(cancellationToken);
         client.ResponsibleUser = await db.Users.AsNoTracking()
             .SingleAsync(user => user.Id == client.ResponsibleUserId, cancellationToken);
         return ToResponse(client);
     }
 
-    public async Task<IReadOnlyList<ClientInteractionResponse>?> ListInteractionsAsync(
-        Guid actorId, Guid clientId, CancellationToken cancellationToken)
+    public async Task<ClientResponse?> UpdateFollowUpAsync(
+        Guid actorId, bool canViewAll, Guid id, ClientFollowUpRequest request, CancellationToken cancellationToken)
     {
         await EnsureAuthorizedActorAsync(actorId, cancellationToken);
-        if (!await db.Clients.AsNoTracking().AnyAsync(client => client.Id == clientId, cancellationToken))
-            return null;
+        var client = await db.Clients.Include(item => item.ResponsibleUser)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode atualizar clientes da sua própria carteira.");
+
+        var previous = Snapshot(client);
+        client.NextAction = Optional(request.NextAction, 500, "Próxima ação");
+        client.NextContactDate = request.NextContactDate;
+        if (request.Priority is not null)
+        {
+            client.Priority = NormalizePriority(request.Priority, client.Priority);
+        }
+        if (request.ProductsWorked is not null)
+        {
+            client.ProductsWorked = Optional(request.ProductsWorked, 1000, "Produtos que trabalha");
+        }
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await SyncOpenOpportunityFollowUpAsync(client.Id, client.NextContactDate, cancellationToken);
+
+        db.AuditLogs.Add(CreateAudit(actorId, client, "followup_atualizado", previous, Snapshot(client)));
+        await db.SaveChangesAsync(cancellationToken);
+        return ToResponse(client);
+    }
+
+    public async Task<ClientResponse?> TransferAsync(
+        Guid actorId, Guid id, Guid newResponsibleUserId, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        await EnsureActiveSalesUserAsync(newResponsibleUserId, "responsible", cancellationToken);
+
+        var client = await db.Clients.Include(item => item.ResponsibleUser)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (client is null) return null;
+
+        var previous = Snapshot(client);
+        client.ResponsibleUserId = newResponsibleUserId;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await PropagateTransferAsync(client.Id, newResponsibleUserId, cancellationToken);
+
+        db.AuditLogs.Add(CreateAudit(actorId, client, "transferido", previous, Snapshot(client)));
+        await db.SaveChangesAsync(cancellationToken);
+        client.ResponsibleUser = await db.Users.AsNoTracking()
+            .SingleAsync(user => user.Id == client.ResponsibleUserId, cancellationToken);
+        return ToResponse(client);
+    }
+
+    public async Task<Guid?> EnsurePrimaryOpportunityAsync(
+        Guid actorId, bool canViewAll, Guid clientId, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        var client = await db.Clients.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == clientId, cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode acessar clientes da sua própria carteira.");
+
+        var existingId = await db.Opportunities.AsNoTracking()
+            .Where(opp => opp.ClientId == clientId)
+            .OrderByDescending(opp => opp.Stage != OpportunityStage.Closed && opp.Stage != OpportunityStage.Won)
+            .ThenByDescending(opp => opp.CreatedAt)
+            .Select(opp => (Guid?)opp.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existingId.HasValue) return existingId.Value;
+
+        var now = DateTimeOffset.UtcNow;
+        var opportunity = new Opportunity
+        {
+            ClientId = client.Id,
+            ResponsibleUserId = client.ResponsibleUserId,
+            Title = client.NextAction ?? $"Atendimento comercial · {client.CompanyName}",
+            DestinationCountry = client.Country,
+            FollowUpDate = client.NextContactDate,
+            Stage = OpportunityStage.Prospecting,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        db.Opportunities.Add(opportunity);
+        db.AuditLogs.Add(new AuditLog
+        {
+            UserId = actorId,
+            Entity = "oportunidade",
+            EntityId = opportunity.Id,
+            Action = "criado",
+            NewData = JsonDocument.Parse(JsonSerializer.Serialize(new
+            {
+                opportunity.ClientId,
+                opportunity.ResponsibleUserId,
+                opportunity.Title,
+                opportunity.DestinationCountry,
+                stage = opportunity.Stage.ToString()
+            }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return opportunity.Id;
+    }
+
+    public async Task<IReadOnlyList<ClientInteractionResponse>?> ListInteractionsAsync(
+        Guid actorId, bool canViewAll, Guid clientId, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        var client = await db.Clients.AsNoTracking()
+            .Where(item => item.Id == clientId)
+            .Select(item => new { item.Id, item.ResponsibleUserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode visualizar o histórico de clientes da sua carteira.");
 
         var items = await db.ClientInteractions.AsNoTracking()
             .Where(item => item.ClientId == clientId)
@@ -186,11 +367,16 @@ public sealed class ClientService(CrmDbContext db)
     }
 
     public async Task<ClientInteractionResponse?> RecordInteractionAsync(
-        Guid actorId, Guid clientId, ClientInteractionRequest request, CancellationToken cancellationToken)
+        Guid actorId, bool canViewAll, Guid clientId, ClientInteractionRequest request, CancellationToken cancellationToken)
     {
         await EnsureAuthorizedActorAsync(actorId, cancellationToken);
-        if (!await db.Clients.AsNoTracking().AnyAsync(client => client.Id == clientId, cancellationToken))
-            return null;
+        var client = await db.Clients.AsNoTracking()
+            .Where(item => item.Id == clientId)
+            .Select(item => new { item.Id, item.ResponsibleUserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode registrar contatos em clientes da sua carteira.");
 
         var normalizedChannel = request.Channel?.Trim();
         if (!Enum.GetNames<OpportunityContactChannel>().Contains(normalizedChannel, StringComparer.Ordinal) ||
@@ -227,6 +413,45 @@ public sealed class ClientService(CrmDbContext db)
             interaction.CreatedAt);
     }
 
+    private async Task PropagateTransferAsync(Guid clientId, Guid newResponsibleUserId, CancellationToken cancellationToken)
+    {
+        var opportunities = await db.Opportunities
+            .Where(opp => opp.ClientId == clientId)
+            .ToListAsync(cancellationToken);
+        foreach (var opp in opportunities)
+        {
+            opp.ResponsibleUserId = newResponsibleUserId;
+            opp.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        var oppIds = opportunities.Select(opp => opp.Id).ToArray();
+        if (oppIds.Length > 0)
+        {
+            var proposals = await db.Proposals
+                .Where(p => oppIds.Contains(p.OpportunityId))
+                .ToListAsync(cancellationToken);
+            foreach (var proposal in proposals)
+            {
+                proposal.ResponsibleUserId = newResponsibleUserId;
+                proposal.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+        }
+    }
+
+    private async Task SyncOpenOpportunityFollowUpAsync(Guid clientId, DateOnly? nextContactDate, CancellationToken cancellationToken)
+    {
+        var openOpps = await db.Opportunities
+            .Where(opp => opp.ClientId == clientId &&
+                opp.Stage != OpportunityStage.Won &&
+                opp.Stage != OpportunityStage.Closed)
+            .ToListAsync(cancellationToken);
+        foreach (var opp in openOpps)
+        {
+            opp.FollowUpDate = nextContactDate;
+            opp.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+    }
+
     private async Task EnsureActiveSalesUserAsync(Guid userId, string role, CancellationToken cancellationToken)
     {
         var valid = await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
@@ -245,7 +470,7 @@ public sealed class ClientService(CrmDbContext db)
             throw new ClientValidationException("Usuário autenticado não tem acesso ao diretório de clientes.");
     }
 
-    private static ValidatedClient Validate(ClientWriteRequest request, ClientStatus currentStatus)
+    private static ValidatedClient Validate(ClientWriteRequest request, ClientStatus currentStatus, string currentPriority)
     {
         var companyName = Required(request.CompanyName, 200, "Empresa");
         var contactName = Optional(request.ContactName, 160, "Contato responsável");
@@ -277,12 +502,27 @@ public sealed class ClientService(CrmDbContext db)
                 throw new ClientValidationException("Um Cliente não pode voltar ao status Lead.");
         }
 
+        var priority = NormalizePriority(request.Priority, currentPriority);
+
         return new ValidatedClient(
             companyName, contactName, email, phone, instagram, website, followers,
-            supplierType, status, request.ResponsibleUserId,
+            supplierType, status, priority,
+            Optional(request.ProductsWorked, 1000, "Produtos que trabalha"),
+            Optional(request.NextAction, 500, "Próxima ação"),
+            request.NextContactDate,
+            request.ResponsibleUserId,
             Optional(request.Country, 100, "País"), Optional(request.TaxId, 80, "Tax ID"),
             Optional(request.BillingAddress, 500, "Endereço de faturamento"),
             Optional(request.ShippingAddress, 500, "Endereço de entrega"));
+    }
+
+    private static string NormalizePriority(string? value, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        var upper = value.Trim().ToUpperInvariant();
+        if (!ValidPriorities.Contains(upper, StringComparer.Ordinal))
+            throw new ClientValidationException("Prioridade inválida. Use A, B, C, D ou E.");
+        return upper;
     }
 
     private static string Required(string? value, int maxLength, string label)
@@ -364,6 +604,10 @@ public sealed class ClientService(CrmDbContext db)
         client.InstagramFollowers,
         supplierType = client.SupplierType?.ToString(),
         status = client.Status.ToString(),
+        client.Priority,
+        client.ProductsWorked,
+        client.NextAction,
+        client.NextContactDate,
         client.ResponsibleUserId
     }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
@@ -371,13 +615,15 @@ public sealed class ClientService(CrmDbContext db)
         client.Id, client.CompanyName, client.Country, client.TaxId, client.BillingAddress,
         client.ShippingAddress, client.ContactName, client.ContactEmail, client.ContactPhone,
         client.Instagram, client.Website, client.InstagramFollowers, client.InstagramFollowersUpdatedAt,
-        client.SupplierType?.ToString(), client.Status.ToString(), client.ResponsibleUserId,
+        client.SupplierType?.ToString(), client.Status.ToString(), client.Priority,
+        client.ProductsWorked, client.NextAction, client.NextContactDate, client.ResponsibleUserId,
         client.ResponsibleUser?.Name ?? string.Empty, client.CreatedAt, client.UpdatedAt);
 
     private sealed record ValidatedClient(
         string CompanyName, string? ContactName, string? ContactEmail, string ContactPhone,
         string? Instagram, string? Website, long InstagramFollowers, SupplierType? SupplierType,
-        ClientStatus Status, Guid ResponsibleUserId, string? Country, string? TaxId,
+        ClientStatus Status, string Priority, string? ProductsWorked, string? NextAction,
+        DateOnly? NextContactDate, Guid ResponsibleUserId, string? Country, string? TaxId,
         string? BillingAddress, string? ShippingAddress);
 }
 

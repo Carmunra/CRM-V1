@@ -12,21 +12,37 @@ public static class ProposalEndpoints
     {
         var collection = endpoints.MapGroup("/api/opportunities/{opportunityId:guid}/proposals")
             .RequireAuthorization(AuthorizationPolicies.Sales);
-        collection.MapGet("", async (Guid opportunityId, ProposalService service, CancellationToken cancellationToken) =>
+        collection.MapGet("", async (Guid opportunityId, ClaimsPrincipal actor, ProposalService service, CancellationToken cancellationToken) =>
         {
-            var proposals = await service.ListAsync(opportunityId, cancellationToken);
-            return proposals is null ? Results.NotFound() : Results.Ok(proposals);
+            try
+            {
+                var proposals = await service.ListAsync(
+                    opportunityId, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return proposals is null ? Results.NotFound() : Results.Ok(proposals);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         });
         collection.MapPost("", (Guid opportunityId, SaveProposalRequest request, ClaimsPrincipal actor,
             ProposalService service, CancellationToken cancellationToken) => SaveAsync(
-            () => service.CreateAsync(opportunityId, ActorId(actor), IsMaster(actor), request, cancellationToken),
+            () => service.CreateAsync(opportunityId, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), request, cancellationToken),
             proposal => Results.Created($"/api/proposals/{proposal.Id}", proposal)));
 
         var item = endpoints.MapGroup("/api/proposals/{id:guid}").RequireAuthorization(AuthorizationPolicies.Sales);
-        item.MapGet("", async (Guid id, ProposalService service, CancellationToken cancellationToken) =>
+        item.MapGet("", async (Guid id, ClaimsPrincipal actor, ProposalService service, CancellationToken cancellationToken) =>
         {
-            var proposal = await service.GetAsync(id, cancellationToken);
-            return proposal is null ? Results.NotFound() : Results.Ok(proposal);
+            try
+            {
+                var proposal = await service.GetAsync(
+                    id, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return proposal is null ? Results.NotFound() : Results.Ok(proposal);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         });
         item.MapPut("", async (Guid id, SaveProposalRequest request, ClaimsPrincipal actor, ProposalService service,
             IAuthorizationService authorization, CancellationToken cancellationToken) =>
@@ -40,10 +56,18 @@ public static class ProposalEndpoints
             () => service.DecideApprovalAsync(id, ActorId(actor), request, cancellationToken), Results.Ok))
             .RequireAuthorization(AuthorizationPolicies.CommercialManager);
 
-        item.MapGet("/versions", async (Guid id, ProposalService service, CancellationToken cancellationToken) =>
+        item.MapGet("/versions", async (Guid id, ClaimsPrincipal actor, ProposalService service, CancellationToken cancellationToken) =>
         {
-            var versions = await service.ListVersionsAsync(id, cancellationToken);
-            return versions is null ? Results.NotFound() : Results.Ok(versions);
+            try
+            {
+                var versions = await service.ListVersionsAsync(
+                    id, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return versions is null ? Results.NotFound() : Results.Ok(versions);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         });
         item.MapPost("/versions", async (Guid id, IssueProposalVersionRequest request, ClaimsPrincipal actor,
             ProposalService service, IAuthorizationService authorization, CancellationToken cancellationToken) =>
@@ -73,18 +97,34 @@ public static class ProposalEndpoints
 
         var versions = endpoints.MapGroup("/api/proposal-versions/{versionId:guid}")
             .RequireAuthorization(AuthorizationPolicies.Sales);
-        versions.MapGet("", async (Guid versionId, ProposalService service, CancellationToken cancellationToken) =>
+        versions.MapGet("", async (Guid versionId, ClaimsPrincipal actor, ProposalService service, CancellationToken cancellationToken) =>
         {
-            var version = await service.GetVersionAsync(versionId, cancellationToken);
-            return version is null ? Results.NotFound() : Results.Ok(version);
+            try
+            {
+                var version = await service.GetVersionAsync(
+                    versionId, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return version is null ? Results.NotFound() : Results.Ok(version);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
         });
-        versions.MapGet("/pdf", async (Guid versionId, ProposalService service, CancellationToken cancellationToken) =>
+        versions.MapGet("/pdf", async (Guid versionId, ClaimsPrincipal actor, ProposalService service, CancellationToken cancellationToken) =>
         {
-            var rendered = await service.RenderVersionPdfAsync(versionId, cancellationToken);
-            return rendered is null
-                ? Results.NotFound()
-                : Results.File(rendered.Value.Bytes, "application/pdf", rendered.Value.FileName);
-        });
+            try
+            {
+                var rendered = await service.RenderVersionPdfAsync(
+                    versionId, ActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return rendered is null
+                    ? Results.NotFound()
+                    : Results.File(rendered.Value.Bytes, "application/pdf", rendered.Value.FileName);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireRateLimiting("pdf-render");
         versions.MapPost("/send", async (Guid versionId, RecordProposalSendRequest request, ClaimsPrincipal actor,
             ProposalService service, IAuthorizationService authorization, CancellationToken cancellationToken) =>
         {

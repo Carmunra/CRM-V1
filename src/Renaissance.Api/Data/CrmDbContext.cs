@@ -20,6 +20,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<ProposalVersion> ProposalVersions => Set<ProposalVersion>();
     public DbSet<ProposalTrackingEvent> ProposalTrackingEvents => Set<ProposalTrackingEvent>();
     public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
+    public DbSet<SalesReward> SalesRewards => Set<SalesReward>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -148,6 +149,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 table.HasCheckConstraint("ck_clientes_seguidores_instagram_nonnegative", "seguidores_instagram >= 0");
                 table.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IS NULL OR tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
                 table.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
+                table.HasCheckConstraint("ck_clientes_prioridade", "prioridade IN ('A', 'B', 'C', 'D', 'E')");
             });
             entity.HasKey(client => client.Id);
             entity.Property(client => client.Id).HasColumnName("id");
@@ -166,6 +168,11 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(client => client.SupplierType).HasColumnName("tipo_fornecedor").HasConversion<string>().HasMaxLength(30);
             entity.Property(client => client.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired()
                 .HasDefaultValue(ClientStatus.Lead);
+            entity.Property(client => client.Priority).HasColumnName("prioridade").HasMaxLength(1).IsRequired()
+                .HasDefaultValue("C");
+            entity.Property(client => client.ProductsWorked).HasColumnName("produtos_trabalhados").HasMaxLength(1000);
+            entity.Property(client => client.NextAction).HasColumnName("proxima_acao").HasMaxLength(500);
+            entity.Property(client => client.NextContactDate).HasColumnName("data_proximo_contato");
             entity.Property(client => client.ResponsibleUserId).HasColumnName("vendedor_responsavel_id");
             entity.Property(client => client.CreatedAt).HasColumnName("criado_em");
             entity.Property(client => client.UpdatedAt).HasColumnName("atualizado_em");
@@ -471,6 +478,21 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(ev => new { ev.ProposalVersionId, ev.OccurredAt });
             entity.HasIndex(ev => new { ev.OpportunityId, ev.OccurredAt });
         });
+
+        modelBuilder.Entity<SalesReward>(entity =>
+        {
+            entity.ToTable("recompensas_comerciais", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_recompensas_xp_positivo", "xp_necessario > 0");
+            });
+            entity.HasKey(reward => reward.Id);
+            entity.Property(reward => reward.Id).HasColumnName("id");
+            entity.Property(reward => reward.Title).HasColumnName("titulo").HasMaxLength(160).IsRequired();
+            entity.Property(reward => reward.Description).HasColumnName("descricao").HasMaxLength(500);
+            entity.Property(reward => reward.RequiredXp).HasColumnName("xp_necessario");
+            entity.Property(reward => reward.IsActive).HasColumnName("ativo").HasDefaultValue(true);
+            entity.Property(reward => reward.CreatedAt).HasColumnName("criado_em");
+        });
     }
 }
 
@@ -557,6 +579,10 @@ public sealed class Client
     public DateTimeOffset InstagramFollowersUpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public SupplierType? SupplierType { get; set; }
     public ClientStatus Status { get; set; } = ClientStatus.Lead;
+    public string Priority { get; set; } = "C";
+    public string? ProductsWorked { get; set; }
+    public string? NextAction { get; set; }
+    public DateOnly? NextContactDate { get; set; }
     public Guid ResponsibleUserId { get; set; }
     public User? ResponsibleUser { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -642,4 +668,14 @@ public sealed class Opportunity
     public OpportunityStage Stage { get; set; } = OpportunityStage.Prospecting;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class SalesReward
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Title { get; set; }
+    public string? Description { get; set; }
+    public int RequiredXp { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

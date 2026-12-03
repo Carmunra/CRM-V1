@@ -30,6 +30,11 @@ public static class AuthorizationPolicies
                  context.User.HasClaim(JwtSessionService.ProfileClaim, UserProfiles.Administrator))));
     }
 
+    public static bool CanViewAllCommercialData(ClaimsPrincipal user) =>
+        IsGlobalMaster(user) ||
+        (user.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Sales) &&
+         user.HasClaim(JwtSessionService.ProfileClaim, UserProfiles.CommercialManager));
+
     private static bool IsGlobalMaster(ClaimsPrincipal user) =>
         user.HasClaim(JwtSessionService.GlobalMasterClaim, "true");
 }

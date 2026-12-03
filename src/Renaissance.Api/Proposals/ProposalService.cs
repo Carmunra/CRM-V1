@@ -140,11 +140,13 @@ public sealed class ProposalService(CrmDbContext db)
     private static readonly string[] SupportedLanguages = ["PT", "EN", "ES"];
     private static readonly JsonSerializerOptions SnapshotJsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<IReadOnlyList<ProposalView>?> ListAsync(Guid opportunityId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProposalView>?> ListAsync(
+        Guid opportunityId, Guid actorId, bool canViewAll, CancellationToken cancellationToken)
     {
         var opportunity = await db.Opportunities.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == opportunityId, cancellationToken);
         if (opportunity is null) return null;
+        EnsureCanWrite(opportunity.ResponsibleUserId, actorId, canViewAll);
 
         var proposals = await db.Proposals.AsNoTracking().Include(row => row.Items)
             .Where(row => row.OpportunityId == opportunityId)
@@ -153,11 +155,13 @@ public sealed class ProposalService(CrmDbContext db)
         return proposals.Select(row => ToView(row, opportunity.ClientId, approvers)).ToArray();
     }
 
-    public async Task<ProposalView?> GetAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ProposalView?> GetAsync(
+        Guid id, Guid actorId, bool canViewAll, CancellationToken cancellationToken)
     {
         var proposal = await db.Proposals.AsNoTracking().Include(row => row.Items)
             .SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (proposal is null) return null;
+        EnsureCanWrite(proposal.ResponsibleUserId, actorId, canViewAll);
         var clientId = await GetClientIdAsync(proposal.OpportunityId, cancellationToken);
         var approvers = await LoadApproverNamesAsync([proposal], cancellationToken);
         return ToView(proposal, clientId, approvers);
@@ -311,10 +315,17 @@ public sealed class ProposalService(CrmDbContext db)
 
     public async Task<IReadOnlyList<ProposalVersionView>?> ListVersionsAsync(
         Guid proposalId,
+        Guid actorId,
+        bool canViewAll,
         CancellationToken cancellationToken)
     {
-        if (!await db.Proposals.AsNoTracking().AnyAsync(row => row.Id == proposalId, cancellationToken))
+        var proposalOwner = await db.Proposals.AsNoTracking()
+            .Where(row => row.Id == proposalId)
+            .Select(row => (Guid?)row.ResponsibleUserId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (proposalOwner is null)
             return null;
+        EnsureCanWrite(proposalOwner.Value, actorId, canViewAll);
 
         var versions = await db.ProposalVersions.AsNoTracking()
             .Where(row => row.ProposalId == proposalId)
@@ -338,11 +349,34 @@ public sealed class ProposalService(CrmDbContext db)
             eventsByVersion.GetValueOrDefault(row.Id, []))).ToArray();
     }
 
-    public async Task<ProposalVersionView?> GetVersionAsync(Guid versionId, CancellationToken cancellationToken)
+    public async Task<ProposalVersionView?> GetVersionAsync(
+        Guid versionId,
+        Guid actorId,
+        bool canViewAll,
+        CancellationToken cancellationToken)
     {
         var version = await db.ProposalVersions.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
         if (version is null) return null;
+        var proposalOwner = await db.Proposals.AsNoTracking()
+            .Where(row => row.Id == version.ProposalId)
+            .Select(row => row.ResponsibleUserId)
+            .SingleAsync(cancellationToken);
+        EnsureCanWrite(proposalOwner, actorId, canViewAll);
+        return await LoadVersionViewAsync(version, cancellationToken);
+    }
+
+    private async Task<ProposalVersionView?> GetVersionInternalAsync(Guid versionId, CancellationToken cancellationToken)
+    {
+        var version = await db.ProposalVersions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
+        return version is null ? null : await LoadVersionViewAsync(version, cancellationToken);
+    }
+
+    private async Task<ProposalVersionView> LoadVersionViewAsync(
+        ProposalVersion version,
+        CancellationToken cancellationToken)
+    {
         var events = await db.ProposalTrackingEvents.AsNoTracking()
             .Where(row => row.ProposalVersionId == version.Id)
             .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
@@ -391,7 +425,7 @@ public sealed class ProposalService(CrmDbContext db)
         };
         db.ProposalTrackingEvents.Add(trackingEvent);
         await db.SaveChangesAsync(cancellationToken);
-        return await GetVersionAsync(version.Id, cancellationToken);
+        return await GetVersionInternalAsync(version.Id, cancellationToken);
     }
 
     public async Task<ProposalVersionView?> RecordOutcomeAsync(
@@ -429,16 +463,23 @@ public sealed class ProposalService(CrmDbContext db)
         };
         db.ProposalTrackingEvents.Add(trackingEvent);
         await db.SaveChangesAsync(cancellationToken);
-        return await GetVersionAsync(version.Id, cancellationToken);
+        return await GetVersionInternalAsync(version.Id, cancellationToken);
     }
 
     public async Task<(byte[] Bytes, string FileName)?> RenderVersionPdfAsync(
         Guid versionId,
+        Guid actorId,
+        bool canViewAll,
         CancellationToken cancellationToken)
     {
         var version = await db.ProposalVersions.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == versionId, cancellationToken);
         if (version is null) return null;
+        var proposalOwner = await db.Proposals.AsNoTracking()
+            .Where(row => row.Id == version.ProposalId)
+            .Select(row => row.ResponsibleUserId)
+            .SingleAsync(cancellationToken);
+        EnsureCanWrite(proposalOwner, actorId, canViewAll);
         var snapshot = JsonSerializer.Deserialize<ProposalVersionSnapshot>(version.SnapshotJson, SnapshotJsonOptions)
             ?? throw new InvalidOperationException("Stored proposal version snapshot is invalid.");
         var bytes = ProposalPdfRenderer.Render(snapshot);
@@ -467,7 +508,7 @@ public sealed class ProposalService(CrmDbContext db)
                 .SingleOrDefaultAsync(row => row.ProposalId == proposal.Id && row.IdempotencyKey == idempotencyKey, cancellationToken);
             if (existingVersion is not null)
             {
-                var replayed = await GetVersionAsync(existingVersion.Id, cancellationToken);
+                var replayed = await GetVersionInternalAsync(existingVersion.Id, cancellationToken);
                 return new IssuedVersionResult(replayed!, IsNew: false);
             }
         }

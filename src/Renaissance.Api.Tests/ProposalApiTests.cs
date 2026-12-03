@@ -101,7 +101,8 @@ public sealed class ProposalApiTests
 
         var first = proposals[0];
         var route = $"/api/proposals/{first.GetProperty("id").GetGuid()}";
-        var readable = await otherClient.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync(route)).StatusCode);
+        var readable = await managerClient.GetFromJsonAsync<JsonElement>(route);
         Assert.Equal(10m, readable.GetProperty("total").GetDecimal());
         var initialRevision = first.TryGetProperty("revision", out var revision) ? revision.GetInt32() : 1;
         var itemId = Assert.Single(first.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
@@ -530,10 +531,13 @@ public sealed class ProposalApiTests
         Assert.Equal(190.00m, v2.GetProperty("total").GetDecimal());
         Assert.Equal("ES", v2.GetProperty("language").GetString());
 
-        var list = await otherClient.GetFromJsonAsync<JsonElement>(versionsRoute);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync(versionsRoute)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/proposal-versions/{v1Id}")).StatusCode);
+
+        var list = await managerClient.GetFromJsonAsync<JsonElement>(versionsRoute);
         Assert.Equal(2, list.GetArrayLength());
 
-        var fetchedV1 = await otherClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{v1Id}");
+        var fetchedV1 = await managerClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{v1Id}");
         var v1Snapshot = fetchedV1.GetProperty("snapshot");
         Assert.Equal("Renaissance Original LTDA", v1Snapshot.GetProperty("issuer").GetProperty("legalName").GetString());
         Assert.Equal("Cliente de proposta", v1Snapshot.GetProperty("client").GetProperty("companyName").GetString());
@@ -604,9 +608,10 @@ public sealed class ProposalApiTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await adminClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/proposal-versions/{Guid.NewGuid()}/pdf")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ownerClient.GetAsync($"/api/proposal-versions/{Guid.NewGuid()}/pdf")).StatusCode);
 
-        using var v1PdfResponse = await otherClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf");
+        using var v1PdfResponse = await ownerClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf");
         Assert.Equal(HttpStatusCode.OK, v1PdfResponse.StatusCode);
         Assert.Equal("application/pdf", v1PdfResponse.Content.Headers.ContentType?.MediaType);
         var v1Bytes = await v1PdfResponse.Content.ReadAsByteArrayAsync();
@@ -650,13 +655,13 @@ public sealed class ProposalApiTests
         var v2Id = v2.GetProperty("id").GetGuid();
 
         var v1AgainText = System.Text.Encoding.Latin1.GetString(
-            await (await otherClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).Content.ReadAsByteArrayAsync());
+            await (await masterClient.GetAsync($"/api/proposal-versions/{v1Id}/pdf")).Content.ReadAsByteArrayAsync());
         Assert.Contains("Renaissance Bio Global", v1AgainText, StringComparison.Ordinal);
         Assert.Contains("$110.00", v1AgainText, StringComparison.Ordinal);
         Assert.DoesNotContain("Prime Beauty", v1AgainText, StringComparison.Ordinal);
 
         var v2PdfText = System.Text.Encoding.Latin1.GetString(
-            await (await otherClient.GetAsync($"/api/proposal-versions/{v2Id}/pdf")).Content.ReadAsByteArrayAsync());
+            await (await masterClient.GetAsync($"/api/proposal-versions/{v2Id}/pdf")).Content.ReadAsByteArrayAsync());
         Assert.StartsWith("%PDF-1.4", v2PdfText, StringComparison.Ordinal);
         Assert.Contains("PROPUESTA COMERCIAL", v2PdfText, StringComparison.Ordinal);
         Assert.Contains("Prime Beauty", v2PdfText, StringComparison.Ordinal);
@@ -776,11 +781,14 @@ public sealed class ProposalApiTests
         Assert.Equal("Accepted", afterOutcome.GetProperty("commercialOutcome").GetString());
         Assert.Equal(2, afterOutcome.GetProperty("trackingEvents").GetArrayLength());
 
-        var reloadedVersion = await otherClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{versionId}");
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/proposal-versions/{versionId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/opportunities/{opportunity.Id}/timeline")).StatusCode);
+
+        var reloadedVersion = await managerClient.GetFromJsonAsync<JsonElement>($"/api/proposal-versions/{versionId}");
         Assert.Equal("WhatsApp", reloadedVersion.GetProperty("lastSentChannel").GetString());
         Assert.Equal("Accepted", reloadedVersion.GetProperty("commercialOutcome").GetString());
 
-        var timeline = await otherClient.GetFromJsonAsync<JsonElement>($"/api/opportunities/{opportunity.Id}/timeline");
+        var timeline = await managerClient.GetFromJsonAsync<JsonElement>($"/api/opportunities/{opportunity.Id}/timeline");
         var timelineItems = timeline.EnumerateArray().ToArray();
         Assert.Contains(timelineItems, item =>
             item.GetProperty("type").GetString() == "ProposalSent" &&
