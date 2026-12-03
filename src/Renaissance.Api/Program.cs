@@ -21,6 +21,7 @@ using Renaissance.Api.Data;
 using Renaissance.Api.Gamification;
 using Renaissance.Api.Opportunities;
 using Renaissance.Api.Proposals;
+using Renaissance.Api.WhatsApp;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(kestrel =>
@@ -42,6 +43,10 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CompanySettingsService>();
 builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<GamificationService>();
+builder.Services.AddHttpClient("EvolutionApi");
+builder.Services.AddSingleton<IWhatsAppGateway, EvolutionWhatsAppClient>();
+builder.Services.AddScoped<WhatsAppAutomationService>();
+builder.Services.AddHostedService<DailyProspectDigestWorker>();
 builder.Services.AddScoped<AdminBootstrapper>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -271,6 +276,7 @@ app.MapCatalogEndpoints();
 app.MapCompanySettingsEndpoints();
 app.MapProposalEndpoints();
 app.MapGamificationEndpoints();
+app.MapWhatsAppAndOrderEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {

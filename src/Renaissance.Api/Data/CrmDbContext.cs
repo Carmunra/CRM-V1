@@ -21,6 +21,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<ProposalTrackingEvent> ProposalTrackingEvents => Set<ProposalTrackingEvent>();
     public DbSet<DataProtectionKeyRecord> DataProtectionKeys => Set<DataProtectionKeyRecord>();
     public DbSet<SalesReward> SalesRewards => Set<SalesReward>();
+    public DbSet<WhatsAppSettings> WhatsAppSettings => Set<WhatsAppSettings>();
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -493,6 +495,54 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(reward => reward.IsActive).HasColumnName("ativo").HasDefaultValue(true);
             entity.Property(reward => reward.CreatedAt).HasColumnName("criado_em");
         });
+
+        modelBuilder.Entity<WhatsAppSettings>(entity =>
+        {
+            entity.ToTable("configuracao_whatsapp", "core", table =>
+            {
+                table.HasCheckConstraint("ck_whatsapp_hora", "hora_resumo >= 0 AND hora_resumo <= 23");
+                table.HasCheckConstraint("ck_whatsapp_minuto", "minuto_resumo >= 0 AND minuto_resumo <= 59");
+            });
+            entity.HasKey(cfg => cfg.Id);
+            entity.Property(cfg => cfg.Id).HasColumnName("id");
+            entity.Property(cfg => cfg.Enabled).HasColumnName("ativo").HasDefaultValue(true);
+            entity.Property(cfg => cfg.TargetPhone).HasColumnName("telefone_destino").HasMaxLength(30);
+            entity.Property(cfg => cfg.SendOnOrderCreated).HasColumnName("enviar_ao_gerar_pedido").HasDefaultValue(true);
+            entity.Property(cfg => cfg.SendDailyDigest).HasColumnName("enviar_resumo_diario").HasDefaultValue(true);
+            entity.Property(cfg => cfg.DailyDigestHour).HasColumnName("hora_resumo").HasDefaultValue(8);
+            entity.Property(cfg => cfg.DailyDigestMinute).HasColumnName("minuto_resumo").HasDefaultValue(30);
+            entity.Property(cfg => cfg.TimeZoneId).HasColumnName("fuso_horario").HasMaxLength(80).HasDefaultValue("America/Sao_Paulo").IsRequired();
+            entity.Property(cfg => cfg.LastDigestSentDate).HasColumnName("ultimo_resumo_enviado_em");
+            entity.Property(cfg => cfg.UpdatedAt).HasColumnName("atualizado_em");
+        });
+
+        modelBuilder.Entity<SalesOrder>(entity =>
+        {
+            entity.ToTable("pedidos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_pedidos_total_nonnegative", "total >= 0");
+            });
+            entity.HasKey(order => order.Id);
+            entity.Property(order => order.Id).HasColumnName("id");
+            entity.Property(order => order.OrderNumber).HasColumnName("numero_pedido").HasMaxLength(40).IsRequired();
+            entity.Property(order => order.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(order => order.ProposalVersionId).HasColumnName("proposta_versao_id");
+            entity.Property(order => order.ClientId).HasColumnName("cliente_id");
+            entity.Property(order => order.ResponsibleUserId).HasColumnName("vendedor_id");
+            entity.Property(order => order.Total).HasColumnName("total").HasPrecision(18, 2);
+            entity.Property(order => order.Currency).HasColumnName("moeda").HasMaxLength(3).IsRequired();
+            entity.Property(order => order.Notes).HasColumnName("observacoes").HasMaxLength(1000);
+            entity.Property(order => order.WhatsAppSentAt).HasColumnName("whatsapp_enviado_em");
+            entity.Property(order => order.WhatsAppStatus).HasColumnName("whatsapp_status").HasMaxLength(200);
+            entity.Property(order => order.CreatedByUserId).HasColumnName("criado_por_id");
+            entity.Property(order => order.CreatedAt).HasColumnName("criado_em");
+            entity.HasIndex(order => order.OrderNumber).IsUnique().HasDatabaseName("ux_pedidos_numero");
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(order => order.OpportunityId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProposalVersion>().WithMany().HasForeignKey(order => order.ProposalVersionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(order => order.Client).WithMany().HasForeignKey(order => order.ClientId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(order => order.ResponsibleUser).WithMany().HasForeignKey(order => order.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(order => order.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }
 
@@ -677,5 +727,38 @@ public sealed class SalesReward
     public string? Description { get; set; }
     public int RequiredXp { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WhatsAppSettings
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public bool Enabled { get; set; } = true;
+    public string? TargetPhone { get; set; }
+    public bool SendOnOrderCreated { get; set; } = true;
+    public bool SendDailyDigest { get; set; } = true;
+    public int DailyDigestHour { get; set; } = 8;
+    public int DailyDigestMinute { get; set; } = 30;
+    public string TimeZoneId { get; set; } = "America/Sao_Paulo";
+    public DateOnly? LastDigestSentDate { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class SalesOrder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string OrderNumber { get; set; }
+    public Guid OpportunityId { get; set; }
+    public Guid ProposalVersionId { get; set; }
+    public Guid ClientId { get; set; }
+    public Client? Client { get; set; }
+    public Guid ResponsibleUserId { get; set; }
+    public User? ResponsibleUser { get; set; }
+    public decimal Total { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string? Notes { get; set; }
+    public DateTimeOffset? WhatsAppSentAt { get; set; }
+    public string? WhatsAppStatus { get; set; }
+    public Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

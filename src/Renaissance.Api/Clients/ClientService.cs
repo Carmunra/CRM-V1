@@ -436,6 +436,14 @@ public sealed class ClientService(CrmDbContext db)
                 proposal.UpdatedAt = DateTimeOffset.UtcNow;
             }
         }
+
+        var orders = await db.SalesOrders
+            .Where(o => o.ClientId == clientId)
+            .ToListAsync(cancellationToken);
+        foreach (var order in orders)
+        {
+            order.ResponsibleUserId = newResponsibleUserId;
+        }
     }
 
     private async Task SyncOpenOpportunityFollowUpAsync(Guid clientId, DateOnly? nextContactDate, CancellationToken cancellationToken)

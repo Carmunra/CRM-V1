@@ -571,6 +571,90 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Data.SalesOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criado_por_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moeda");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observacoes");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("numero_pedido");
+
+                    b.Property<Guid>("ProposalVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_versao_id");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendedor_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTimeOffset?>("WhatsAppSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("whatsapp_enviado_em");
+
+                    b.Property<string>("WhatsAppStatus")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("whatsapp_status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("OrderNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pedidos_numero");
+
+                    b.HasIndex("ProposalVersionId");
+
+                    b.HasIndex("ResponsibleUserId");
+
+                    b.ToTable("pedidos", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_pedidos_total_nonnegative", "total >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.SalesReward", b =>
                 {
                     b.Property<Guid>("Id")
@@ -690,6 +774,74 @@ namespace Renaissance.Api.Migrations
                         .HasFilter("master_global = TRUE");
 
                     b.ToTable("usuarios", "core");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.WhatsAppSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DailyDigestHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(8)
+                        .HasColumnName("hora_resumo");
+
+                    b.Property<int>("DailyDigestMinute")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("minuto_resumo");
+
+                    b.Property<bool>("Enabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ativo");
+
+                    b.Property<DateOnly?>("LastDigestSentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ultimo_resumo_enviado_em");
+
+                    b.Property<bool>("SendDailyDigest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("enviar_resumo_diario");
+
+                    b.Property<bool>("SendOnOrderCreated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("enviar_ao_gerar_pedido");
+
+                    b.Property<string>("TargetPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefone_destino");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("America/Sao_Paulo")
+                        .HasColumnName("fuso_horario");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("configuracao_whatsapp", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_whatsapp_hora", "hora_resumo >= 0 AND hora_resumo <= 23");
+
+                            t.HasCheckConstraint("ck_whatsapp_minuto", "minuto_resumo >= 0 AND minuto_resumo <= 59");
+                        });
                 });
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
@@ -1140,6 +1292,43 @@ namespace Renaissance.Api.Migrations
                     b.Navigation("Opportunity");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Data.SalesOrder", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.ProposalVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "ResponsibleUser")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+
+                    b.Navigation("ResponsibleUser");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>

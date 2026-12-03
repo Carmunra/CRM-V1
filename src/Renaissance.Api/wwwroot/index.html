@@ -655,6 +655,15 @@
           <span class="nav-label">Produtos</span>
           <span id="nav-catalog-count" class="nav-pill">0</span>
         </button>
+        <button id="orders-tab" type="button" aria-controls="orders-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span class="nav-label">Pedidos</span>
+          <span id="nav-orders-count" class="nav-pill">0</span>
+        </button>
+        <button id="whatsapp-tab" type="button" aria-controls="whatsapp-workspace" aria-selected="false" hidden>
+          <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          <span class="nav-label">WhatsApp &amp; Robô</span>
+        </button>
         <button id="company-tab" type="button" aria-controls="company-workspace" aria-selected="false" hidden>
           <svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
           <span class="nav-label">Empresa Emitente</span>
@@ -1103,6 +1112,139 @@
               </table>
               <p id="catalog-empty" class="empty-state" hidden>Nenhum produto cadastrado no catálogo.</p>
             </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3B: PEDIDOS GERADOS -->
+        <section id="orders-workspace" aria-label="Pedidos gerados" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">SALES ORDERS</div>
+              <h1>Pedidos</h1>
+              <p class="subtitle">Pedidos gerados a partir das propostas emitidas, com envio automático de descrição e PDF no WhatsApp.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-orders" class="secondary" type="button">Atualizar</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total de pedidos</span>
+              <span class="kpi-value" id="kpi-orders-total">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Volume total (USD)</span>
+              <span class="kpi-value" id="kpi-orders-value">$0,00</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Enviados no WhatsApp</span>
+              <span class="kpi-value" id="kpi-orders-sent">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Como gerar</span>
+              <span class="kpi-value" style="font-size:13px;padding-top:6px;">Proposta → Emitir → Gerar Pedido</span>
+            </div>
+          </div>
+
+          <p id="orders-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nº Pedido</th>
+                    <th>Cliente</th>
+                    <th>País</th>
+                    <th>Total (USD)</th>
+                    <th>Vendedor</th>
+                    <th>WhatsApp</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="order-rows"></tbody>
+              </table>
+              <p id="orders-empty" class="empty-state" hidden>Nenhum pedido gerado ainda. Abra uma proposta emitida e clique em "Gerar Pedido + WhatsApp".</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3C: WHATSAPP & ROBÔ DIÁRIO (EVOLUTION API) -->
+        <section id="whatsapp-workspace" aria-label="WhatsApp e automação diária" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">WHATSAPP AUTOMATION</div>
+              <h1>WhatsApp &amp; Robô Diário</h1>
+              <p class="subtitle">Conecte seu WhatsApp por QR Code para receber automaticamente o PDF + descrição de cada pedido e o resumo diário de prospects.</p>
+            </div>
+            <div class="page-actions">
+              <button id="wa-refresh-status" class="secondary" type="button">Atualizar status</button>
+            </div>
+          </div>
+
+          <p id="wa-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <div class="grid-two" style="align-items:start;">
+            <div class="panel" style="display:grid;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 style="font-family:Georgia,serif;font-weight:400;font-size:21px;margin:0;">1. Conexão do WhatsApp</h2>
+                <span id="wa-status-badge" class="badge inactive">Verificando...</span>
+              </div>
+              <p id="wa-status-desc" class="muted" style="margin:0;">Conecte um número de WhatsApp escaneando o QR Code (WhatsApp → Configurações → Aparelhos conectados).</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="wa-connect-btn" type="button">Conectar / Gerar QR Code</button>
+                <button id="wa-disconnect-btn" class="secondary" type="button">Desconectar</button>
+              </div>
+              <div id="wa-qr-box" class="form-box" style="justify-items:center;text-align:center;" hidden>
+                <img id="wa-qr-img" alt="QR Code para conectar WhatsApp" style="width:240px;height:240px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:8px;">
+                <p id="wa-pairing-code" class="muted" style="margin:0;" hidden></p>
+                <p class="muted" style="margin:0;">Após escanear no celular, clique em <strong>Atualizar status</strong>.</p>
+              </div>
+            </div>
+
+            <div class="panel" style="display:grid;gap:14px;">
+              <h2 style="font-family:Georgia,serif;font-weight:400;font-size:21px;margin:0;">2. Destino &amp; Agendamento</h2>
+              <form id="wa-settings-form" class="modal-form">
+                <label class="checkbox-row">
+                  <input type="checkbox" name="enabled" checked>
+                  <span>Ativar envio automático no WhatsApp</span>
+                </label>
+                <label>Número do WhatsApp que vai receber as mensagens (DDI + DDD + Número)
+                  <input name="targetPhone" maxlength="30" placeholder="Ex.: 5511999999999">
+                  <span class="field-hint">Somente números com DDI (Brasil = 55). Ex.: 5511988887777</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="sendOnOrderCreated" checked>
+                  <span>Enviar descrição completa + PDF automaticamente ao gerar um pedido</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="sendDailyDigest" checked>
+                  <span>Enviar resumo diário automático com os prospects do dia</span>
+                </label>
+                <div class="grid-two">
+                  <label>Horário do resumo diário (Brasília)
+                    <input name="digestTime" type="time" value="08:30" required>
+                  </label>
+                  <label>Último resumo enviado
+                    <input id="wa-last-digest" type="text" readonly value="Ainda não enviado">
+                  </label>
+                </div>
+                <div class="form-actions">
+                  <button id="wa-save-settings" type="submit">Salvar configurações</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;display:grid;gap:12px;">
+            <h2 style="font-family:Georgia,serif;font-weight:400;font-size:20px;margin:0;">3. Testar envios agora</h2>
+            <p class="muted" style="margin:0;">Depois de conectar o QR Code e salvar seu número acima, dispare um teste ou o resumo de prospects de hoje imediatamente.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button id="wa-send-test" class="secondary" type="button">Enviar mensagem de teste</button>
+              <button id="wa-send-digest-now" class="gold-btn" type="button">Enviar resumo de prospects de hoje agora</button>
+            </div>
+            <pre id="wa-digest-preview" style="margin:0;padding:14px;border-radius:10px;border:1px solid var(--line);background:#fafbfa;white-space:pre-wrap;font-family:inherit;font-size:12.5px;" hidden></pre>
           </div>
         </section>
 
@@ -1590,7 +1732,7 @@
         <dialog id="opportunity-details-dialog" class="wide" aria-labelledby="opportunity-details-title">
           <div class="modal-head">
             <div>
-              <h2 id="opportunity-details-title">Propostas &amp; Detalhes</h2>
+              <h2 id="opportunity-details-title">Propostas Comerciais</h2>
               <p id="opportunity-details-summary" class="muted" style="margin:4px 0 0;"></p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -1649,7 +1791,7 @@
               </section>
             </section>
 
-            <form id="interaction-form" class="detail-section">
+            <form id="interaction-form" class="detail-section" hidden>
               <h3>Registrar contato</h3>
               <label>Canal
                 <select name="channel" required>
@@ -1668,7 +1810,7 @@
               </div>
             </form>
 
-            <section class="detail-section" aria-labelledby="timeline-title">
+            <section id="opportunity-timeline-section" class="detail-section" aria-labelledby="timeline-title" hidden>
               <h3 id="timeline-title">Histórico cronológico</h3>
               <ol id="opportunity-timeline" class="timeline"></ol>
               <p id="timeline-empty" class="muted" hidden>Nenhum registro nesta oportunidade.</p>
@@ -2008,6 +2150,8 @@
       document.querySelector('#gamification-tab').hidden = !salesAccess;
       document.querySelector('#clients-tab').hidden = !salesAccess;
       document.querySelector('#catalog-tab').hidden = !salesAccess;
+      document.querySelector('#orders-tab').hidden = !salesAccess;
+      document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
       document.querySelector('#company-tab').hidden = !adminAccess;
       document.querySelector('#users-tab').hidden = !adminAccess;
 
@@ -2032,6 +2176,7 @@
         await loadOpportunitySalesUsers();
         resetCatalogForm();
         await loadCatalog();
+        await loadOrders();
         await loadGamificationSummary();
         await selectSalesView('pipeline');
       } else {
@@ -2752,6 +2897,8 @@
       document.querySelector('#open-client-from-opp').hidden = true;
       document.querySelector('#opportunity-details-notice').textContent = '';
       detailsDialog.showModal();
+      const body = detailsDialog.querySelector('.modal-body');
+      if (body) body.scrollTop = 0;
       await loadOpportunityDetails(id, selectedProposalId);
     }
 
@@ -2764,16 +2911,16 @@
           fetch(`/api/opportunities/${id}/timeline`)
         ]);
         if (!opportunityResponse.ok || !timelineResponse.ok)
-          throw new Error('Não foi possível carregar os detalhes e o histórico.');
+          throw new Error('Não foi possível carregar os detalhes da proposta.');
         const opportunity = await opportunityResponse.json();
         const timeline = await timelineResponse.json();
         if (interactionForm.dataset.opportunityId !== id) return;
         document.querySelector('#opportunity-details-summary').textContent =
-          `${opportunity.clientName} · ${opportunity.title} · ${stageLabelMap[opportunity.stage] || opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
+          `${opportunity.clientName} · ${stageLabelMap[opportunity.stage] || opportunity.stage} · Responsável: ${opportunity.responsibleUserName}`;
         const backBtn = document.querySelector('#open-client-from-opp');
         backBtn.hidden = false;
         backBtn.dataset.clientId = opportunity.clientId;
-        interactionForm.hidden = ['Won', 'Closed'].includes(opportunity.stage);
+        interactionForm.hidden = true;
         renderOpportunityTimeline(timeline);
         if (proposalOpportunity?.id !== opportunity.id || selectedProposalId) await loadProposals(opportunity, selectedProposalId);
       } catch (error) {
@@ -3042,6 +3189,14 @@
         pdfLink.rel = 'noopener';
         pdfLink.textContent = 'Baixar PDF';
         actions.append(pdfLink);
+        if (canTrack) {
+          const orderBtn = document.createElement('button');
+          orderBtn.type = 'button';
+          orderBtn.className = 'btn-sm';
+          orderBtn.textContent = 'Gerar Pedido + WhatsApp';
+          orderBtn.addEventListener('click', () => createOrderFromVersion(version.id, orderBtn));
+          actions.append(orderBtn);
+        }
         entry.append(heading, meta, trackingStatus, actions);
 
         if (canTrack) {
@@ -3431,12 +3586,175 @@
       catalogFormNotice.textContent = '';
     }
 
+    let salesOrders = [];
+
+    async function loadOrders() {
+      const response = await fetch('/api/orders');
+      if (!response.ok) return;
+      salesOrders = await response.json();
+      document.querySelector('#nav-orders-count').textContent = String(salesOrders.length);
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const tbody = document.querySelector('#order-rows');
+      const totalVal = salesOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const sentCount = salesOrders.filter(o => Boolean(o.whatsAppSentAt)).length;
+      document.querySelector('#kpi-orders-total').textContent = String(salesOrders.length);
+      document.querySelector('#kpi-orders-value').textContent = proposalMoney.format(totalVal);
+      document.querySelector('#kpi-orders-sent').textContent = String(sentCount);
+      tbody.replaceChildren();
+      for (const order of salesOrders) {
+        const tr = document.createElement('tr');
+        const numTd = document.createElement('td');
+        const code = document.createElement('span');
+        code.className = 'cell-title';
+        code.textContent = order.orderNumber;
+        const dt = document.createElement('span');
+        dt.className = 'cell-sub';
+        dt.textContent = new Date(order.createdAt).toLocaleString('pt-BR');
+        numTd.append(code, dt);
+
+        const cliTd = document.createElement('td');
+        cliTd.textContent = order.clientName || '—';
+
+        const ctryTd = document.createElement('td');
+        ctryTd.append(createCountryDisplay(order.country));
+
+        const totalTd = document.createElement('td');
+        totalTd.style.fontWeight = '750';
+        totalTd.textContent = proposalMoney.format(Number(order.total || 0));
+
+        const ownerTd = document.createElement('td');
+        ownerTd.textContent = order.responsibleUserName || '—';
+
+        const waTd = document.createElement('td');
+        const waBadge = document.createElement('span');
+        waBadge.className = order.whatsAppSentAt ? 'badge active' : 'badge inactive';
+        waBadge.textContent = order.whatsAppStatus || (order.whatsAppSentAt ? 'Enviado' : 'Pendente');
+        waTd.append(waBadge);
+
+        const actTd = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.style.display = 'flex';
+        wrap.style.gap = '6px';
+        const pdfLink = document.createElement('a');
+        pdfLink.className = 'btn-link secondary btn-sm';
+        pdfLink.href = `/api/proposal-versions/${order.proposalVersionId}/pdf`;
+        pdfLink.target = '_blank';
+        pdfLink.rel = 'noopener';
+        pdfLink.textContent = 'PDF';
+        const resendBtn = document.createElement('button');
+        resendBtn.type = 'button';
+        resendBtn.className = 'gold-btn btn-sm';
+        resendBtn.textContent = 'Enviar WhatsApp';
+        resendBtn.addEventListener('click', () => resendOrderWhatsApp(order.id, resendBtn));
+        wrap.append(pdfLink, resendBtn);
+        actTd.append(wrap);
+
+        tr.append(numTd, cliTd, ctryTd, totalTd, ownerTd, waTd, actTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#orders-empty').hidden = salesOrders.length > 0;
+    }
+
+    async function createOrderFromVersion(versionId, btn) {
+      btn.disabled = true;
+      proposalNotice.textContent = '';
+      proposalNotice.classList.remove('ok');
+      try {
+        const response = await fetch(`/api/proposal-versions/${versionId}/order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ notes: null })
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível gerar o pedido.');
+        proposalNotice.textContent = `Pedido ${payload.orderNumber} gerado! WhatsApp: ${payload.whatsAppStatus || 'processado'}.`;
+        proposalNotice.classList.add('ok');
+        await loadOrders();
+      } catch (error) {
+        proposalNotice.textContent = error.message || 'Não foi possível gerar o pedido.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function resendOrderWhatsApp(orderId, btn) {
+      btn.disabled = true;
+      const notice = document.querySelector('#orders-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch(`/api/orders/${orderId}/resend-whatsapp`, {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível enviar o pedido no WhatsApp.');
+        notice.textContent = `Pedido ${payload.orderNumber}: ${payload.whatsAppStatus || 'enviado'}.`;
+        if (payload.whatsAppSentAt) notice.classList.add('ok');
+        await loadOrders();
+      } catch (error) {
+        notice.textContent = error.message || 'Não foi possível enviar o pedido no WhatsApp.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadWhatsAppSettings() {
+      const form = document.querySelector('#wa-settings-form');
+      const response = await fetch('/api/whatsapp/settings');
+      if (!response.ok) return;
+      const cfg = await response.json();
+      form.elements.namedItem('enabled').checked = Boolean(cfg.enabled);
+      form.elements.namedItem('targetPhone').value = cfg.targetPhone || '';
+      form.elements.namedItem('sendOnOrderCreated').checked = Boolean(cfg.sendOnOrderCreated);
+      form.elements.namedItem('sendDailyDigest').checked = Boolean(cfg.sendDailyDigest);
+      form.elements.namedItem('digestTime').value = `${String(cfg.dailyDigestHour).padStart(2, '0')}:${String(cfg.dailyDigestMinute).padStart(2, '0')}`;
+      document.querySelector('#wa-last-digest').value = cfg.lastDigestSentDate ? formatShortDate(cfg.lastDigestSentDate) : 'Ainda não enviado';
+    }
+
+    async function loadWhatsAppStatus() {
+      const badge = document.querySelector('#wa-status-badge');
+      const desc = document.querySelector('#wa-status-desc');
+      const qrBox = document.querySelector('#wa-qr-box');
+      const response = await fetch('/api/whatsapp/status');
+      if (!response.ok) {
+        badge.className = 'badge inactive';
+        badge.textContent = 'Erro ao consultar';
+        return;
+      }
+      const st = await response.json();
+      if (!st.configured) {
+        badge.className = 'badge inactive';
+        badge.textContent = 'Não configurado';
+        desc.textContent = st.error || 'Serviço Evolution API ainda não configurado.';
+        qrBox.hidden = true;
+      } else if (st.state === 'open') {
+        badge.className = 'badge active';
+        badge.textContent = 'Conectado';
+        desc.textContent = `Instância "${st.instanceName}" conectada e pronta para enviar pedidos (PDF) e resumo diário.`;
+        qrBox.hidden = true;
+      } else if (st.state === 'connecting') {
+        badge.className = 'badge master';
+        badge.textContent = 'Aguardando QR Code';
+        desc.textContent = 'Escaneie o QR Code com seu celular em WhatsApp → Aparelhos conectados.';
+      } else {
+        badge.className = 'badge inactive';
+        badge.textContent = st.state === 'unreachable' ? 'Iniciando serviço...' : 'Desconectado';
+        desc.textContent = st.error || 'Clique em "Conectar / Gerar QR Code" para vincular seu WhatsApp.';
+      }
+    }
+
     async function selectSalesView(view) {
       const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
       const showFollowUps = view === 'followups';
       const showGamification = view === 'gamification';
       const showCatalog = view === 'catalog';
+      const showOrders = view === 'orders';
+      const showWhatsApp = view === 'whatsapp';
       const showCompany = view === 'company';
       const showUsers = view === 'users';
 
@@ -3445,6 +3763,8 @@
       document.querySelector('#followups-workspace').hidden = !showFollowUps;
       document.querySelector('#gamification-workspace').hidden = !showGamification;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
+      document.querySelector('#orders-workspace').hidden = !showOrders;
+      document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
       document.querySelector('#company-workspace').hidden = !showCompany;
       document.querySelector('#users-workspace').hidden = !showUsers;
 
@@ -3453,6 +3773,8 @@
       document.querySelector('#followups-tab').setAttribute('aria-selected', String(showFollowUps));
       document.querySelector('#gamification-tab').setAttribute('aria-selected', String(showGamification));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
+      document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
+      document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
       document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
       document.querySelector('#users-tab').setAttribute('aria-selected', String(showUsers));
 
@@ -3461,6 +3783,8 @@
       if (showGamification) await loadGamificationSummary();
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
+      if (showOrders) await loadOrders();
+      if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
       if (showCompany) await loadCompanySettings();
       if (showUsers) await loadAdminUsers();
     }
@@ -4411,13 +4735,162 @@
       }
     });
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
+    document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
+    document.querySelector('#whatsapp-tab').addEventListener('click', () => selectSalesView('whatsapp'));
     document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
     document.querySelector('#users-tab').addEventListener('click', () => selectSalesView('users'));
     document.querySelector('#refresh-catalog').addEventListener('click', loadCatalog);
+    document.querySelector('#refresh-orders').addEventListener('click', loadOrders);
     document.querySelector('#refresh-users').addEventListener('click', loadAdminUsers);
     document.querySelector('#refresh-opportunities').addEventListener('click', loadOpportunities);
     document.querySelector('#refresh-followups').addEventListener('click', async () => { await loadClients(); await loadOpportunities(); });
     document.querySelector('#refresh-gamification').addEventListener('click', loadGamificationSummary);
+
+    document.querySelector('#wa-refresh-status').addEventListener('click', loadWhatsAppStatus);
+    document.querySelector('#wa-connect-btn').addEventListener('click', async () => {
+      const btn = document.querySelector('#wa-connect-btn');
+      const notice = document.querySelector('#wa-notice');
+      const qrBox = document.querySelector('#wa-qr-box');
+      const qrImg = document.querySelector('#wa-qr-img');
+      const pairingEl = document.querySelector('#wa-pairing-code');
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch('/api/whatsapp/connect', {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível iniciar a conexão.');
+        notice.textContent = payload.message || 'Solicitação enviada.';
+        if (payload.state === 'open') {
+          notice.classList.add('ok');
+          qrBox.hidden = true;
+        } else if (payload.qrCodeBase64) {
+          notice.classList.add('ok');
+          qrImg.src = payload.qrCodeBase64;
+          qrBox.hidden = false;
+          if (payload.pairingCode) {
+            pairingEl.textContent = `Código de pareamento: ${payload.pairingCode}`;
+            pairingEl.hidden = false;
+          } else {
+            pairingEl.hidden = true;
+          }
+        }
+        await loadWhatsAppStatus();
+      } catch (error) {
+        notice.textContent = error.message || 'Erro ao conectar WhatsApp.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#wa-disconnect-btn').addEventListener('click', async () => {
+      const btn = document.querySelector('#wa-disconnect-btn');
+      const notice = document.querySelector('#wa-notice');
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch('/api/whatsapp/disconnect', {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        notice.textContent = payload?.message || 'Desconectado.';
+        if (payload?.succeeded) notice.classList.add('ok');
+        document.querySelector('#wa-qr-box').hidden = true;
+        await loadWhatsAppStatus();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#wa-settings-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const btn = document.querySelector('#wa-save-settings');
+      const notice = document.querySelector('#wa-notice');
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const [hourStr, minStr] = String(form.elements.namedItem('digestTime').value || '08:30').split(':');
+        const payload = {
+          enabled: Boolean(form.elements.namedItem('enabled').checked),
+          targetPhone: form.elements.namedItem('targetPhone').value.trim() || null,
+          sendOnOrderCreated: Boolean(form.elements.namedItem('sendOnOrderCreated').checked),
+          sendDailyDigest: Boolean(form.elements.namedItem('sendDailyDigest').checked),
+          dailyDigestHour: Number(hourStr || 8),
+          dailyDigestMinute: Number(minStr || 30),
+          timeZoneId: 'America/Sao_Paulo'
+        };
+        const response = await fetch('/api/whatsapp/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar as configurações.');
+        notice.textContent = 'Configurações de WhatsApp e robô diário salvas com sucesso!';
+        notice.classList.add('ok');
+        await loadWhatsAppSettings();
+      } catch (error) {
+        notice.textContent = error.message || 'Erro ao salvar configurações.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#wa-send-test').addEventListener('click', async () => {
+      const btn = document.querySelector('#wa-send-test');
+      const notice = document.querySelector('#wa-notice');
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch('/api/whatsapp/test', {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível enviar o teste.');
+        notice.textContent = payload?.message || 'Mensagem de teste enviada!';
+        notice.classList.add('ok');
+      } catch (error) {
+        notice.textContent = error.message || 'Erro ao enviar teste.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector('#wa-send-digest-now').addEventListener('click', async () => {
+      const btn = document.querySelector('#wa-send-digest-now');
+      const notice = document.querySelector('#wa-notice');
+      const previewEl = document.querySelector('#wa-digest-preview');
+      btn.disabled = true;
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const response = await fetch('/api/whatsapp/send-daily-digest', {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken }
+        });
+        const payload = await response.json().catch(() => null);
+        if (payload?.preview) {
+          previewEl.textContent = payload.preview;
+          previewEl.hidden = false;
+        }
+        if (!response.ok) throw new Error(payload?.error || 'Não foi possível enviar o resumo diário.');
+        notice.textContent = `Resumo enviado no WhatsApp (${payload.overdueCount} atrasado(s), ${payload.todayCount} para hoje).`;
+        notice.classList.add('ok');
+      } catch (error) {
+        notice.textContent = error.message || 'Erro ao disparar resumo diário.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.querySelector('#jump-to-followups').addEventListener('click', () => selectSalesView('followups'));
     document.querySelector('#jump-to-paused').addEventListener('click', () => {
       document.querySelector('#pipeline-filter-form').elements.namedItem('stage').value = 'Paused';
