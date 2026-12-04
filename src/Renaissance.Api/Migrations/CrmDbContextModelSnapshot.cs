@@ -30,9 +30,45 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("BoxGrossWeightKg")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("caixa_peso_bruto_kg");
+
+                    b.Property<decimal?>("BoxHeightCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("caixa_altura_cm");
+
+                    b.Property<decimal?>("BoxLengthCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("caixa_comprimento_cm");
+
+                    b.Property<decimal?>("BoxWidthCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("caixa_largura_cm");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("categoria");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
+
+                    b.Property<string>("InternationalDescription")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("descricao_internacional");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ativo");
 
                     b.Property<decimal>("MinimumPrice")
                         .HasPrecision(18, 2)
@@ -45,10 +81,29 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("character varying(240)")
                         .HasColumnName("nome");
 
+                    b.Property<string>("Ncm")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ncm");
+
+                    b.Property<decimal?>("NetWeightGrams")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("peso_liquido_unit_g");
+
                     b.Property<decimal>("ReferencePrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("preco_referencia");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("sku");
+
+                    b.Property<int?>("UnitsPerBox")
+                        .HasColumnType("integer")
+                        .HasColumnName("unidades_por_caixa");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -58,13 +113,30 @@ namespace Renaissance.Api.Migrations
 
                     b.HasIndex("Name");
 
+                    b.HasIndex("Sku")
+                        .IsUnique()
+                        .HasDatabaseName("ux_catalogo_produtos_sku")
+                        .HasFilter("sku IS NOT NULL");
+
                     b.ToTable("catalogo_produtos", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_catalogo_produtos_caixa_alt", "caixa_altura_cm IS NULL OR caixa_altura_cm > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_caixa_comp", "caixa_comprimento_cm IS NULL OR caixa_comprimento_cm > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_caixa_larg", "caixa_largura_cm IS NULL OR caixa_largura_cm > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_caixa_peso", "caixa_peso_bruto_kg IS NULL OR caixa_peso_bruto_kg > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_peso_liquido", "peso_liquido_unit_g IS NULL OR peso_liquido_unit_g > 0");
+
                             t.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
 
                             t.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
 
                             t.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_unidades_caixa", "unidades_por_caixa IS NULL OR unidades_por_caixa > 0");
                         });
                 });
 
@@ -844,6 +916,194 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Logistics.StandardLeadTime", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("DestinationCountry")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("pais_destino");
+
+                    b.Property<int>("EstimatedBusinessDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_uteis_estimados");
+
+                    b.Property<string>("Modal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modal");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("observacoes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DestinationCountry", "Modal")
+                        .IsUnique()
+                        .HasDatabaseName("ux_prazos_padronizados_pais_modal");
+
+                    b.ToTable("prazos_padronizados", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_prazos_padronizados_dias", "dias_uteis_estimados > 0");
+
+                            t.HasCheckConstraint("ck_prazos_padronizados_modal", "modal IN ('Air', 'Sea', 'Road', 'Courier')");
+
+                            t.HasCheckConstraint("ck_prazos_padronizados_pais", "length(pais_destino) = 2");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.StockMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("referencia_externa");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lote_id");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<int>("NewQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade_nova");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorrido_em");
+
+                    b.Property<int>("PreviousQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade_anterior");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("produto_id");
+
+                    b.Property<int>("QuantityDelta")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade_delta");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("LotId", "OccurredAt");
+
+                    b.HasIndex("ProductId", "OccurredAt");
+
+                    b.ToTable("estoque_movimentacoes", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_estoque_movimentacoes_motivo", "length(trim(motivo)) > 0");
+
+                            t.HasCheckConstraint("ck_estoque_movimentacoes_qtd_anterior", "quantidade_anterior >= 0");
+
+                            t.HasCheckConstraint("ck_estoque_movimentacoes_qtd_nova", "quantidade_nova >= 0");
+
+                            t.HasCheckConstraint("ck_estoque_movimentacoes_tipo", "tipo IN ('Inbound', 'Outbound', 'Adjustment', 'Reservation', 'ReservationRelease', 'SeparationOutbound')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.WarehouseStockLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateOnly?>("ExpirationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("data_validade");
+
+                    b.Property<string>("LotNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("lote");
+
+                    b.Property<int>("PhysicalQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade_fisica");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("produto_id");
+
+                    b.Property<int>("ReservedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("quantidade_reservada");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revisao");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "ExpirationDate");
+
+                    b.HasIndex("ProductId", "LotNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estoque_lotes_produto_lote");
+
+                    b.ToTable("estoque_lotes", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_estoque_lotes_fisica", "quantidade_fisica >= 0");
+
+                            t.HasCheckConstraint("ck_estoque_lotes_lote", "length(trim(lote)) > 0");
+
+                            t.HasCheckConstraint("ck_estoque_lotes_reservada", "quantidade_reservada >= 0 AND quantidade_reservada <= quantidade_fisica");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1329,6 +1589,44 @@ namespace Renaissance.Api.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.StockMovement", b =>
+                {
+                    b.HasOne("Renaissance.Api.Logistics.WarehouseStockLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Catalog.CatalogProduct", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.WarehouseStockLot", b =>
+                {
+                    b.HasOne("Renaissance.Api.Catalog.CatalogProduct", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>

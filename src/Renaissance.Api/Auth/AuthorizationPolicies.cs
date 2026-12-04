@@ -7,6 +7,8 @@ public static class AuthorizationPolicies
 {
     public const string Sales = "sales";
     public const string CommercialManager = "commercial-manager";
+    public const string Logistics = "logistics";
+    public const string CatalogRead = "catalog-read";
     public const string Administrator = "administrator";
     public const string CompanySettingsRead = "company-settings-read";
 
@@ -19,6 +21,15 @@ public static class AuthorizationPolicies
             .RequireAssertion(context => IsGlobalMaster(context.User) ||
                 (context.User.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Sales) &&
                  context.User.HasClaim(JwtSessionService.ProfileClaim, UserProfiles.CommercialManager))));
+        options.AddPolicy(Logistics, policy => policy.RequireAuthenticatedUser()
+            .RequireAssertion(context => IsGlobalMaster(context.User) ||
+                (context.User.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Logistics) &&
+                 context.User.HasClaim(JwtSessionService.ProfileClaim, UserProfiles.Logistics))));
+        options.AddPolicy(CatalogRead, policy => policy.RequireAuthenticatedUser()
+            .RequireAssertion(context => IsGlobalMaster(context.User) ||
+                context.User.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Sales) ||
+                (context.User.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Logistics) &&
+                 context.User.HasClaim(JwtSessionService.ProfileClaim, UserProfiles.Logistics))));
         options.AddPolicy(Administrator, policy => policy.RequireAuthenticatedUser()
             .RequireAssertion(context => IsGlobalMaster(context.User) ||
                 (context.User.HasClaim(JwtSessionService.DepartmentClaim, UserDepartments.Admin) &&

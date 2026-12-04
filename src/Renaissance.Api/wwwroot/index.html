@@ -589,6 +589,36 @@
     }
     .footer-legal strong { color: #4b5f52; }
 
+    /* Logistics Module Subtabs & Lot Chips */
+    .subtab-bar {
+      display: inline-flex; gap: 6px; padding: 5px; border-radius: 11px;
+      background: #eef1ed; border: 1px solid var(--line); margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .subtab-bar button {
+      background: transparent; border-color: transparent; color: #4d5d52;
+      padding: 7px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    }
+    .subtab-bar button:hover { background: rgba(255, 255, 255, .6); color: var(--ink); border-color: transparent; }
+    .subtab-bar button[aria-selected="true"] {
+      background: #fff; color: var(--forest); border-color: var(--line);
+      box-shadow: 0 1px 3px rgba(17, 31, 22, .08);
+    }
+    .lot-list { display: grid; gap: 6px; margin-top: 6px; }
+    .lot-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-soft);
+      font-size: 12px;
+    }
+    .lot-chip-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge.danger { background: var(--crimson-soft); color: var(--crimson); border-color: #f2c4c0; }
+    .cubage-result-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+      padding: 14px; border-radius: 10px; background: #f2f7f3; border: 1px solid #d7e6dc;
+    }
+    .cubage-metric { display: grid; gap: 2px; }
+    .cubage-metric-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #56655b; }
+    .cubage-metric-value { font-size: 17px; font-weight: 750; color: var(--forest); }
+
     @media (max-width: 980px) {
       .app-shell { flex-direction: column; }
       .sidebar { width: 100%; min-width: 0; height: auto; position: static; padding: 14px 16px; }
@@ -659,6 +689,11 @@
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span class="nav-label">Pedidos</span>
           <span id="nav-orders-count" class="nav-pill">0</span>
+        </button>
+        <button id="logistics-tab" type="button" aria-controls="logistics-workspace" aria-selected="false" hidden>
+          <svg viewBox="0 0 24 24"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+          <span class="nav-label">Logística</span>
+          <span id="nav-logistics-alert" class="nav-pill alert" hidden>0</span>
         </button>
         <button id="whatsapp-tab" type="button" aria-controls="whatsapp-workspace" aria-selected="false" hidden>
           <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -1336,6 +1371,134 @@
           </div>
         </section>
 
+        <!-- VIEW 6: MÓDULO DE LOGÍSTICA (ESTOQUE, CUBAGEM & PRAZOS PADRONIZADOS) -->
+        <section id="logistics-workspace" aria-label="Módulo de Logística" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">INTERNATIONAL LOGISTICS</div>
+              <h1>Logística</h1>
+              <p class="subtitle">Gestão de estoque por lote (FEFO), especificações e cubagem de caixas, movimentações auditadas e matriz de prazos padronizados.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-logistics" class="secondary" type="button">Atualizar</button>
+              <button id="open-logistics-lot-modal" type="button" hidden>+ Novo lote</button>
+              <button id="open-logistics-leadtime-modal" class="gold-btn" type="button" hidden>+ Novo prazo</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Produtos no estoque</span>
+              <span class="kpi-value" id="kpi-log-products">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Unidades disponíveis</span>
+              <span class="kpi-value" id="kpi-log-available">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Unidades reservadas</span>
+              <span class="kpi-value" id="kpi-log-reserved">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Sem estoque (alerta)</span>
+              <span class="kpi-value danger" id="kpi-log-out">0</span>
+            </div>
+          </div>
+
+          <div class="subtab-bar" role="tablist" aria-label="Áreas de logística">
+            <button id="log-subtab-inventory" type="button" role="tab" aria-selected="true">Estoque &amp; Cubagem</button>
+            <button id="log-subtab-movements" type="button" role="tab" aria-selected="false">Histórico de Movimentações</button>
+            <button id="log-subtab-leadtimes" type="button" role="tab" aria-selected="false">Prazos Padronizados</button>
+          </div>
+
+          <p id="logistics-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <!-- Subaba 1: Estoque & Cubagem -->
+          <div id="log-panel-inventory">
+            <div class="filter-strip">
+              <label>Buscar produto / SKU / NCM
+                <input id="log-inventory-search" type="search" placeholder="Ex.: AUR-PN, Botulax, 3304...">
+              </label>
+              <label class="checkbox-row" style="flex:0 0 auto;min-width:auto;padding-bottom:8px;">
+                <input id="log-inventory-only-out" type="checkbox">
+                <span>Apenas sem estoque disponível</span>
+              </label>
+            </div>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Produto / SKU / NCM</th>
+                      <th>Caixa &amp; Cubagem</th>
+                      <th>Físico</th>
+                      <th>Reservado</th>
+                      <th>Disponível</th>
+                      <th>Lotes (FEFO)</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="log-inventory-rows"></tbody>
+                </table>
+                <p id="log-inventory-empty" class="empty-state" hidden>Nenhum produto encontrado para os filtros aplicados.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subaba 2: Histórico de Movimentações -->
+          <div id="log-panel-movements" hidden>
+            <div class="filter-strip">
+              <label>Filtrar por produto
+                <select id="log-movement-product-filter"><option value="">Todos os produtos</option></select>
+              </label>
+              <div class="filter-actions">
+                <button id="refresh-log-movements" class="secondary" type="button">Atualizar histórico</button>
+              </div>
+            </div>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Data / Hora</th>
+                      <th>Produto</th>
+                      <th>Lote</th>
+                      <th>Tipo</th>
+                      <th>Variação</th>
+                      <th>Saldo</th>
+                      <th>Motivo / Referência</th>
+                      <th>Responsável</th>
+                    </tr>
+                  </thead>
+                  <tbody id="log-movement-rows"></tbody>
+                </table>
+                <p id="log-movements-empty" class="empty-state" hidden>Nenhuma movimentação de estoque registrada ainda.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subaba 3: Prazos Padronizados -->
+          <div id="log-panel-leadtimes" hidden>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>País de destino (ISO-2)</th>
+                      <th>Modal</th>
+                      <th>Prazo estimado</th>
+                      <th>Observações</th>
+                      <th id="log-leadtimes-actions-head" hidden>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="log-leadtime-rows"></tbody>
+                </table>
+                <p id="log-leadtimes-empty" class="empty-state" hidden>Nenhum prazo padronizado configurado ainda.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- MODAL: ADD / EDIT CLIENT (Screenshot 5) -->
         <dialog id="client-modal" aria-labelledby="form-title">
           <div class="modal-head">
@@ -1663,6 +1826,7 @@
                 <select name="roleKey" required>
                   <option value="VENDAS|COMERCIAL">Comercial (VENDAS · COMERCIAL)</option>
                   <option value="VENDAS|GERENTE_COMERCIAL">Gerente Comercial (VENDAS · GERENTE_COMERCIAL)</option>
+                  <option value="LOGISTICA|LOGISTICA">Logística (LOGISTICA · LOGISTICA)</option>
                   <option value="ADM|ADMINISTRATIVO">Administrativo (ADM · ADMINISTRATIVO)</option>
                 </select>
               </label>
@@ -1822,6 +1986,165 @@
           <span><strong>RENAISSANCE BIO</strong> · LATAM Wholesale CRM</span>
           <span><strong>KRIOS TECH</strong> · Arquitetura Corporativa</span>
         </div>
+
+        <!-- MODAL: LOGISTICS PRODUCT SPECS & CUBAGE -->
+        <dialog id="logistics-specs-modal" aria-labelledby="logistics-specs-title">
+          <div class="modal-head">
+            <h2 id="logistics-specs-title">Especificações Logísticas</h2>
+            <button type="button" class="modal-close" id="close-logistics-specs-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="logistics-specs-form" class="modal-form">
+              <div class="grid-two">
+                <label>SKU (único)<input name="sku" maxlength="60" placeholder="Ex.: AUR-PN-2ML"></label>
+                <label>NCM<input name="ncm" maxlength="20" placeholder="Ex.: 3304.99.90"></label>
+              </div>
+              <div class="grid-two">
+                <label>Categoria<input name="category" maxlength="100" placeholder="Ex.: Skinboosters"></label>
+                <label>Status do produto
+                  <select name="isActive">
+                    <option value="true">Ativo</option>
+                    <option value="false">Inativo</option>
+                  </select>
+                </label>
+              </div>
+              <label>Descrição internacional (EN/ES)<input name="internationalDescription" maxlength="400" placeholder="Ex.: Aurora Polynucleotide 2ml Box"></label>
+              <div class="form-box">
+                <p class="form-box-title">Dimensões da caixa &amp; peso (Cubagem)</p>
+                <div class="grid-two">
+                  <label>Peso líquido unitário (g)<input name="netWeightGrams" type="number" min="0.001" step="0.001"></label>
+                  <label>Unidades por caixa<input name="unitsPerBox" type="number" min="1" step="1"></label>
+                </div>
+                <div class="grid-two">
+                  <label>Comprimento caixa (cm)<input name="boxLengthCm" type="number" min="0.01" step="0.01"></label>
+                  <label>Largura caixa (cm)<input name="boxWidthCm" type="number" min="0.01" step="0.01"></label>
+                </div>
+                <div class="grid-two">
+                  <label>Altura caixa (cm)<input name="boxHeightCm" type="number" min="0.01" step="0.01"></label>
+                  <label>Peso bruto da caixa (kg)<input name="boxGrossWeightKg" type="number" min="0.001" step="0.001"></label>
+                </div>
+              </div>
+              <p id="logistics-specs-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-specs">Cancelar</button>
+                <button type="submit" id="save-logistics-specs">Salvar especificações</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: CUBAGE SIMULATOR -->
+        <dialog id="logistics-cubage-modal" aria-labelledby="logistics-cubage-title">
+          <div class="modal-head">
+            <h2 id="logistics-cubage-title">Simular Cubagem &amp; Peso</h2>
+            <button type="button" class="modal-close" id="close-logistics-cubage-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="logistics-cubage-form" class="modal-form">
+              <p id="logistics-cubage-product-label" class="muted" style="margin:0;"></p>
+              <div class="grid-two" style="align-items:end;">
+                <label>Quantidade de unidades<input name="quantity" type="number" min="1" step="1" value="12" required></label>
+                <button type="submit" id="run-logistics-cubage">Calcular no servidor</button>
+              </div>
+              <p id="logistics-cubage-notice" class="notice" role="status" aria-live="polite"></p>
+              <div id="logistics-cubage-result" class="cubage-result-grid" hidden>
+                <div class="cubage-metric"><span class="cubage-metric-label">Caixas estimadas</span><span class="cubage-metric-value" id="cub-res-boxes">—</span></div>
+                <div class="cubage-metric"><span class="cubage-metric-label">Caixas exatas</span><span class="cubage-metric-value" id="cub-res-exact">—</span></div>
+                <div class="cubage-metric"><span class="cubage-metric-label">Cubagem total (m³)</span><span class="cubage-metric-value" id="cub-res-volume">—</span></div>
+                <div class="cubage-metric"><span class="cubage-metric-label">Peso bruto total (kg)</span><span class="cubage-metric-value" id="cub-res-weight">—</span></div>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: NEW STOCK LOT -->
+        <dialog id="logistics-lot-modal" aria-labelledby="logistics-lot-title">
+          <div class="modal-head">
+            <h2 id="logistics-lot-title">Novo lote de estoque</h2>
+            <button type="button" class="modal-close" id="close-logistics-lot-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="logistics-lot-form" class="modal-form">
+              <label>Produto<select name="productId" required></select></label>
+              <div class="grid-two">
+                <label>Código do lote *<input name="lotNumber" required maxlength="80" placeholder="Ex.: LOT-2026-01"></label>
+                <label>Data de validade (opcional)<input name="expirationDate" type="date"></label>
+              </div>
+              <div class="grid-two">
+                <label>Quantidade física inicial *<input name="initialQuantity" type="number" min="0" step="1" value="0" required></label>
+                <label>Referência / NF (opcional)<input name="externalReference" maxlength="120" placeholder="Ex.: NF-4589"></label>
+              </div>
+              <label>Motivo / observação<input name="reason" maxlength="500" placeholder="Ex.: Recebimento de fornecedor"></label>
+              <p id="logistics-lot-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-lot">Cancelar</button>
+                <button type="submit" id="save-logistics-lot">Cadastrar lote</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: STOCK MOVEMENT -->
+        <dialog id="logistics-movement-modal" aria-labelledby="logistics-movement-title">
+          <div class="modal-head">
+            <h2 id="logistics-movement-title">Movimentar estoque</h2>
+            <button type="button" class="modal-close" id="close-logistics-movement-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="logistics-movement-form" class="modal-form">
+              <div id="logistics-movement-summary" class="perm-info-box"></div>
+              <div class="grid-two">
+                <label>Tipo de movimentação *
+                  <select name="movementType" required>
+                    <option value="Inbound">Entrada (Inbound)</option>
+                    <option value="Outbound">Saída manual (Outbound)</option>
+                    <option value="Adjustment">Ajuste de inventário (saldo alvo)</option>
+                  </select>
+                </label>
+                <label id="logistics-movement-qty-label">Quantidade *
+                  <input name="quantity" type="number" min="0" step="1" required>
+                </label>
+              </div>
+              <label>Motivo (obrigatório para auditoria) *<textarea name="reason" rows="3" maxlength="500" required placeholder="Ex.: Reposição NF 912 · Avaria no galpão · Contagem cíclica"></textarea></label>
+              <label>Referência externa (opcional)<input name="externalReference" maxlength="120" placeholder="Ex.: NF-912"></label>
+              <p id="logistics-movement-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-movement">Cancelar</button>
+                <button type="submit" id="save-logistics-movement">Registrar movimentação</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: STANDARD LEAD TIME -->
+        <dialog id="logistics-leadtime-modal" aria-labelledby="logistics-leadtime-title">
+          <div class="modal-head">
+            <h2 id="logistics-leadtime-title">Novo prazo padronizado</h2>
+            <button type="button" class="modal-close" id="close-logistics-leadtime-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="logistics-leadtime-form" class="modal-form">
+              <div class="grid-two">
+                <label>País de destino (ISO-2) *<input name="destinationCountry" required maxlength="2" minlength="2" placeholder="Ex.: US, PT, CL, AE"></label>
+                <label>Modal de transporte *
+                  <select name="modal" required>
+                    <option value="Air">Aéreo (Air)</option>
+                    <option value="Sea">Marítimo (Sea)</option>
+                    <option value="Road">Rodoviário (Road)</option>
+                    <option value="Courier">Courier expresso (Courier)</option>
+                  </select>
+                </label>
+              </div>
+              <label>Prazo estimado (dias úteis) *<input name="estimatedBusinessDays" type="number" min="1" max="365" step="1" required placeholder="Ex.: 7"></label>
+              <label>Observações (opcional)<textarea name="notes" rows="2" maxlength="500" placeholder="Ex.: Desembaraço padrão + DHL Express"></textarea></label>
+              <p id="logistics-leadtime-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-leadtime">Cancelar</button>
+                <button type="submit" id="save-logistics-leadtime">Salvar prazo</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
       </main>
     </div>
   </div>
@@ -1868,9 +2191,10 @@
     const proposalMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
 
     const roleDescriptions = {
-      'VENDAS|COMERCIAL': 'Acesso à carteira de clientes, funil de oportunidades, consulta ao catálogo e criação/emissão das próprias propostas.',
+      'VENDAS|COMERCIAL': 'Acesso à carteira de clientes, funil de oportunidades, consulta ao catálogo/estoque/prazos e criação/emissão das próprias propostas.',
       'VENDAS|GERENTE_COMERCIAL': 'Tudo do perfil Comercial + edição de propostas da equipe, aprovação de preço abaixo do piso e cadastro/edição do catálogo.',
-      'ADM|ADMINISTRATIVO': 'Gestão completa de funcionários/permissões e configuração dos dados da Empresa Emitente (sem acesso à carteira comercial).'
+      'LOGISTICA|LOGISTICA': 'Gestão do galpão: especificações e cubagem de produtos, estoque por lote (FEFO), movimentações auditadas e matriz de prazos padronizados.',
+      'ADM|ADMINISTRATIVO': 'Gestão completa de funcionários/permissões e configuração dos dados da Empresa Emitente (sem acesso à carteira comercial ou logística).'
     };
 
     const countryAliases = {
@@ -2103,6 +2427,15 @@
         (currentUser?.department === 'VENDAS' && currentUser?.profile === 'GERENTE_COMERCIAL'));
     }
 
+    function canManageLogistics() {
+      return Boolean(currentUser?.isGlobalMaster ||
+        (currentUser?.department === 'LOGISTICA' && currentUser?.profile === 'LOGISTICA'));
+    }
+
+    function canViewLogistics() {
+      return Boolean(canManageLogistics() || canAccessSales());
+    }
+
     function updateUserRoleHint() {
       const roleKey = userForm.elements.namedItem('roleKey').value;
       document.querySelector('#user-role-description').textContent = roleDescriptions[roleKey] || '';
@@ -2141,6 +2474,8 @@
       document.querySelector('#user-avatar').textContent = initials;
 
       const salesAccess = user.isGlobalMaster || user.department === 'VENDAS';
+      const logisticsAccess = canManageLogistics();
+      const logisticsReadAccess = canViewLogistics();
       const adminAccess = canManageAdmin();
       const salesTabs = document.querySelector('#sales-tabs');
       const accessNotice = document.querySelector('#access-notice');
@@ -2151,11 +2486,12 @@
       document.querySelector('#clients-tab').hidden = !salesAccess;
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#orders-tab').hidden = !salesAccess;
+      document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
       document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
       document.querySelector('#company-tab').hidden = !adminAccess;
       document.querySelector('#users-tab').hidden = !adminAccess;
 
-      if (!salesAccess && !adminAccess) {
+      if (!salesAccess && !adminAccess && !logisticsAccess) {
         salesTabs.hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'Sua conta não possui módulos habilitados no momento.';
@@ -2170,6 +2506,9 @@
         await loadAdminUsers();
         await loadCompanySettings();
       }
+      if (logisticsReadAccess) {
+        await loadLogisticsInventory();
+      }
       if (salesAccess) {
         await loadSalesUsers();
         await loadClients();
@@ -2179,6 +2518,8 @@
         await loadOrders();
         await loadGamificationSummary();
         await selectSalesView('pipeline');
+      } else if (logisticsAccess) {
+        await selectSalesView('logistics');
       } else {
         await selectSalesView('users');
       }
@@ -2236,6 +2577,7 @@
         profileBadge.textContent = ({
           COMERCIAL: 'Comercial',
           GERENTE_COMERCIAL: 'Gerente Comercial',
+          LOGISTICA: 'Logística',
           ADMINISTRATIVO: 'Administrativo'
         })[user.profile] || user.profile;
         profileWrap.append(profileBadge);
@@ -3754,6 +4096,7 @@
       const showGamification = view === 'gamification';
       const showCatalog = view === 'catalog';
       const showOrders = view === 'orders';
+      const showLogistics = view === 'logistics';
       const showWhatsApp = view === 'whatsapp';
       const showCompany = view === 'company';
       const showUsers = view === 'users';
@@ -3764,6 +4107,7 @@
       document.querySelector('#gamification-workspace').hidden = !showGamification;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
       document.querySelector('#orders-workspace').hidden = !showOrders;
+      document.querySelector('#logistics-workspace').hidden = !showLogistics;
       document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
       document.querySelector('#company-workspace').hidden = !showCompany;
       document.querySelector('#users-workspace').hidden = !showUsers;
@@ -3774,6 +4118,7 @@
       document.querySelector('#gamification-tab').setAttribute('aria-selected', String(showGamification));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
+      document.querySelector('#logistics-tab').setAttribute('aria-selected', String(showLogistics));
       document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
       document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
       document.querySelector('#users-tab').setAttribute('aria-selected', String(showUsers));
@@ -3784,6 +4129,7 @@
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
       if (showOrders) await loadOrders();
+      if (showLogistics) await loadLogisticsWorkspace();
       if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
       if (showCompany) await loadCompanySettings();
       if (showUsers) await loadAdminUsers();
@@ -4736,6 +5082,7 @@
     });
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
+    document.querySelector('#logistics-tab').addEventListener('click', () => selectSalesView('logistics'));
     document.querySelector('#whatsapp-tab').addEventListener('click', () => selectSalesView('whatsapp'));
     document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
     document.querySelector('#users-tab').addEventListener('click', () => selectSalesView('users'));
@@ -4934,10 +5281,582 @@
         resetCatalogForm();
         catalogProducts = [];
         adminUsers = [];
+        logisticsInventory = [];
+        logisticsMovements = [];
+        logisticsLeadTimes = [];
         loginNotice.textContent = 'Você saiu da sua conta.';
         const csrf = await fetch('/api/auth/login-csrf');
         if (csrf.ok) csrfToken = (await csrf.json()).csrfToken;
       }
+    });
+
+    // =========================================================
+    // MÓDULO DE LOGÍSTICA (ESTOQUE, CUBAGEM & PRAZOS PADRONIZADOS)
+    // =========================================================
+    let logisticsInventory = [];
+    let logisticsMovements = [];
+    let logisticsLeadTimes = [];
+    let activeLogisticsSubtab = 'inventory';
+    let editingSpecsProduct = null;
+    let activeCubageProduct = null;
+    let activeMovementContext = null;
+    let editingLeadTimeId = null;
+
+    const logisticsSpecsModal = document.querySelector('#logistics-specs-modal');
+    const logisticsSpecsForm = document.querySelector('#logistics-specs-form');
+    const logisticsCubageModal = document.querySelector('#logistics-cubage-modal');
+    const logisticsCubageForm = document.querySelector('#logistics-cubage-form');
+    const logisticsLotModal = document.querySelector('#logistics-lot-modal');
+    const logisticsLotForm = document.querySelector('#logistics-lot-form');
+    const logisticsMovementModal = document.querySelector('#logistics-movement-modal');
+    const logisticsMovementForm = document.querySelector('#logistics-movement-form');
+    const logisticsLeadTimeModal = document.querySelector('#logistics-leadtime-modal');
+    const logisticsLeadTimeForm = document.querySelector('#logistics-leadtime-form');
+
+    const logisticsModalLabels = {
+      Air: 'Aéreo',
+      Sea: 'Marítimo',
+      Road: 'Rodoviário',
+      Courier: 'Courier'
+    };
+
+    const stockMovementLabels = {
+      Inbound: 'Entrada',
+      Outbound: 'Saída',
+      Adjustment: 'Ajuste',
+      Reservation: 'Reserva',
+      ReservationRelease: 'Liberação Reserva',
+      SeparationOutbound: 'Separação'
+    };
+
+    function selectLogisticsSubtab(subtab) {
+      activeLogisticsSubtab = subtab;
+      const showInv = subtab === 'inventory';
+      const showMov = subtab === 'movements';
+      const showLt = subtab === 'leadtimes';
+      document.querySelector('#log-panel-inventory').hidden = !showInv;
+      document.querySelector('#log-panel-movements').hidden = !showMov;
+      document.querySelector('#log-panel-leadtimes').hidden = !showLt;
+      document.querySelector('#log-subtab-inventory').setAttribute('aria-selected', String(showInv));
+      document.querySelector('#log-subtab-movements').setAttribute('aria-selected', String(showMov));
+      document.querySelector('#log-subtab-leadtimes').setAttribute('aria-selected', String(showLt));
+      if (showMov) loadLogisticsMovements();
+      if (showLt) loadLogisticsLeadTimes();
+    }
+
+    async function loadLogisticsWorkspace() {
+      const canEdit = canManageLogistics();
+      document.querySelector('#open-logistics-lot-modal').hidden = !canEdit;
+      document.querySelector('#open-logistics-leadtime-modal').hidden = !canEdit;
+      document.querySelector('#log-leadtimes-actions-head').hidden = !canEdit;
+      await Promise.all([
+        loadLogisticsInventory(),
+        loadLogisticsLeadTimes(),
+        activeLogisticsSubtab === 'movements' ? loadLogisticsMovements() : Promise.resolve()
+      ]);
+    }
+
+    async function loadLogisticsInventory() {
+      const notice = document.querySelector('#logistics-notice');
+      const response = await fetch('/api/logistics/inventory');
+      if (!response.ok) {
+        notice.textContent = 'Não foi possível carregar o estoque logístico.';
+        return;
+      }
+      logisticsInventory = await response.json();
+      renderLogisticsInventory();
+      populateLogisticsProductSelects();
+    }
+
+    function populateLogisticsProductSelects() {
+      const lotSelect = logisticsLotForm.elements.namedItem('productId');
+      const prevLotVal = lotSelect.value;
+      lotSelect.replaceChildren(new Option('Selecione um produto', ''));
+      for (const item of logisticsInventory) {
+        const label = item.sku ? `${item.sku} · ${item.productName}` : item.productName;
+        lotSelect.add(new Option(label, item.productId));
+      }
+      if (prevLotVal) lotSelect.value = prevLotVal;
+
+      const movFilter = document.querySelector('#log-movement-product-filter');
+      const prevMovVal = movFilter.value;
+      movFilter.replaceChildren(new Option('Todos os produtos', ''));
+      for (const item of logisticsInventory) {
+        const label = item.sku ? `${item.sku} · ${item.productName}` : item.productName;
+        movFilter.add(new Option(label, item.productId));
+      }
+      if (prevMovVal) movFilter.value = prevMovVal;
+    }
+
+    function renderLogisticsInventory() {
+      const canEdit = canManageLogistics();
+      const totalProducts = logisticsInventory.length;
+      const totalAvailable = logisticsInventory.reduce((s, p) => s + Number(p.totalAvailable || 0), 0);
+      const totalReserved = logisticsInventory.reduce((s, p) => s + Number(p.totalReserved || 0), 0);
+      const outCount = logisticsInventory.filter(p => Number(p.totalAvailable || 0) <= 0).length;
+
+      document.querySelector('#kpi-log-products').textContent = String(totalProducts);
+      document.querySelector('#kpi-log-available').textContent = String(totalAvailable);
+      document.querySelector('#kpi-log-reserved').textContent = String(totalReserved);
+      document.querySelector('#kpi-log-out').textContent = String(outCount);
+
+      const navAlert = document.querySelector('#nav-logistics-alert');
+      navAlert.textContent = String(outCount);
+      navAlert.hidden = outCount === 0;
+
+      const term = document.querySelector('#log-inventory-search').value.trim().toLocaleLowerCase('pt-BR');
+      const onlyOut = document.querySelector('#log-inventory-only-out').checked;
+      const filtered = logisticsInventory.filter(item => {
+        if (onlyOut && Number(item.totalAvailable || 0) > 0) return false;
+        if (!term) return true;
+        return [item.productName, item.sku || '', item.ncm || '', item.category || '']
+          .some(v => v.toLocaleLowerCase('pt-BR').includes(term));
+      });
+
+      const tbody = document.querySelector('#log-inventory-rows');
+      tbody.replaceChildren();
+      for (const item of filtered) {
+        const tr = document.createElement('tr');
+
+        const prodTd = document.createElement('td');
+        const title = document.createElement('span');
+        title.className = 'cell-title';
+        title.textContent = item.productName;
+        const sub = document.createElement('span');
+        sub.className = 'cell-sub';
+        const metaParts = [];
+        metaParts.push(item.sku ? `SKU: ${item.sku}` : 'Sem SKU');
+        if (item.ncm) metaParts.push(`NCM: ${item.ncm}`);
+        if (item.category) metaParts.push(item.category);
+        if (!item.isActive) metaParts.push('INATIVO');
+        sub.textContent = metaParts.join(' · ');
+        prodTd.append(title, sub);
+
+        const cubTd = document.createElement('td');
+        if (item.hasCompleteCubage) {
+          const dim = document.createElement('span');
+          dim.className = 'cell-title';
+          dim.textContent = `${item.unitsPerBox} un/cx · ${item.boxLengthCm}×${item.boxWidthCm}×${item.boxHeightCm} cm`;
+          const wt = document.createElement('span');
+          wt.className = 'cell-sub';
+          wt.textContent = `Peso bruto cx: ${item.boxGrossWeightKg} kg`;
+          cubTd.append(dim, wt);
+        } else {
+          const warn = document.createElement('span');
+          warn.className = 'badge inactive';
+          warn.textContent = 'Cubagem pendente';
+          cubTd.append(warn);
+        }
+
+        const physTd = document.createElement('td');
+        physTd.textContent = String(item.totalPhysical);
+        const resTd = document.createElement('td');
+        resTd.textContent = String(item.totalReserved);
+
+        const availTd = document.createElement('td');
+        const availBadge = document.createElement('span');
+        availBadge.className = item.totalAvailable > 0 ? 'badge active' : 'badge danger';
+        availBadge.textContent = item.totalAvailable > 0 ? `${item.totalAvailable} un` : 'Sem estoque';
+        availTd.append(availBadge);
+
+        const lotsTd = document.createElement('td');
+        if (item.lots && item.lots.length > 0) {
+          const lotList = document.createElement('div');
+          lotList.className = 'lot-list';
+          for (const lot of item.lots) {
+            const chip = document.createElement('div');
+            chip.className = 'lot-chip';
+            const meta = document.createElement('div');
+            meta.className = 'lot-chip-meta';
+            const lotCode = document.createElement('strong');
+            lotCode.textContent = lot.lotNumber;
+            const lotInfo = document.createElement('span');
+            lotInfo.className = 'muted';
+            const exp = lot.expirationDate ? `Val: ${formatShortDate(lot.expirationDate)}/${String(lot.expirationDate).slice(0, 4)}` : 'Sem val.';
+            lotInfo.textContent = `${exp} · Disp: ${lot.availableQuantity} (Fís: ${lot.physicalQuantity} / Res: ${lot.reservedQuantity})`;
+            meta.append(lotCode, lotInfo);
+            chip.append(meta);
+            if (canEdit) {
+              const mvBtn = document.createElement('button');
+              mvBtn.type = 'button';
+              mvBtn.className = 'secondary btn-sm';
+              mvBtn.textContent = 'Movimentar';
+              mvBtn.addEventListener('click', () => openMovementModal(item, lot));
+              chip.append(mvBtn);
+            }
+            lotList.append(chip);
+          }
+          lotsTd.append(lotList);
+        } else {
+          const none = document.createElement('span');
+          none.className = 'muted';
+          none.textContent = 'Nenhum lote';
+          lotsTd.append(none);
+        }
+
+        const actTd = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.style.display = 'flex';
+        actWrap.style.gap = '6px';
+        actWrap.style.flexWrap = 'wrap';
+        if (canEdit) {
+          const specBtn = document.createElement('button');
+          specBtn.type = 'button';
+          specBtn.className = 'secondary btn-sm';
+          specBtn.textContent = 'Specs / Cubagem';
+          specBtn.addEventListener('click', () => openSpecsModal(item));
+          const lotBtn = document.createElement('button');
+          lotBtn.type = 'button';
+          lotBtn.className = 'secondary btn-sm';
+          lotBtn.textContent = '+ Lote';
+          lotBtn.addEventListener('click', () => openLotModal(item.productId));
+          actWrap.append(specBtn, lotBtn);
+        }
+        if (item.hasCompleteCubage) {
+          const simBtn = document.createElement('button');
+          simBtn.type = 'button';
+          simBtn.className = 'secondary btn-sm';
+          simBtn.textContent = 'Simular m³';
+          simBtn.addEventListener('click', () => openCubageModal(item));
+          actWrap.append(simBtn);
+        }
+        actTd.append(actWrap);
+
+        tr.append(prodTd, cubTd, physTd, resTd, availTd, lotsTd, actTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#log-inventory-empty').hidden = filtered.length > 0;
+    }
+
+    async function loadLogisticsMovements() {
+      const productId = document.querySelector('#log-movement-product-filter').value;
+      const qs = productId ? `?productId=${encodeURIComponent(productId)}` : '';
+      const response = await fetch(`/api/logistics/inventory/movements${qs}`);
+      if (!response.ok) return;
+      logisticsMovements = await response.json();
+      const tbody = document.querySelector('#log-movement-rows');
+      tbody.replaceChildren();
+      for (const mv of logisticsMovements) {
+        const tr = document.createElement('tr');
+        const dt = document.createElement('td');
+        dt.textContent = new Date(mv.occurredAt).toLocaleString('pt-BR');
+        const prod = document.createElement('td');
+        const pTitle = document.createElement('span');
+        pTitle.className = 'cell-title';
+        pTitle.textContent = mv.productName;
+        const pSub = document.createElement('span');
+        pSub.className = 'cell-sub';
+        pSub.textContent = mv.sku || '—';
+        prod.append(pTitle, pSub);
+        const lot = document.createElement('td');
+        lot.textContent = mv.lotNumber;
+        const typeTd = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = mv.quantityDelta > 0 ? 'badge active' : 'badge lead';
+        badge.textContent = stockMovementLabels[mv.movementType] || mv.movementType;
+        typeTd.append(badge);
+        const deltaTd = document.createElement('td');
+        deltaTd.style.fontWeight = '700';
+        deltaTd.textContent = mv.quantityDelta > 0 ? `+${mv.quantityDelta}` : String(mv.quantityDelta);
+        const balTd = document.createElement('td');
+        balTd.textContent = `${mv.previousQuantity} → ${mv.newQuantity}`;
+        const reasonTd = document.createElement('td');
+        const rMain = document.createElement('span');
+        rMain.textContent = mv.reason;
+        reasonTd.append(rMain);
+        if (mv.externalReference) {
+          const rRef = document.createElement('span');
+          rRef.className = 'cell-sub';
+          rRef.textContent = `Ref.: ${mv.externalReference}`;
+          reasonTd.append(rRef);
+        }
+        const userTd = document.createElement('td');
+        userTd.textContent = mv.userName || '—';
+        tr.append(dt, prod, lot, typeTd, deltaTd, balTd, reasonTd, userTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#log-movements-empty').hidden = logisticsMovements.length > 0;
+    }
+
+    async function loadLogisticsLeadTimes() {
+      const response = await fetch('/api/logistics/lead-times');
+      if (!response.ok) return;
+      logisticsLeadTimes = await response.json();
+      const canEdit = canManageLogistics();
+      const tbody = document.querySelector('#log-leadtime-rows');
+      tbody.replaceChildren();
+      for (const lt of logisticsLeadTimes) {
+        const tr = document.createElement('tr');
+        const countryTd = document.createElement('td');
+        countryTd.append(createCountryDisplay(lt.destinationCountry));
+        const modalTd = document.createElement('td');
+        const mBadge = document.createElement('span');
+        mBadge.className = 'badge type-pill';
+        mBadge.textContent = logisticsModalLabels[lt.modal] || lt.modal;
+        modalTd.append(mBadge);
+        const daysTd = document.createElement('td');
+        daysTd.style.fontWeight = '700';
+        daysTd.textContent = `${lt.estimatedBusinessDays} dias úteis`;
+        const notesTd = document.createElement('td');
+        notesTd.textContent = lt.notes || '—';
+        tr.append(countryTd, modalTd, daysTd, notesTd);
+        if (canEdit) {
+          const actTd = document.createElement('td');
+          const wrap = document.createElement('div');
+          wrap.style.display = 'flex';
+          wrap.style.gap = '6px';
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'secondary btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', () => openLeadTimeModal(lt));
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary btn-sm';
+          delBtn.textContent = 'Remover';
+          delBtn.addEventListener('click', () => deleteLeadTime(lt));
+          wrap.append(editBtn, delBtn);
+          actTd.append(wrap);
+          tr.append(actTd);
+        }
+        tbody.append(tr);
+      }
+      document.querySelector('#log-leadtimes-empty').hidden = logisticsLeadTimes.length > 0;
+    }
+
+    function openSpecsModal(item) {
+      editingSpecsProduct = item;
+      logisticsSpecsForm.reset();
+      document.querySelector('#logistics-specs-notice').textContent = '';
+      document.querySelector('#logistics-specs-title').textContent = `Especificações · ${item.productName}`;
+      logisticsSpecsForm.elements.namedItem('sku').value = item.sku ?? '';
+      logisticsSpecsForm.elements.namedItem('ncm').value = item.ncm ?? '';
+      logisticsSpecsForm.elements.namedItem('category').value = item.category ?? '';
+      logisticsSpecsForm.elements.namedItem('internationalDescription').value = item.internationalDescription ?? '';
+      logisticsSpecsForm.elements.namedItem('netWeightGrams').value = item.netWeightGrams ?? '';
+      logisticsSpecsForm.elements.namedItem('unitsPerBox').value = item.unitsPerBox ?? '';
+      logisticsSpecsForm.elements.namedItem('boxLengthCm').value = item.boxLengthCm ?? '';
+      logisticsSpecsForm.elements.namedItem('boxWidthCm').value = item.boxWidthCm ?? '';
+      logisticsSpecsForm.elements.namedItem('boxHeightCm').value = item.boxHeightCm ?? '';
+      logisticsSpecsForm.elements.namedItem('boxGrossWeightKg').value = item.boxGrossWeightKg ?? '';
+      logisticsSpecsForm.elements.namedItem('isActive').value = String(item.isActive !== false);
+      logisticsSpecsModal.showModal();
+    }
+
+    function openCubageModal(item) {
+      activeCubageProduct = item;
+      logisticsCubageForm.reset();
+      logisticsCubageForm.elements.namedItem('quantity').value = item.unitsPerBox || 12;
+      document.querySelector('#logistics-cubage-product-label').textContent =
+        `${item.productName}${item.sku ? ` (${item.sku})` : ''} · ${item.unitsPerBox} un/caixa`;
+      document.querySelector('#logistics-cubage-notice').textContent = '';
+      document.querySelector('#logistics-cubage-result').hidden = true;
+      logisticsCubageModal.showModal();
+    }
+
+    function openLotModal(preselectedProductId = '') {
+      logisticsLotForm.reset();
+      document.querySelector('#logistics-lot-notice').textContent = '';
+      populateLogisticsProductSelects();
+      if (preselectedProductId) logisticsLotForm.elements.namedItem('productId').value = preselectedProductId;
+      logisticsLotModal.showModal();
+    }
+
+    function openMovementModal(product, lot) {
+      activeMovementContext = { product, lot };
+      logisticsMovementForm.reset();
+      document.querySelector('#logistics-movement-notice').textContent = '';
+      document.querySelector('#logistics-movement-summary').textContent =
+        `${product.productName} · Lote ${lot.lotNumber} · Físico: ${lot.physicalQuantity} · Reservado: ${lot.reservedQuantity} · Disponível: ${lot.availableQuantity}`;
+      logisticsMovementModal.showModal();
+    }
+
+    function openLeadTimeModal(lt = null) {
+      editingLeadTimeId = lt ? lt.id : null;
+      logisticsLeadTimeForm.reset();
+      document.querySelector('#logistics-leadtime-notice').textContent = '';
+      document.querySelector('#logistics-leadtime-title').textContent = lt ? 'Editar prazo padronizado' : 'Novo prazo padronizado';
+      if (lt) {
+        logisticsLeadTimeForm.elements.namedItem('destinationCountry').value = lt.destinationCountry;
+        logisticsLeadTimeForm.elements.namedItem('modal').value = lt.modal;
+        logisticsLeadTimeForm.elements.namedItem('estimatedBusinessDays').value = lt.estimatedBusinessDays;
+        logisticsLeadTimeForm.elements.namedItem('notes').value = lt.notes ?? '';
+      }
+      logisticsLeadTimeModal.showModal();
+    }
+
+    async function deleteLeadTime(lt) {
+      const notice = document.querySelector('#logistics-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      const response = await fetch(`/api/logistics/lead-times/${lt.id}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      if (!response.ok) {
+        notice.textContent = 'Não foi possível remover o prazo padronizado.';
+        return;
+      }
+      notice.textContent = `Prazo ${lt.destinationCountry} (${logisticsModalLabels[lt.modal] || lt.modal}) removido.`;
+      notice.classList.add('ok');
+      await loadLogisticsLeadTimes();
+    }
+
+    document.querySelector('#log-subtab-inventory').addEventListener('click', () => selectLogisticsSubtab('inventory'));
+    document.querySelector('#log-subtab-movements').addEventListener('click', () => selectLogisticsSubtab('movements'));
+    document.querySelector('#log-subtab-leadtimes').addEventListener('click', () => selectLogisticsSubtab('leadtimes'));
+    document.querySelector('#refresh-logistics').addEventListener('click', loadLogisticsWorkspace);
+    document.querySelector('#log-inventory-search').addEventListener('input', renderLogisticsInventory);
+    document.querySelector('#log-inventory-only-out').addEventListener('change', renderLogisticsInventory);
+    document.querySelector('#log-movement-product-filter').addEventListener('change', loadLogisticsMovements);
+    document.querySelector('#refresh-log-movements').addEventListener('click', loadLogisticsMovements);
+    document.querySelector('#open-logistics-lot-modal').addEventListener('click', () => openLotModal(''));
+    document.querySelector('#open-logistics-leadtime-modal').addEventListener('click', () => openLeadTimeModal(null));
+
+    document.querySelector('#close-logistics-specs-modal').addEventListener('click', () => logisticsSpecsModal.close());
+    document.querySelector('#cancel-logistics-specs').addEventListener('click', () => logisticsSpecsModal.close());
+    document.querySelector('#close-logistics-cubage-modal').addEventListener('click', () => logisticsCubageModal.close());
+    document.querySelector('#close-logistics-lot-modal').addEventListener('click', () => logisticsLotModal.close());
+    document.querySelector('#cancel-logistics-lot').addEventListener('click', () => logisticsLotModal.close());
+    document.querySelector('#close-logistics-movement-modal').addEventListener('click', () => logisticsMovementModal.close());
+    document.querySelector('#cancel-logistics-movement').addEventListener('click', () => logisticsMovementModal.close());
+    document.querySelector('#close-logistics-leadtime-modal').addEventListener('click', () => logisticsLeadTimeModal.close());
+    document.querySelector('#cancel-logistics-leadtime').addEventListener('click', () => logisticsLeadTimeModal.close());
+
+    logisticsSpecsForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!editingSpecsProduct) return;
+      const notice = document.querySelector('#logistics-specs-notice');
+      notice.textContent = '';
+      const numOrNull = name => {
+        const raw = logisticsSpecsForm.elements.namedItem(name).value.trim();
+        return raw === '' ? null : Number(raw);
+      };
+      const payload = {
+        sku: logisticsSpecsForm.elements.namedItem('sku').value.trim() || null,
+        ncm: logisticsSpecsForm.elements.namedItem('ncm').value.trim() || null,
+        category: logisticsSpecsForm.elements.namedItem('category').value.trim() || null,
+        internationalDescription: logisticsSpecsForm.elements.namedItem('internationalDescription').value.trim() || null,
+        netWeightGrams: numOrNull('netWeightGrams'),
+        unitsPerBox: numOrNull('unitsPerBox'),
+        boxLengthCm: numOrNull('boxLengthCm'),
+        boxWidthCm: numOrNull('boxWidthCm'),
+        boxHeightCm: numOrNull('boxHeightCm'),
+        boxGrossWeightKg: numOrNull('boxGrossWeightKg'),
+        isActive: logisticsSpecsForm.elements.namedItem('isActive').value === 'true'
+      };
+      const response = await fetch(`/api/logistics/products/${editingSpecsProduct.productId}/specs`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível salvar as especificações.';
+        return;
+      }
+      logisticsSpecsModal.close();
+      await loadLogisticsInventory();
+    });
+
+    logisticsCubageForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!activeCubageProduct) return;
+      const notice = document.querySelector('#logistics-cubage-notice');
+      const box = document.querySelector('#logistics-cubage-result');
+      notice.textContent = '';
+      box.hidden = true;
+      const qty = Number(logisticsCubageForm.elements.namedItem('quantity').value);
+      const response = await fetch(`/api/logistics/products/${activeCubageProduct.productId}/cubage?quantity=${encodeURIComponent(qty)}`);
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível calcular a cubagem.';
+        return;
+      }
+      document.querySelector('#cub-res-boxes').textContent = String(result.estimatedBoxes);
+      document.querySelector('#cub-res-exact').textContent = String(result.exactBoxes);
+      document.querySelector('#cub-res-volume').textContent = `${result.totalVolumeM3} m³`;
+      document.querySelector('#cub-res-weight').textContent = `${result.totalGrossWeightKg} kg`;
+      box.hidden = false;
+    });
+
+    logisticsLotForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#logistics-lot-notice');
+      notice.textContent = '';
+      const payload = {
+        productId: logisticsLotForm.elements.namedItem('productId').value,
+        lotNumber: logisticsLotForm.elements.namedItem('lotNumber').value.trim(),
+        expirationDate: logisticsLotForm.elements.namedItem('expirationDate').value || null,
+        initialQuantity: Number(logisticsLotForm.elements.namedItem('initialQuantity').value || 0),
+        externalReference: logisticsLotForm.elements.namedItem('externalReference').value.trim() || null,
+        reason: logisticsLotForm.elements.namedItem('reason').value.trim() || null
+      };
+      const response = await fetch('/api/logistics/inventory/lots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível cadastrar o lote.';
+        return;
+      }
+      logisticsLotModal.close();
+      await loadLogisticsInventory();
+    });
+
+    logisticsMovementForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!activeMovementContext) return;
+      const notice = document.querySelector('#logistics-movement-notice');
+      notice.textContent = '';
+      const payload = {
+        movementType: logisticsMovementForm.elements.namedItem('movementType').value,
+        quantity: Number(logisticsMovementForm.elements.namedItem('quantity').value),
+        reason: logisticsMovementForm.elements.namedItem('reason').value.trim(),
+        externalReference: logisticsMovementForm.elements.namedItem('externalReference').value.trim() || null,
+        expectedRevision: activeMovementContext.lot.revision
+      };
+      const response = await fetch(`/api/logistics/inventory/lots/${activeMovementContext.lot.id}/movements`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível registrar a movimentação.';
+        return;
+      }
+      logisticsMovementModal.close();
+      await loadLogisticsInventory();
+      if (activeLogisticsSubtab === 'movements') await loadLogisticsMovements();
+    });
+
+    logisticsLeadTimeForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#logistics-leadtime-notice');
+      notice.textContent = '';
+      const payload = {
+        destinationCountry: logisticsLeadTimeForm.elements.namedItem('destinationCountry').value.trim().toUpperCase(),
+        modal: logisticsLeadTimeForm.elements.namedItem('modal').value,
+        estimatedBusinessDays: Number(logisticsLeadTimeForm.elements.namedItem('estimatedBusinessDays').value),
+        notes: logisticsLeadTimeForm.elements.namedItem('notes').value.trim() || null
+      };
+      const url = editingLeadTimeId ? `/api/logistics/lead-times/${editingLeadTimeId}` : '/api/logistics/lead-times';
+      const method = editingLeadTimeId ? 'PUT' : 'POST';
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível salvar o prazo padronizado.';
+        return;
+      }
+      logisticsLeadTimeModal.close();
+      await loadLogisticsLeadTimes();
     });
 
     fetch('/api/auth/me').then(async response => {

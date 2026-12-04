@@ -10,13 +10,13 @@ public static class CatalogEndpoints
 
         catalog.MapGet("", async (CatalogService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.ListAsync(cancellationToken)))
-            .RequireAuthorization(AuthorizationPolicies.Sales);
+            .RequireAuthorization(AuthorizationPolicies.CatalogRead);
 
         catalog.MapGet("/{id:guid}", async (Guid id, CatalogService service, CancellationToken cancellationToken) =>
         {
             var product = await service.GetAsync(id, cancellationToken);
             return product is null ? Results.NotFound() : Results.Ok(product);
-        }).RequireAuthorization(AuthorizationPolicies.Sales);
+        }).RequireAuthorization(AuthorizationPolicies.CatalogRead);
 
         catalog.MapPost("", async (
             SaveCatalogProductRequest request,

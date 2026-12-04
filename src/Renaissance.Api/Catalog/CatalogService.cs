@@ -11,7 +11,18 @@ public sealed record CatalogProductView(
     decimal ReferencePrice,
     decimal MinimumPrice,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? Sku = null,
+    string? InternationalDescription = null,
+    string? Category = null,
+    string? Ncm = null,
+    decimal? NetWeightGrams = null,
+    int? UnitsPerBox = null,
+    decimal? BoxLengthCm = null,
+    decimal? BoxWidthCm = null,
+    decimal? BoxHeightCm = null,
+    decimal? BoxGrossWeightKg = null,
+    bool IsActive = true);
 
 public sealed class CatalogValidationException(string message) : Exception(message);
 
@@ -85,11 +96,22 @@ public sealed class CatalogService(CrmDbContext db)
     private static bool IsValidPrice(decimal value) =>
         value > 0 && value <= MaximumPrice && value == decimal.Round(value, 2);
 
-    private static CatalogProductView ToView(CatalogProduct product) => new(
+    public static CatalogProductView ToView(CatalogProduct product) => new(
         product.Id,
         product.Name,
         product.ReferencePrice,
         product.MinimumPrice,
         product.CreatedAt,
-        product.UpdatedAt);
+        product.UpdatedAt,
+        product.Sku,
+        product.InternationalDescription,
+        product.Category,
+        product.Ncm,
+        product.NetWeightGrams,
+        product.UnitsPerBox,
+        product.BoxLengthCm,
+        product.BoxWidthCm,
+        product.BoxHeightCm,
+        product.BoxGrossWeightKg,
+        product.IsActive);
 }

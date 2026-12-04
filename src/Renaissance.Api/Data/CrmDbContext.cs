@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
+using Renaissance.Api.Logistics;
 using Renaissance.Api.Proposals;
 
 namespace Renaissance.Api.Data;
@@ -23,6 +24,9 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<SalesReward> SalesRewards => Set<SalesReward>();
     public DbSet<WhatsAppSettings> WhatsAppSettings => Set<WhatsAppSettings>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<WarehouseStockLot> WarehouseStockLots => Set<WarehouseStockLot>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StandardLeadTime> StandardLeadTimes => Set<StandardLeadTime>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -63,6 +67,10 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         if (ChangeTracker.Entries<ClientInteraction>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Client interactions are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<StockMovement>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Stock movements are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -329,15 +337,36 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 table.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
+                table.HasCheckConstraint("ck_catalogo_produtos_peso_liquido", "peso_liquido_unit_g IS NULL OR peso_liquido_unit_g > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_unidades_caixa", "unidades_por_caixa IS NULL OR unidades_por_caixa > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_caixa_comp", "caixa_comprimento_cm IS NULL OR caixa_comprimento_cm > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_caixa_larg", "caixa_largura_cm IS NULL OR caixa_largura_cm > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_caixa_alt", "caixa_altura_cm IS NULL OR caixa_altura_cm > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_caixa_peso", "caixa_peso_bruto_kg IS NULL OR caixa_peso_bruto_kg > 0");
             });
             entity.HasKey(product => product.Id);
             entity.Property(product => product.Id).HasColumnName("id");
             entity.Property(product => product.Name).HasColumnName("nome").HasMaxLength(240).IsRequired();
             entity.Property(product => product.ReferencePrice).HasColumnName("preco_referencia").HasPrecision(18, 2);
             entity.Property(product => product.MinimumPrice).HasColumnName("preco_minimo").HasPrecision(18, 2);
+            entity.Property(product => product.Sku).HasColumnName("sku").HasMaxLength(60);
+            entity.Property(product => product.InternationalDescription).HasColumnName("descricao_internacional").HasMaxLength(400);
+            entity.Property(product => product.Category).HasColumnName("categoria").HasMaxLength(100);
+            entity.Property(product => product.Ncm).HasColumnName("ncm").HasMaxLength(20);
+            entity.Property(product => product.NetWeightGrams).HasColumnName("peso_liquido_unit_g").HasPrecision(12, 3);
+            entity.Property(product => product.UnitsPerBox).HasColumnName("unidades_por_caixa");
+            entity.Property(product => product.BoxLengthCm).HasColumnName("caixa_comprimento_cm").HasPrecision(10, 2);
+            entity.Property(product => product.BoxWidthCm).HasColumnName("caixa_largura_cm").HasPrecision(10, 2);
+            entity.Property(product => product.BoxHeightCm).HasColumnName("caixa_altura_cm").HasPrecision(10, 2);
+            entity.Property(product => product.BoxGrossWeightKg).HasColumnName("caixa_peso_bruto_kg").HasPrecision(12, 3);
+            entity.Property(product => product.IsActive).HasColumnName("ativo").HasDefaultValue(true);
             entity.Property(product => product.CreatedAt).HasColumnName("criado_em");
             entity.Property(product => product.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasIndex(product => product.Name);
+            entity.HasIndex(product => product.Sku)
+                .IsUnique()
+                .HasFilter("sku IS NOT NULL")
+                .HasDatabaseName("ux_catalogo_produtos_sku");
         });
 
         modelBuilder.Entity<Proposal>(entity =>
@@ -542,6 +571,81 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasOne(order => order.Client).WithMany().HasForeignKey(order => order.ClientId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(order => order.ResponsibleUser).WithMany().HasForeignKey(order => order.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(order => order.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WarehouseStockLot>(entity =>
+        {
+            entity.ToTable("estoque_lotes", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_estoque_lotes_fisica", "quantidade_fisica >= 0");
+                table.HasCheckConstraint("ck_estoque_lotes_reservada", "quantidade_reservada >= 0 AND quantidade_reservada <= quantidade_fisica");
+                table.HasCheckConstraint("ck_estoque_lotes_lote", "length(trim(lote)) > 0");
+            });
+            entity.HasKey(lot => lot.Id);
+            entity.Property(lot => lot.Id).HasColumnName("id");
+            entity.Property(lot => lot.ProductId).HasColumnName("produto_id");
+            entity.Property(lot => lot.LotNumber).HasColumnName("lote").HasMaxLength(80).IsRequired();
+            entity.Property(lot => lot.ExpirationDate).HasColumnName("data_validade");
+            entity.Property(lot => lot.PhysicalQuantity).HasColumnName("quantidade_fisica");
+            entity.Property(lot => lot.ReservedQuantity).HasColumnName("quantidade_reservada").HasDefaultValue(0);
+            entity.Property(lot => lot.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
+            entity.Property(lot => lot.CreatedAt).HasColumnName("criado_em");
+            entity.Property(lot => lot.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(lot => lot.Product).WithMany().HasForeignKey(lot => lot.ProductId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(lot => new { lot.ProductId, lot.LotNumber })
+                .IsUnique()
+                .HasDatabaseName("ux_estoque_lotes_produto_lote");
+            entity.HasIndex(lot => new { lot.ProductId, lot.ExpirationDate });
+        });
+
+        modelBuilder.Entity<StockMovement>(entity =>
+        {
+            entity.ToTable("estoque_movimentacoes", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_estoque_movimentacoes_tipo",
+                    "tipo IN ('Inbound', 'Outbound', 'Adjustment', 'Reservation', 'ReservationRelease', 'SeparationOutbound')");
+                table.HasCheckConstraint("ck_estoque_movimentacoes_motivo", "length(trim(motivo)) > 0");
+                table.HasCheckConstraint("ck_estoque_movimentacoes_qtd_anterior", "quantidade_anterior >= 0");
+                table.HasCheckConstraint("ck_estoque_movimentacoes_qtd_nova", "quantidade_nova >= 0");
+            });
+            entity.HasKey(mv => mv.Id);
+            entity.Property(mv => mv.Id).HasColumnName("id");
+            entity.Property(mv => mv.LotId).HasColumnName("lote_id");
+            entity.Property(mv => mv.ProductId).HasColumnName("produto_id");
+            entity.Property(mv => mv.MovementType).HasColumnName("tipo").HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(mv => mv.QuantityDelta).HasColumnName("quantidade_delta");
+            entity.Property(mv => mv.PreviousQuantity).HasColumnName("quantidade_anterior");
+            entity.Property(mv => mv.NewQuantity).HasColumnName("quantidade_nova");
+            entity.Property(mv => mv.Reason).HasColumnName("motivo").HasMaxLength(500).IsRequired();
+            entity.Property(mv => mv.ExternalReference).HasColumnName("referencia_externa").HasMaxLength(120);
+            entity.Property(mv => mv.UserId).HasColumnName("usuario_id");
+            entity.Property(mv => mv.OccurredAt).HasColumnName("ocorrido_em");
+            entity.HasOne(mv => mv.Lot).WithMany().HasForeignKey(mv => mv.LotId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(mv => mv.Product).WithMany().HasForeignKey(mv => mv.ProductId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(mv => mv.User).WithMany().HasForeignKey(mv => mv.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(mv => new { mv.ProductId, mv.OccurredAt });
+            entity.HasIndex(mv => new { mv.LotId, mv.OccurredAt });
+        });
+
+        modelBuilder.Entity<StandardLeadTime>(entity =>
+        {
+            entity.ToTable("prazos_padronizados", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_prazos_padronizados_pais", "length(pais_destino) = 2");
+                table.HasCheckConstraint("ck_prazos_padronizados_modal", "modal IN ('Air', 'Sea', 'Road', 'Courier')");
+                table.HasCheckConstraint("ck_prazos_padronizados_dias", "dias_uteis_estimados > 0");
+            });
+            entity.HasKey(lt => lt.Id);
+            entity.Property(lt => lt.Id).HasColumnName("id");
+            entity.Property(lt => lt.DestinationCountry).HasColumnName("pais_destino").HasMaxLength(2).IsRequired();
+            entity.Property(lt => lt.Modal).HasColumnName("modal").HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(lt => lt.EstimatedBusinessDays).HasColumnName("dias_uteis_estimados");
+            entity.Property(lt => lt.Notes).HasColumnName("observacoes").HasMaxLength(500);
+            entity.Property(lt => lt.CreatedAt).HasColumnName("criado_em");
+            entity.Property(lt => lt.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasIndex(lt => new { lt.DestinationCountry, lt.Modal })
+                .IsUnique()
+                .HasDatabaseName("ux_prazos_padronizados_pais_modal");
         });
     }
 }
