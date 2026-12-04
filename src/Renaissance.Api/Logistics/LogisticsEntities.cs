@@ -35,6 +35,23 @@ public enum LogisticsQuoteTriggerReason
     Both
 }
 
+public enum LogisticsOrderStatus
+{
+    AwaitingSeparation,
+    InSeparation,
+    Shipped,
+    DeliveryIssue,
+    Delivered
+}
+
+public enum LogisticsIncidentType
+{
+    CustomsHold,
+    ShipmentDelay,
+    Documentation,
+    DamageOrLoss
+}
+
 public sealed class WarehouseStockLot
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -102,4 +119,65 @@ public sealed class LogisticsQuoteRequest
     public DateTimeOffset? AnsweredAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class LogisticsOrder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SalesOrderId { get; set; }
+    public SalesOrder? SalesOrder { get; set; }
+    public required string OrderNumber { get; set; }
+    public Guid ClientId { get; set; }
+    public Client? Client { get; set; }
+    public LogisticsOrderStatus Status { get; set; } = LogisticsOrderStatus.AwaitingSeparation;
+    public string? DestinationCountry { get; set; }
+    public string? ShippingAddress { get; set; }
+    public required string ItemsSnapshotJson { get; set; }
+    public string? CarrierName { get; set; }
+    public string? TrackingCode { get; set; }
+    public TransportModal? Modal { get; set; }
+    public DateTimeOffset? SeparationStartedAt { get; set; }
+    public Guid? SeparationStartedByUserId { get; set; }
+    public DateTimeOffset? ShippedAt { get; set; }
+    public DateOnly? EstimatedDeliveryDate { get; set; }
+    public Guid? ShippedByUserId { get; set; }
+    public DateOnly? DeliveredDate { get; set; }
+    public string? PodReference { get; set; }
+    public Guid? DeliveredByUserId { get; set; }
+    public int Revision { get; set; } = 1;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<LogisticsOrderReservation> Reservations { get; } = [];
+    public List<LogisticsIncident> Incidents { get; } = [];
+}
+
+public sealed class LogisticsOrderReservation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid LogisticsOrderId { get; set; }
+    public Guid ProductId { get; set; }
+    public CatalogProduct? Product { get; set; }
+    public Guid LotId { get; set; }
+    public WarehouseStockLot? Lot { get; set; }
+    public int Quantity { get; set; }
+    public bool IsDeducted { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? DeductedAt { get; set; }
+}
+
+public sealed class LogisticsIncident
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid LogisticsOrderId { get; set; }
+    public LogisticsIncidentType Type { get; set; }
+    public required string Description { get; set; }
+    public required string ActionPlan { get; set; }
+    public bool IsResolved { get; set; }
+    public string? ResolutionNotes { get; set; }
+    public Guid? ResolvedByUserId { get; set; }
+    public User? ResolvedByUser { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public Guid CreatedByUserId { get; set; }
+    public User? CreatedByUser { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

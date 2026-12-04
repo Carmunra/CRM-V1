@@ -28,6 +28,9 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<StandardLeadTime> StandardLeadTimes => Set<StandardLeadTime>();
     public DbSet<LogisticsQuoteRequest> LogisticsQuoteRequests => Set<LogisticsQuoteRequest>();
+    public DbSet<LogisticsOrder> LogisticsOrders => Set<LogisticsOrder>();
+    public DbSet<LogisticsOrderReservation> LogisticsOrderReservations => Set<LogisticsOrderReservation>();
+    public DbSet<LogisticsIncident> LogisticsIncidents => Set<LogisticsIncident>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -551,6 +554,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.ToTable("pedidos", "comercial", table =>
             {
                 table.HasCheckConstraint("ck_pedidos_total_nonnegative", "total >= 0");
+                table.HasCheckConstraint("ck_pedidos_status_pagamento", "status_pagamento IN ('Pending', 'Confirmed')");
+                table.HasCheckConstraint("ck_pedidos_valor_pago", "valor_pago_recebido IS NULL OR valor_pago_recebido > 0");
             });
             entity.HasKey(order => order.Id);
             entity.Property(order => order.Id).HasColumnName("id");
@@ -564,6 +569,12 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(order => order.Notes).HasColumnName("observacoes").HasMaxLength(1000);
             entity.Property(order => order.WhatsAppSentAt).HasColumnName("whatsapp_enviado_em");
             entity.Property(order => order.WhatsAppStatus).HasColumnName("whatsapp_status").HasMaxLength(200);
+            entity.Property(order => order.PaymentStatus).HasColumnName("status_pagamento")
+                .HasConversion<string>().HasMaxLength(20).IsRequired().HasDefaultValue(SalesOrderPaymentStatus.Pending);
+            entity.Property(order => order.PaymentConfirmedAt).HasColumnName("pagamento_confirmado_em");
+            entity.Property(order => order.PaymentConfirmedByUserId).HasColumnName("pagamento_confirmado_por_id");
+            entity.Property(order => order.PaymentReference).HasColumnName("referencia_pagamento").HasMaxLength(200);
+            entity.Property(order => order.PaymentAmountReceived).HasColumnName("valor_pago_recebido").HasPrecision(18, 2);
             entity.Property(order => order.CreatedByUserId).HasColumnName("criado_por_id");
             entity.Property(order => order.CreatedAt).HasColumnName("criado_em");
             entity.HasIndex(order => order.OrderNumber).IsUnique().HasDatabaseName("ux_pedidos_numero");
@@ -572,6 +583,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasOne(order => order.Client).WithMany().HasForeignKey(order => order.ClientId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(order => order.ResponsibleUser).WithMany().HasForeignKey(order => order.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<User>().WithMany().HasForeignKey(order => order.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(order => order.PaymentConfirmedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<WarehouseStockLot>(entity =>
@@ -691,6 +703,96 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 .IsUnique()
                 .HasFilter("status = 'Pending'")
                 .HasDatabaseName("ux_cotacoes_prazo_proposta_pendente");
+        });
+
+        modelBuilder.Entity<LogisticsOrder>(entity =>
+        {
+            entity.ToTable("ordens_logisticas", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_ordens_logisticas_status",
+                    "status IN ('AwaitingSeparation', 'InSeparation', 'Shipped', 'DeliveryIssue', 'Delivered')");
+                table.HasCheckConstraint("ck_ordens_logisticas_modal",
+                    "modal IS NULL OR modal IN ('Air', 'Sea', 'Road', 'Courier')");
+            });
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.Id).HasColumnName("id");
+            entity.Property(o => o.SalesOrderId).HasColumnName("pedido_id");
+            entity.Property(o => o.OrderNumber).HasColumnName("numero_pedido").HasMaxLength(40).IsRequired();
+            entity.Property(o => o.ClientId).HasColumnName("cliente_id");
+            entity.Property(o => o.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(o => o.DestinationCountry).HasColumnName("pais_destino").HasMaxLength(100);
+            entity.Property(o => o.ShippingAddress).HasColumnName("endereco_entrega").HasMaxLength(500);
+            entity.Property(o => o.ItemsSnapshotJson).HasColumnName("itens_snapshot_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(o => o.CarrierName).HasColumnName("transportadora_nome").HasMaxLength(160);
+            entity.Property(o => o.TrackingCode).HasColumnName("codigo_rastreio_awb_bl").HasMaxLength(120);
+            entity.Property(o => o.Modal).HasColumnName("modal").HasConversion<string>().HasMaxLength(20);
+            entity.Property(o => o.SeparationStartedAt).HasColumnName("separacao_iniciada_em");
+            entity.Property(o => o.SeparationStartedByUserId).HasColumnName("separacao_iniciada_por_id");
+            entity.Property(o => o.ShippedAt).HasColumnName("data_expedicao");
+            entity.Property(o => o.EstimatedDeliveryDate).HasColumnName("previsao_entrega");
+            entity.Property(o => o.ShippedByUserId).HasColumnName("expedido_por_id");
+            entity.Property(o => o.DeliveredDate).HasColumnName("data_entrega_real");
+            entity.Property(o => o.PodReference).HasColumnName("comprovante_pod_referencia").HasMaxLength(500);
+            entity.Property(o => o.DeliveredByUserId).HasColumnName("entregue_por_id");
+            entity.Property(o => o.Revision).HasColumnName("revisao").HasDefaultValue(1).IsConcurrencyToken();
+            entity.Property(o => o.CreatedAt).HasColumnName("criado_em");
+            entity.Property(o => o.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasIndex(o => o.SalesOrderId).IsUnique().HasDatabaseName("ux_ordens_logisticas_pedido");
+            entity.HasIndex(o => new { o.Status, o.CreatedAt });
+            entity.HasOne(o => o.SalesOrder).WithMany().HasForeignKey(o => o.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(o => o.Client).WithMany().HasForeignKey(o => o.ClientId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(o => o.SeparationStartedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(o => o.ShippedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(o => o.DeliveredByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(o => o.Reservations).WithOne().HasForeignKey(r => r.LogisticsOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(o => o.Incidents).WithOne().HasForeignKey(i => i.LogisticsOrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LogisticsOrderReservation>(entity =>
+        {
+            entity.ToTable("ordem_reservas", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_ordem_reservas_qtd", "quantidade > 0");
+            });
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.LogisticsOrderId).HasColumnName("ordem_logistica_id");
+            entity.Property(r => r.ProductId).HasColumnName("produto_id");
+            entity.Property(r => r.LotId).HasColumnName("lote_id");
+            entity.Property(r => r.Quantity).HasColumnName("quantidade");
+            entity.Property(r => r.IsDeducted).HasColumnName("baixada").HasDefaultValue(false);
+            entity.Property(r => r.CreatedAt).HasColumnName("criado_em");
+            entity.Property(r => r.DeductedAt).HasColumnName("baixada_em");
+            entity.HasOne(r => r.Product).WithMany().HasForeignKey(r => r.ProductId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Lot).WithMany().HasForeignKey(r => r.LotId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => r.LogisticsOrderId);
+            entity.HasIndex(r => r.LotId);
+        });
+
+        modelBuilder.Entity<LogisticsIncident>(entity =>
+        {
+            entity.ToTable("ocorrencias_logisticas", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_ocorrencias_logisticas_tipo",
+                    "tipo IN ('CustomsHold', 'ShipmentDelay', 'Documentation', 'DamageOrLoss')");
+                table.HasCheckConstraint("ck_ocorrencias_logisticas_desc", "length(trim(descricao)) > 0");
+                table.HasCheckConstraint("ck_ocorrencias_logisticas_plano", "length(trim(plano_acao)) > 0");
+            });
+            entity.HasKey(i => i.Id);
+            entity.Property(i => i.Id).HasColumnName("id");
+            entity.Property(i => i.LogisticsOrderId).HasColumnName("ordem_logistica_id");
+            entity.Property(i => i.Type).HasColumnName("tipo").HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(i => i.Description).HasColumnName("descricao").HasMaxLength(2000).IsRequired();
+            entity.Property(i => i.ActionPlan).HasColumnName("plano_acao").HasMaxLength(2000).IsRequired();
+            entity.Property(i => i.IsResolved).HasColumnName("resolvido").HasDefaultValue(false);
+            entity.Property(i => i.ResolutionNotes).HasColumnName("resolucao_notas").HasMaxLength(2000);
+            entity.Property(i => i.ResolvedByUserId).HasColumnName("resolvido_por_id");
+            entity.Property(i => i.ResolvedAt).HasColumnName("resolvido_em");
+            entity.Property(i => i.CreatedByUserId).HasColumnName("criado_por_id");
+            entity.Property(i => i.CreatedAt).HasColumnName("criado_em");
+            entity.HasOne(i => i.CreatedByUser).WithMany().HasForeignKey(i => i.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(i => i.ResolvedByUser).WithMany().HasForeignKey(i => i.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(i => new { i.LogisticsOrderId, i.IsResolved, i.CreatedAt });
         });
     }
 }
@@ -893,6 +995,12 @@ public sealed class WhatsAppSettings
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public enum SalesOrderPaymentStatus
+{
+    Pending,
+    Confirmed
+}
+
 public sealed class SalesOrder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -908,6 +1016,11 @@ public sealed class SalesOrder
     public string? Notes { get; set; }
     public DateTimeOffset? WhatsAppSentAt { get; set; }
     public string? WhatsAppStatus { get; set; }
+    public SalesOrderPaymentStatus PaymentStatus { get; set; } = SalesOrderPaymentStatus.Pending;
+    public DateTimeOffset? PaymentConfirmedAt { get; set; }
+    public Guid? PaymentConfirmedByUserId { get; set; }
+    public string? PaymentReference { get; set; }
+    public decimal? PaymentAmountReceived { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

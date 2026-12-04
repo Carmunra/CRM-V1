@@ -683,6 +683,32 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("numero_pedido");
 
+                    b.Property<decimal?>("PaymentAmountReceived")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_pago_recebido");
+
+                    b.Property<DateTimeOffset?>("PaymentConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pagamento_confirmado_em");
+
+                    b.Property<Guid?>("PaymentConfirmedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pagamento_confirmado_por_id");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("referencia_pagamento");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status_pagamento");
+
                     b.Property<Guid>("ProposalVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("proposta_versao_id");
@@ -717,13 +743,19 @@ namespace Renaissance.Api.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_pedidos_numero");
 
+                    b.HasIndex("PaymentConfirmedByUserId");
+
                     b.HasIndex("ProposalVersionId");
 
                     b.HasIndex("ResponsibleUserId");
 
                     b.ToTable("pedidos", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_pedidos_status_pagamento", "status_pagamento IN ('Pending', 'Confirmed')");
+
                             t.HasCheckConstraint("ck_pedidos_total_nonnegative", "total >= 0");
+
+                            t.HasCheckConstraint("ck_pedidos_valor_pago", "valor_pago_recebido IS NULL OR valor_pago_recebido > 0");
                         });
                 });
 
@@ -913,6 +945,260 @@ namespace Renaissance.Api.Migrations
                             t.HasCheckConstraint("ck_whatsapp_hora", "hora_resumo >= 0 AND hora_resumo <= 23");
 
                             t.HasCheckConstraint("ck_whatsapp_minuto", "minuto_resumo >= 0 AND minuto_resumo <= 59");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionPlan")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("plano_acao");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criado_por_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("descricao");
+
+                    b.Property<bool>("IsResolved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("resolvido");
+
+                    b.Property<Guid>("LogisticsOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ordem_logistica_id");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("resolucao_notas");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolvido_em");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolvido_por_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ResolvedByUserId");
+
+                    b.HasIndex("LogisticsOrderId", "IsResolved", "CreatedAt");
+
+                    b.ToTable("ocorrencias_logisticas", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_ocorrencias_logisticas_desc", "length(trim(descricao)) > 0");
+
+                            t.HasCheckConstraint("ck_ocorrencias_logisticas_plano", "length(trim(plano_acao)) > 0");
+
+                            t.HasCheckConstraint("ck_ocorrencias_logisticas_tipo", "tipo IN ('CustomsHold', 'ShipmentDelay', 'Documentation', 'DamageOrLoss')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CarrierName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("transportadora_nome");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid?>("DeliveredByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entregue_por_id");
+
+                    b.Property<DateOnly?>("DeliveredDate")
+                        .HasColumnType("date")
+                        .HasColumnName("data_entrega_real");
+
+                    b.Property<string>("DestinationCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pais_destino");
+
+                    b.Property<DateOnly?>("EstimatedDeliveryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("previsao_entrega");
+
+                    b.Property<string>("ItemsSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("itens_snapshot_json");
+
+                    b.Property<string>("Modal")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modal");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("numero_pedido");
+
+                    b.Property<string>("PodReference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comprovante_pod_referencia");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revisao");
+
+                    b.Property<Guid>("SalesOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pedido_id");
+
+                    b.Property<DateTimeOffset?>("SeparationStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("separacao_iniciada_em");
+
+                    b.Property<Guid?>("SeparationStartedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("separacao_iniciada_por_id");
+
+                    b.Property<DateTimeOffset?>("ShippedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("data_expedicao");
+
+                    b.Property<Guid?>("ShippedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expedido_por_id");
+
+                    b.Property<string>("ShippingAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("endereco_entrega");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TrackingCode")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("codigo_rastreio_awb_bl");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("DeliveredByUserId");
+
+                    b.HasIndex("SalesOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ordens_logisticas_pedido");
+
+                    b.HasIndex("SeparationStartedByUserId");
+
+                    b.HasIndex("ShippedByUserId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("ordens_logisticas", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_ordens_logisticas_modal", "modal IS NULL OR modal IN ('Air', 'Sea', 'Road', 'Courier')");
+
+                            t.HasCheckConstraint("ck_ordens_logisticas_status", "status IN ('AwaitingSeparation', 'InSeparation', 'Shipped', 'DeliveryIssue', 'Delivered')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrderReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTimeOffset?>("DeductedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("baixada_em");
+
+                    b.Property<bool>("IsDeducted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("baixada");
+
+                    b.Property<Guid>("LogisticsOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ordem_logistica_id");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lote_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("produto_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LogisticsOrderId");
+
+                    b.HasIndex("LotId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ordem_reservas", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_ordem_reservas_qtd", "quantidade > 0");
                         });
                 });
 
@@ -1700,6 +1986,11 @@ namespace Renaissance.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentConfirmedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Renaissance.Api.Proposals.ProposalVersion", null)
                         .WithMany()
                         .HasForeignKey("ProposalVersionId")
@@ -1715,6 +2006,89 @@ namespace Renaissance.Api.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsIncident", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Logistics.LogisticsOrder", null)
+                        .WithMany("Incidents")
+                        .HasForeignKey("LogisticsOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "ResolvedByUser")
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("ResolvedByUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrder", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renaissance.Api.Data.SalesOrder", "SalesOrder")
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("SeparationStartedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renaissance.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ShippedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Client");
+
+                    b.Navigation("SalesOrder");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrderReservation", b =>
+                {
+                    b.HasOne("Renaissance.Api.Logistics.LogisticsOrder", null)
+                        .WithMany("Reservations")
+                        .HasForeignKey("LogisticsOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Logistics.WarehouseStockLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Catalog.CatalogProduct", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsQuoteRequest", b =>
@@ -1861,6 +2235,13 @@ namespace Renaissance.Api.Migrations
                         .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrder", b =>
+                {
+                    b.Navigation("Incidents");
+
+                    b.Navigation("Reservations");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>

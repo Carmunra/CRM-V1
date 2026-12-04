@@ -618,6 +618,14 @@
     .cubage-metric { display: grid; gap: 2px; }
     .cubage-metric-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #56655b; }
     .cubage-metric-value { font-size: 17px; font-weight: 750; color: var(--forest); }
+    .alert-banner-danger {
+      background: var(--crimson-soft); border: 1px solid #f2b8b5; border-left: 4px solid var(--crimson);
+      color: #8f1f1f; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-weight: 600;
+    }
+    tr.row-issue { background: #fff6f6; }
+    tr.row-issue:hover { background: #ffeded; }
 
     @media (max-width: 980px) {
       .app-shell { flex-direction: column; }
@@ -689,6 +697,11 @@
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span class="nav-label">Pedidos</span>
           <span id="nav-orders-count" class="nav-pill">0</span>
+        </button>
+        <button id="finance-tab" type="button" aria-controls="finance-workspace" aria-selected="false" hidden>
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span class="nav-label">Liberação Financeira</span>
+          <span id="nav-finance-pending" class="nav-pill alert" hidden>0</span>
         </button>
         <button id="logistics-tab" type="button" aria-controls="logistics-workspace" aria-selected="false" hidden>
           <svg viewBox="0 0 24 24"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
@@ -1372,6 +1385,74 @@
         </section>
 
         <!-- VIEW 6: MÓDULO DE LOGÍSTICA (ESTOQUE, CUBAGEM & PRAZOS PADRONIZADOS) -->
+        <section id="finance-workspace" aria-label="Liberação Financeira" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">PAYMENT RELEASE GATE (RN-F01)</div>
+              <h1>Liberação Financeira</h1>
+              <p class="subtitle">Confirme a compensação bancária dos pedidos comerciais para reservar estoque FEFO e liberar a ordem logística.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-finance-orders" class="secondary" type="button">Atualizar</button>
+            </div>
+          </div>
+
+          <div id="finance-alerts-banner" class="alert-banner-danger" hidden>
+            <span id="finance-alerts-text">Alertas logísticos ativos.</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Aguardando pagamento</span>
+              <span class="kpi-value" id="kpi-fin-pending">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Liberados p/ Logística</span>
+              <span class="kpi-value" id="kpi-fin-confirmed">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Volume confirmado (USD)</span>
+              <span class="kpi-value" id="kpi-fin-volume">$0,00</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Ocorrências ativas</span>
+              <span class="kpi-value danger" id="kpi-fin-issues">0</span>
+            </div>
+          </div>
+
+          <div class="filter-strip">
+            <label>Filtrar por status financeiro
+              <select id="finance-status-filter">
+                <option value="Pending">Aguardando Pagamento</option>
+                <option value="Confirmed">Pagamento Confirmado</option>
+                <option value="">Todos</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="finance-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nº Pedido</th>
+                    <th>Cliente / País</th>
+                    <th>Total (USD)</th>
+                    <th>Vendedor</th>
+                    <th>Pagamento</th>
+                    <th>Status Logística</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="finance-order-rows"></tbody>
+              </table>
+              <p id="finance-orders-empty" class="empty-state" hidden>Nenhum pedido encontrado para o filtro selecionado.</p>
+            </div>
+          </div>
+        </section>
+
         <section id="logistics-workspace" aria-label="Módulo de Logística" hidden>
           <div class="page-head">
             <div>
@@ -1405,7 +1486,13 @@
             </div>
           </div>
 
+          <div id="logistics-issues-banner" class="alert-banner-danger" hidden>
+            <span id="logistics-issues-text">Há cargas com ocorrência internacional aberta!</span>
+            <button type="button" class="secondary btn-sm" id="jump-to-logistics-issues">Ver ocorrências</button>
+          </div>
+
           <div class="subtab-bar" role="tablist" aria-label="Áreas de logística">
+            <button id="log-subtab-expedition" type="button" role="tab" aria-selected="false" hidden>Expedição Internacional <span id="log-orders-open-badge" class="nav-pill" style="margin-left:4px;" hidden>0</span></button>
             <button id="log-subtab-inventory" type="button" role="tab" aria-selected="true">Estoque &amp; Cubagem</button>
             <button id="log-subtab-quotes" type="button" role="tab" aria-selected="false" hidden>Cotações de Prazo <span id="log-quotes-pending-badge" class="nav-pill alert" style="margin-left:4px;" hidden>0</span></button>
             <button id="log-subtab-movements" type="button" role="tab" aria-selected="false">Histórico de Movimentações</button>
@@ -1413,6 +1500,44 @@
           </div>
 
           <p id="logistics-notice" class="notice" role="status" aria-live="polite"></p>
+
+          <!-- Subaba 0: Expedição Internacional (Ordens Liberadas & Ocorrências) -->
+          <div id="log-panel-expedition" hidden>
+            <div class="filter-strip">
+              <label>Status operacional
+                <select id="log-order-status-filter">
+                  <option value="">Todos os status</option>
+                  <option value="AwaitingSeparation">Aguardando Separação</option>
+                  <option value="InSeparation">Em Separação</option>
+                  <option value="Shipped">Expedido / Em Trânsito</option>
+                  <option value="DeliveryIssue">Ocorrência / Problema na Entrega</option>
+                  <option value="Delivered">Entregue</option>
+                </select>
+              </label>
+              <div class="filter-actions">
+                <button id="refresh-log-orders" class="secondary" type="button">Atualizar expedição</button>
+              </div>
+            </div>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nº Pedido</th>
+                      <th>Cliente / Destino</th>
+                      <th>Status</th>
+                      <th>Itens, Lotes FEFO &amp; Cubagem</th>
+                      <th>Transporte / Rastreio / POD</th>
+                      <th>Ocorrências</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="log-order-rows"></tbody>
+                </table>
+                <p id="log-orders-empty" class="empty-state" hidden>Nenhuma ordem logística liberada para este filtro. Pedidos entram nesta fila somente após confirmação de pagamento.</p>
+              </div>
+            </div>
+          </div>
 
           <!-- Subaba 1: Estoque & Cubagem -->
           <div id="log-panel-inventory">
@@ -1864,6 +1989,7 @@
                   <option value="VENDAS|COMERCIAL">Comercial (VENDAS · COMERCIAL)</option>
                   <option value="VENDAS|GERENTE_COMERCIAL">Gerente Comercial (VENDAS · GERENTE_COMERCIAL)</option>
                   <option value="LOGISTICA|LOGISTICA">Logística (LOGISTICA · LOGISTICA)</option>
+                  <option value="FINANCEIRO|FINANCEIRO">Financeiro (FINANCEIRO · FINANCEIRO)</option>
                   <option value="ADM|ADMINISTRATIVO">Administrativo (ADM · ADMINISTRATIVO)</option>
                 </select>
               </label>
@@ -2248,6 +2374,131 @@
             </form>
           </div>
         </dialog>
+
+        <!-- MODAL: CONFIRM PAYMENT & RELEASE TO LOGISTICS (RN-F01) -->
+        <dialog id="finance-confirm-modal" aria-labelledby="finance-confirm-title">
+          <div class="modal-head">
+            <h2 id="finance-confirm-title">Confirmar pagamento e liberar</h2>
+            <button type="button" class="modal-close" id="close-finance-confirm-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="finance-confirm-summary" class="perm-info-box"></div>
+            <form id="finance-confirm-form" class="modal-form">
+              <label>Referência bancária / SWIFT / Comprovante *
+                <input name="paymentReference" required maxlength="200" placeholder="Ex.: SWIFT-BR-2026-0098 · Conta USD Citibank">
+              </label>
+              <label>Valor recebido (USD) *
+                <input name="amountReceived" type="number" min="0.01" step="0.01" required>
+              </label>
+              <p class="field-hint">Ao confirmar, o servidor reserva atomicamente o estoque disponível (FEFO) e cria a ordem logística em "Aguardando Separação".</p>
+              <p id="finance-confirm-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-finance-confirm">Cancelar</button>
+                <button type="submit" id="save-finance-confirm">Confirmar pagamento e liberar para Logística</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: SHIP LOGISTICS ORDER (AWB / BL) -->
+        <dialog id="logistics-ship-modal" aria-labelledby="logistics-ship-title">
+          <div class="modal-head">
+            <h2 id="logistics-ship-title">Registrar expedição internacional</h2>
+            <button type="button" class="modal-close" id="close-logistics-ship-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="logistics-ship-summary" class="perm-info-box"></div>
+            <form id="logistics-ship-form" class="modal-form">
+              <div class="grid-two">
+                <label>Transportadora externa *<input name="carrierName" required maxlength="160" placeholder="Ex.: DHL Express, FedEx, Kuehne+Nagel"></label>
+                <label>Código de rastreio / AWB / BL *<input name="trackingCode" required maxlength="120" placeholder="Ex.: AWB-99887766"></label>
+              </div>
+              <div class="grid-two">
+                <label>Modal
+                  <select name="modal">
+                    <option value="Air">Aéreo (Air)</option>
+                    <option value="Sea">Marítimo (Sea)</option>
+                    <option value="Road">Rodoviário (Road)</option>
+                    <option value="Courier">Courier (Courier)</option>
+                  </select>
+                </label>
+                <label>Previsão de entrega (opcional)<input name="estimatedDeliveryDate" type="date"></label>
+              </div>
+              <p id="logistics-ship-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-ship">Cancelar</button>
+                <button type="submit" id="save-logistics-ship">Confirmar expedição</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: DELIVER LOGISTICS ORDER (POD) -->
+        <dialog id="logistics-deliver-modal" aria-labelledby="logistics-deliver-title">
+          <div class="modal-head">
+            <h2 id="logistics-deliver-title">Concluir entrega (POD)</h2>
+            <button type="button" class="modal-close" id="close-logistics-deliver-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="logistics-deliver-summary" class="perm-info-box"></div>
+            <form id="logistics-deliver-form" class="modal-form">
+              <label>Data real de entrega *<input name="deliveredDate" type="date" required></label>
+              <label>Referência do comprovante de entrega / POD *<textarea name="podReference" rows="3" maxlength="500" required placeholder="Ex.: Recebido por Dr. Carlos Mendes · Protocolo POD #4421"></textarea></label>
+              <p id="logistics-deliver-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-deliver">Cancelar</button>
+                <button type="submit" id="save-logistics-deliver">Concluir entrega</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: REGISTER LOGISTICS INCIDENT -->
+        <dialog id="logistics-incident-modal" aria-labelledby="logistics-incident-title">
+          <div class="modal-head">
+            <h2 id="logistics-incident-title">Registrar ocorrência internacional</h2>
+            <button type="button" class="modal-close" id="close-logistics-incident-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="logistics-incident-summary" class="perm-info-box"></div>
+            <form id="logistics-incident-form" class="modal-form">
+              <label>Tipo de ocorrência *
+                <select name="type" required>
+                  <option value="CustomsHold">Retenção aduaneira</option>
+                  <option value="ShipmentDelay">Atraso de embarque / trânsito</option>
+                  <option value="Documentation">Divergência documental</option>
+                  <option value="DamageOrLoss">Avaria ou extravio</option>
+                </select>
+              </label>
+              <label>Descrição detalhada *<textarea name="description" rows="3" maxlength="2000" required placeholder="Ex.: Carga retida na alfândega de Miami aguardando esclarecimento de NCM."></textarea></label>
+              <label>Plano de ação *<textarea name="actionPlan" rows="3" maxlength="2000" required placeholder="Ex.: Enviar Commercial Invoice revisada e Certificado de Livre Venda ao despachante."></textarea></label>
+              <p id="logistics-incident-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-incident">Cancelar</button>
+                <button type="submit" id="save-logistics-incident">Registrar ocorrência</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: RESOLVE LOGISTICS INCIDENT -->
+        <dialog id="logistics-resolve-incident-modal" aria-labelledby="logistics-resolve-incident-title">
+          <div class="modal-head">
+            <h2 id="logistics-resolve-incident-title">Resolver ocorrência</h2>
+            <button type="button" class="modal-close" id="close-logistics-resolve-incident-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="logistics-resolve-incident-summary" class="perm-info-box"></div>
+            <form id="logistics-resolve-incident-form" class="modal-form">
+              <label>Notas da resolução *<textarea name="resolutionNotes" rows="3" maxlength="2000" required placeholder="Ex.: Documentação aceita pela alfândega; carga liberada para entrega final."></textarea></label>
+              <p id="logistics-resolve-incident-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-resolve-incident">Cancelar</button>
+                <button type="submit" id="save-logistics-resolve-incident">Marcar como resolvida</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
       </main>
     </div>
   </div>
@@ -2296,8 +2547,9 @@
     const roleDescriptions = {
       'VENDAS|COMERCIAL': 'Acesso à carteira de clientes, funil de oportunidades, consulta ao catálogo/estoque/prazos e criação/emissão das próprias propostas.',
       'VENDAS|GERENTE_COMERCIAL': 'Tudo do perfil Comercial + edição de propostas da equipe, aprovação de preço abaixo do piso e cadastro/edição do catálogo.',
-      'LOGISTICA|LOGISTICA': 'Gestão do galpão: especificações e cubagem de produtos, estoque por lote (FEFO), movimentações auditadas e matriz de prazos padronizados.',
-      'ADM|ADMINISTRATIVO': 'Gestão completa de funcionários/permissões e configuração dos dados da Empresa Emitente (sem acesso à carteira comercial ou logística).'
+      'LOGISTICA|LOGISTICA': 'Gestão do galpão: especificações e cubagem de produtos, estoque por lote (FEFO), movimentações auditadas, cotações de prazo, expedição e ocorrências.',
+      'FINANCEIRO|FINANCEIRO': 'Conferência de recebimentos bancários e acionamento da trava de liberação financeira dos pedidos para a Logística (RN-F01).',
+      'ADM|ADMINISTRATIVO': 'Gestão completa de funcionários/permissões, configuração da Empresa Emitente e liberação financeira de pedidos.'
     };
 
     const countryAliases = {
@@ -2539,6 +2791,12 @@
       return Boolean(canManageLogistics() || canAccessSales());
     }
 
+    function canReleasePayments() {
+      return Boolean(currentUser?.isGlobalMaster ||
+        (currentUser?.department === 'ADM' && currentUser?.profile === 'ADMINISTRATIVO') ||
+        (currentUser?.department === 'FINANCEIRO' && currentUser?.profile === 'FINANCEIRO'));
+    }
+
     function updateUserRoleHint() {
       const roleKey = userForm.elements.namedItem('roleKey').value;
       document.querySelector('#user-role-description').textContent = roleDescriptions[roleKey] || '';
@@ -2579,6 +2837,7 @@
       const salesAccess = user.isGlobalMaster || user.department === 'VENDAS';
       const logisticsAccess = canManageLogistics();
       const logisticsReadAccess = canViewLogistics();
+      const financeAccess = canReleasePayments();
       const adminAccess = canManageAdmin();
       const salesTabs = document.querySelector('#sales-tabs');
       const accessNotice = document.querySelector('#access-notice');
@@ -2589,12 +2848,13 @@
       document.querySelector('#clients-tab').hidden = !salesAccess;
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#orders-tab').hidden = !salesAccess;
+      document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
       document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
       document.querySelector('#company-tab').hidden = !adminAccess;
       document.querySelector('#users-tab').hidden = !adminAccess;
 
-      if (!salesAccess && !adminAccess && !logisticsAccess) {
+      if (!salesAccess && !adminAccess && !logisticsAccess && !financeAccess) {
         salesTabs.hidden = true;
         accessNotice.hidden = false;
         accessNotice.textContent = 'Sua conta não possui módulos habilitados no momento.';
@@ -2609,6 +2869,9 @@
         await loadAdminUsers();
         await loadCompanySettings();
       }
+      if (financeAccess) {
+        await loadFinanceWorkspace();
+      }
       if (logisticsReadAccess) {
         await loadLogisticsInventory();
       }
@@ -2622,7 +2885,10 @@
         await loadGamificationSummary();
         await selectSalesView('pipeline');
       } else if (logisticsAccess) {
+        selectLogisticsSubtab('expedition');
         await selectSalesView('logistics');
+      } else if (financeAccess) {
+        await selectSalesView('finance');
       } else {
         await selectSalesView('users');
       }
@@ -2681,6 +2947,7 @@
           COMERCIAL: 'Comercial',
           GERENTE_COMERCIAL: 'Gerente Comercial',
           LOGISTICA: 'Logística',
+          FINANCEIRO: 'Financeiro',
           ADMINISTRATIVO: 'Administrativo'
         })[user.profile] || user.profile;
         profileWrap.append(profileBadge);
@@ -4201,6 +4468,7 @@
       const showGamification = view === 'gamification';
       const showCatalog = view === 'catalog';
       const showOrders = view === 'orders';
+      const showFinance = view === 'finance';
       const showLogistics = view === 'logistics';
       const showWhatsApp = view === 'whatsapp';
       const showCompany = view === 'company';
@@ -4212,6 +4480,7 @@
       document.querySelector('#gamification-workspace').hidden = !showGamification;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
       document.querySelector('#orders-workspace').hidden = !showOrders;
+      document.querySelector('#finance-workspace').hidden = !showFinance;
       document.querySelector('#logistics-workspace').hidden = !showLogistics;
       document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
       document.querySelector('#company-workspace').hidden = !showCompany;
@@ -4223,6 +4492,7 @@
       document.querySelector('#gamification-tab').setAttribute('aria-selected', String(showGamification));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
+      document.querySelector('#finance-tab').setAttribute('aria-selected', String(showFinance));
       document.querySelector('#logistics-tab').setAttribute('aria-selected', String(showLogistics));
       document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
       document.querySelector('#company-tab').setAttribute('aria-selected', String(showCompany));
@@ -4234,6 +4504,7 @@
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
       if (showOrders) await loadOrders();
+      if (showFinance) await loadFinanceWorkspace();
       if (showLogistics) await loadLogisticsWorkspace();
       if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
       if (showCompany) await loadCompanySettings();
@@ -5187,6 +5458,7 @@
     });
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
+    document.querySelector('#finance-tab').addEventListener('click', () => selectSalesView('finance'));
     document.querySelector('#logistics-tab').addEventListener('click', () => selectSalesView('logistics'));
     document.querySelector('#whatsapp-tab').addEventListener('click', () => selectSalesView('whatsapp'));
     document.querySelector('#company-tab').addEventListener('click', () => selectSalesView('company'));
@@ -5436,18 +5708,22 @@
 
     function selectLogisticsSubtab(subtab) {
       activeLogisticsSubtab = subtab;
+      const showExp = subtab === 'expedition';
       const showInv = subtab === 'inventory';
       const showQuotes = subtab === 'quotes';
       const showMov = subtab === 'movements';
       const showLt = subtab === 'leadtimes';
+      document.querySelector('#log-panel-expedition').hidden = !showExp;
       document.querySelector('#log-panel-inventory').hidden = !showInv;
       document.querySelector('#log-panel-quotes').hidden = !showQuotes;
       document.querySelector('#log-panel-movements').hidden = !showMov;
       document.querySelector('#log-panel-leadtimes').hidden = !showLt;
+      document.querySelector('#log-subtab-expedition').setAttribute('aria-selected', String(showExp));
       document.querySelector('#log-subtab-inventory').setAttribute('aria-selected', String(showInv));
       document.querySelector('#log-subtab-quotes').setAttribute('aria-selected', String(showQuotes));
       document.querySelector('#log-subtab-movements').setAttribute('aria-selected', String(showMov));
       document.querySelector('#log-subtab-leadtimes').setAttribute('aria-selected', String(showLt));
+      if (showExp) loadLogisticsOrders();
       if (showQuotes) loadLogisticsQuotesQueue();
       if (showMov) loadLogisticsMovements();
       if (showLt) loadLogisticsLeadTimes();
@@ -5458,10 +5734,12 @@
       document.querySelector('#open-logistics-lot-modal').hidden = !canEdit;
       document.querySelector('#open-logistics-leadtime-modal').hidden = !canEdit;
       document.querySelector('#log-leadtimes-actions-head').hidden = !canEdit;
+      document.querySelector('#log-subtab-expedition').hidden = !canEdit;
       document.querySelector('#log-subtab-quotes').hidden = !canEdit;
       await Promise.all([
         loadLogisticsInventory(),
         loadLogisticsLeadTimes(),
+        canEdit ? loadLogisticsOrders() : Promise.resolve(),
         canEdit ? loadLogisticsQuotesQueue() : Promise.resolve(),
         activeLogisticsSubtab === 'movements' ? loadLogisticsMovements() : Promise.resolve()
       ]);
@@ -6361,6 +6639,557 @@
       }
       logisticsQuoteRespondModal.close();
       await loadLogisticsQuotesQueue();
+    });
+
+    // =========================================================
+    // LIBERAÇÃO FINANCEIRA (RN-F01), EXPEDIÇÃO & OCORRÊNCIAS (CRM-054)
+    // =========================================================
+    let financeOrders = [];
+    let logisticsOrders = [];
+    let confirmingFinanceOrder = null;
+    let shippingLogisticsOrder = null;
+    let deliveringLogisticsOrder = null;
+    let incidentLogisticsOrder = null;
+    let resolvingIncidentCtx = null;
+
+    const financeConfirmModal = document.querySelector('#finance-confirm-modal');
+    const financeConfirmForm = document.querySelector('#finance-confirm-form');
+    const logisticsShipModal = document.querySelector('#logistics-ship-modal');
+    const logisticsShipForm = document.querySelector('#logistics-ship-form');
+    const logisticsDeliverModal = document.querySelector('#logistics-deliver-modal');
+    const logisticsDeliverForm = document.querySelector('#logistics-deliver-form');
+    const logisticsIncidentModal = document.querySelector('#logistics-incident-modal');
+    const logisticsIncidentForm = document.querySelector('#logistics-incident-form');
+    const logisticsResolveIncidentModal = document.querySelector('#logistics-resolve-incident-modal');
+    const logisticsResolveIncidentForm = document.querySelector('#logistics-resolve-incident-form');
+
+    const logisticsOrderStatusLabels = {
+      AwaitingSeparation: { label: 'Aguardando Separação', cls: 'badge master' },
+      InSeparation: { label: 'Em Separação', cls: 'badge lead' },
+      Shipped: { label: 'Expedido / Em Trânsito', cls: 'badge manager' },
+      DeliveryIssue: { label: 'Ocorrência / Problema na Entrega', cls: 'badge danger' },
+      Delivered: { label: 'Entregue', cls: 'badge active' }
+    };
+
+    const incidentTypeLabels = {
+      CustomsHold: 'Retenção Aduaneira',
+      ShipmentDelay: 'Atraso de Embarque',
+      Documentation: 'Documentação',
+      DamageOrLoss: 'Avaria / Extravio'
+    };
+
+    async function loadFinanceWorkspace() {
+      if (!canReleasePayments()) return;
+      const filterVal = document.querySelector('#finance-status-filter').value;
+      const qs = filterVal ? `?paymentStatus=${encodeURIComponent(filterVal)}` : '';
+      const [allRes, filteredRes, alertsRes] = await Promise.all([
+        fetch('/api/finance/orders'),
+        filterVal ? fetch(`/api/finance/orders${qs}`) : Promise.resolve(null),
+        fetch('/api/logistics/alerts')
+      ]);
+
+      const allOrders = allRes.ok ? await allRes.json() : [];
+      financeOrders = filteredRes ? (filteredRes.ok ? await filteredRes.json() : []) : allOrders;
+      const alerts = alertsRes.ok ? await alertsRes.json() : { activeCount: 0, orders: [] };
+
+      const pendingCount = allOrders.filter(o => o.paymentStatus === 'Pending').length;
+      const confirmedOrders = allOrders.filter(o => o.paymentStatus === 'Confirmed');
+      const confirmedVol = confirmedOrders.reduce((s, o) => s + Number(o.paymentAmountReceived ?? o.total ?? 0), 0);
+
+      document.querySelector('#kpi-fin-pending').textContent = String(pendingCount);
+      document.querySelector('#kpi-fin-confirmed').textContent = String(confirmedOrders.length);
+      document.querySelector('#kpi-fin-volume').textContent = proposalMoney.format(confirmedVol);
+      document.querySelector('#kpi-fin-issues').textContent = String(alerts.activeCount || 0);
+
+      const navFin = document.querySelector('#nav-finance-pending');
+      navFin.textContent = String(pendingCount);
+      navFin.hidden = pendingCount === 0;
+
+      const finBanner = document.querySelector('#finance-alerts-banner');
+      if (alerts.activeCount > 0) {
+        document.querySelector('#finance-alerts-text').textContent =
+          `ALERTA LOGÍSTICO: ${alerts.activeCount} carga(s) com ocorrência internacional aberta (${alerts.orders.map(o => o.orderNumber).join(', ')}).`;
+        finBanner.hidden = false;
+      } else {
+        finBanner.hidden = true;
+      }
+
+      const tbody = document.querySelector('#finance-order-rows');
+      tbody.replaceChildren();
+      for (const order of financeOrders) {
+        const tr = document.createElement('tr');
+        const numTd = document.createElement('td');
+        const code = document.createElement('span');
+        code.className = 'cell-title';
+        code.textContent = order.orderNumber;
+        const dt = document.createElement('span');
+        dt.className = 'cell-sub';
+        dt.textContent = new Date(order.createdAt).toLocaleString('pt-BR');
+        numTd.append(code, dt);
+
+        const clientTd = document.createElement('td');
+        const cTitle = document.createElement('span');
+        cTitle.className = 'cell-title';
+        cTitle.textContent = order.clientName;
+        clientTd.append(cTitle, createCountryDisplay(order.country));
+
+        const totalTd = document.createElement('td');
+        totalTd.style.fontWeight = '700';
+        totalTd.textContent = proposalMoney.format(order.total);
+
+        const sellerTd = document.createElement('td');
+        sellerTd.textContent = order.responsibleUserName;
+
+        const payTd = document.createElement('td');
+        const payBadge = document.createElement('span');
+        payBadge.className = order.paymentStatus === 'Confirmed' ? 'badge active' : 'badge master';
+        payBadge.textContent = order.paymentStatus === 'Confirmed' ? 'Pagamento Confirmado' : 'Aguardando Pagamento';
+        payTd.append(payBadge);
+        if (order.paymentReference) {
+          const refSub = document.createElement('span');
+          refSub.className = 'cell-sub';
+          refSub.textContent = order.paymentReference;
+          payTd.append(refSub);
+        }
+
+        const logTd = document.createElement('td');
+        if (order.logisticsStatus) {
+          const meta = logisticsOrderStatusLabels[order.logisticsStatus] || { label: order.logisticsStatus, cls: 'badge type-pill' };
+          const lb = document.createElement('span');
+          lb.className = meta.cls;
+          lb.textContent = meta.label;
+          logTd.append(lb);
+        } else {
+          const locked = document.createElement('span');
+          locked.className = 'muted';
+          locked.textContent = 'Bloqueado (RN-F01)';
+          logTd.append(locked);
+        }
+
+        const actTd = document.createElement('td');
+        if (order.paymentStatus === 'Pending') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-sm';
+          btn.textContent = 'Confirmar e Liberar';
+          btn.addEventListener('click', () => openFinanceConfirmModal(order));
+          actTd.append(btn);
+        } else {
+          const ok = document.createElement('span');
+          ok.className = 'muted';
+          ok.textContent = order.paymentConfirmedAt ? new Date(order.paymentConfirmedAt).toLocaleDateString('pt-BR') : 'Liberado';
+          actTd.append(ok);
+        }
+
+        tr.append(numTd, clientTd, totalTd, sellerTd, payTd, logTd, actTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#finance-orders-empty').hidden = financeOrders.length > 0;
+    }
+
+    function openFinanceConfirmModal(order) {
+      confirmingFinanceOrder = order;
+      financeConfirmForm.reset();
+      document.querySelector('#finance-confirm-notice').textContent = '';
+      document.querySelector('#finance-confirm-summary').textContent =
+        `${order.orderNumber} · ${order.clientName} · Valor do pedido: ${proposalMoney.format(order.total)}`;
+      financeConfirmForm.elements.namedItem('amountReceived').value = order.total;
+      financeConfirmModal.showModal();
+    }
+
+    async function loadLogisticsOrders() {
+      if (!canManageLogistics()) return;
+      const statusFilter = document.querySelector('#log-order-status-filter').value;
+      const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+      const [allRes, filteredRes] = await Promise.all([
+        fetch('/api/logistics/orders'),
+        statusFilter ? fetch(`/api/logistics/orders${qs}`) : Promise.resolve(null)
+      ]);
+      const allOrders = allRes.ok ? await allRes.json() : [];
+      logisticsOrders = filteredRes ? (filteredRes.ok ? await filteredRes.json() : []) : allOrders;
+
+      const openCount = allOrders.filter(o => o.status !== 'Delivered').length;
+      const issueOrders = allOrders.filter(o => o.status === 'DeliveryIssue');
+      const openBadge = document.querySelector('#log-orders-open-badge');
+      openBadge.textContent = String(openCount);
+      openBadge.hidden = openCount === 0;
+
+      const issueBanner = document.querySelector('#logistics-issues-banner');
+      if (issueOrders.length > 0) {
+        document.querySelector('#logistics-issues-text').textContent =
+          `ALERTA VERMELHO: ${issueOrders.length} ordem(ns) com ocorrência internacional aberta (${issueOrders.map(o => o.orderNumber).join(', ')}).`;
+        issueBanner.hidden = false;
+      } else {
+        issueBanner.hidden = true;
+      }
+
+      const tbody = document.querySelector('#log-order-rows');
+      tbody.replaceChildren();
+      for (const ord of logisticsOrders) {
+        const tr = document.createElement('tr');
+        if (ord.status === 'DeliveryIssue') tr.className = 'row-issue';
+
+        const numTd = document.createElement('td');
+        const code = document.createElement('span');
+        code.className = 'cell-title';
+        code.textContent = ord.orderNumber;
+        const dt = document.createElement('span');
+        dt.className = 'cell-sub';
+        dt.textContent = `Liberado ${new Date(ord.createdAt).toLocaleDateString('pt-BR')}`;
+        numTd.append(code, dt);
+
+        const clientTd = document.createElement('td');
+        const cTitle = document.createElement('span');
+        cTitle.className = 'cell-title';
+        cTitle.textContent = ord.clientName;
+        clientTd.append(cTitle, createCountryDisplay(ord.destinationCountry));
+        if (ord.shippingAddress) {
+          const addr = document.createElement('span');
+          addr.className = 'cell-sub';
+          addr.textContent = ord.shippingAddress;
+          clientTd.append(addr);
+        }
+
+        const stTd = document.createElement('td');
+        const stMeta = logisticsOrderStatusLabels[ord.status] || { label: ord.status, cls: 'badge type-pill' };
+        const stBadge = document.createElement('span');
+        stBadge.className = stMeta.cls;
+        stBadge.textContent = stMeta.label;
+        stTd.append(stBadge);
+
+        const itemsTd = document.createElement('td');
+        const itemList = document.createElement('div');
+        itemList.className = 'lot-list';
+        for (const it of ord.items || []) {
+          const line = document.createElement('span');
+          line.className = 'cell-sub';
+          line.textContent = `${it.sku ? `${it.sku} · ` : ''}${it.description} (${it.quantity} un)`;
+          itemList.append(line);
+        }
+        if (ord.totalEstimatedBoxes > 0) {
+          const cub = document.createElement('span');
+          cub.className = 'cell-sub';
+          cub.textContent = `Cubagem: ${ord.totalEstimatedBoxes} cx · ${ord.totalVolumeM3} m³ · ${ord.totalGrossWeightKg} kg`;
+          itemList.append(cub);
+        }
+        for (const r of ord.reservations || []) {
+          const lotLine = document.createElement('span');
+          lotLine.className = 'cell-sub';
+          lotLine.textContent = `Lote ${r.lotNumber}: ${r.quantity} un (${r.isDeducted ? 'baixado' : 'reservado'})`;
+          itemList.append(lotLine);
+        }
+        itemsTd.append(itemList);
+
+        const shipTd = document.createElement('td');
+        if (ord.carrierName || ord.trackingCode) {
+          const carr = document.createElement('span');
+          carr.className = 'cell-title';
+          carr.textContent = ord.carrierName || '—';
+          const trk = document.createElement('span');
+          trk.className = 'cell-sub';
+          trk.textContent = `Rastreio: ${ord.trackingCode || '—'}${ord.modal ? ` (${logisticsModalLabels[ord.modal] || ord.modal})` : ''}`;
+          shipTd.append(carr, trk);
+          if (ord.estimatedDeliveryDate) {
+            const eta = document.createElement('span');
+            eta.className = 'cell-sub';
+            eta.textContent = `Previsão: ${ord.estimatedDeliveryDate}`;
+            shipTd.append(eta);
+          }
+        } else {
+          shipTd.textContent = '—';
+        }
+        if (ord.deliveredDate && ord.podReference) {
+          const pod = document.createElement('span');
+          pod.className = 'cell-sub';
+          pod.textContent = `Entregue ${ord.deliveredDate} · POD: ${ord.podReference}`;
+          shipTd.append(pod);
+        }
+
+        const incTd = document.createElement('td');
+        if (ord.incidents && ord.incidents.length > 0) {
+          const incList = document.createElement('div');
+          incList.className = 'lot-list';
+          for (const inc of ord.incidents) {
+            const chip = document.createElement('div');
+            chip.className = 'lot-chip';
+            const left = document.createElement('div');
+            const t = document.createElement('strong');
+            t.textContent = `${incidentTypeLabels[inc.type] || inc.type}${inc.isResolved ? ' (Resolvida)' : ' (ABERTA)'}`;
+            const desc = document.createElement('span');
+            desc.className = 'cell-sub';
+            desc.textContent = `${inc.description} · Ação: ${inc.actionPlan}`;
+            left.append(t, desc);
+            if (inc.isResolved && inc.resolutionNotes) {
+              const rn = document.createElement('span');
+              rn.className = 'cell-sub';
+              rn.textContent = `Resolução: ${inc.resolutionNotes}`;
+              left.append(rn);
+            }
+            chip.append(left);
+            if (!inc.isResolved) {
+              const resBtn = document.createElement('button');
+              resBtn.type = 'button';
+              resBtn.className = 'secondary btn-sm';
+              resBtn.textContent = 'Resolver';
+              resBtn.addEventListener('click', () => openResolveIncidentModal(ord, inc));
+              chip.append(resBtn);
+            }
+            incList.append(chip);
+          }
+          incTd.append(incList);
+        } else {
+          const none = document.createElement('span');
+          none.className = 'muted';
+          none.textContent = 'Sem ocorrências';
+          incTd.append(none);
+        }
+
+        const actTd = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.style.display = 'flex';
+        actWrap.style.gap = '6px';
+        actWrap.style.flexWrap = 'wrap';
+        if (ord.status === 'AwaitingSeparation') {
+          const sepBtn = document.createElement('button');
+          sepBtn.type = 'button';
+          sepBtn.className = 'btn-sm';
+          sepBtn.textContent = 'Iniciar Separação';
+          sepBtn.addEventListener('click', () => startOrderSeparation(ord));
+          actWrap.append(sepBtn);
+        } else if (ord.status === 'InSeparation') {
+          const shipBtn = document.createElement('button');
+          shipBtn.type = 'button';
+          shipBtn.className = 'btn-sm';
+          shipBtn.textContent = 'Expedir Carga';
+          shipBtn.addEventListener('click', () => openShipModal(ord));
+          actWrap.append(shipBtn);
+        } else if (ord.status === 'Shipped') {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-sm';
+          delBtn.textContent = 'Concluir Entrega';
+          delBtn.addEventListener('click', () => openDeliverModal(ord));
+          const incBtn = document.createElement('button');
+          incBtn.type = 'button';
+          incBtn.className = 'secondary btn-sm';
+          incBtn.textContent = 'Ocorrência';
+          incBtn.addEventListener('click', () => openIncidentModal(ord));
+          actWrap.append(delBtn, incBtn);
+        } else if (ord.status === 'DeliveryIssue') {
+          const incBtn = document.createElement('button');
+          incBtn.type = 'button';
+          incBtn.className = 'secondary btn-sm';
+          incBtn.textContent = '+ Ocorrência';
+          incBtn.addEventListener('click', () => openIncidentModal(ord));
+          actWrap.append(incBtn);
+        } else {
+          const done = document.createElement('span');
+          done.className = 'muted';
+          done.textContent = 'Finalizada';
+          actWrap.append(done);
+        }
+        actTd.append(actWrap);
+
+        tr.append(numTd, clientTd, stTd, itemsTd, shipTd, incTd, actTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#log-orders-empty').hidden = logisticsOrders.length > 0;
+    }
+
+    async function startOrderSeparation(ord) {
+      const notice = document.querySelector('#logistics-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      const response = await fetch(`/api/logistics/orders/${ord.id}/start-separation`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível iniciar a separação.';
+        return;
+      }
+      notice.textContent = `Separação iniciada para ${ord.orderNumber} com baixa física aplicada no estoque.`;
+      notice.classList.add('ok');
+      await Promise.all([loadLogisticsOrders(), loadLogisticsInventory()]);
+    }
+
+    function openShipModal(ord) {
+      shippingLogisticsOrder = ord;
+      logisticsShipForm.reset();
+      document.querySelector('#logistics-ship-notice').textContent = '';
+      document.querySelector('#logistics-ship-summary').textContent = `${ord.orderNumber} · ${ord.clientName} · ${ord.destinationCountry || 'Destino não informado'}`;
+      logisticsShipModal.showModal();
+    }
+
+    function openDeliverModal(ord) {
+      deliveringLogisticsOrder = ord;
+      logisticsDeliverForm.reset();
+      logisticsDeliverForm.elements.namedItem('deliveredDate').value = todayIsoLocal();
+      document.querySelector('#logistics-deliver-notice').textContent = '';
+      document.querySelector('#logistics-deliver-summary').textContent = `${ord.orderNumber} · ${ord.clientName} · Rastreio: ${ord.trackingCode || '—'}`;
+      logisticsDeliverModal.showModal();
+    }
+
+    function openIncidentModal(ord) {
+      incidentLogisticsOrder = ord;
+      logisticsIncidentForm.reset();
+      document.querySelector('#logistics-incident-notice').textContent = '';
+      document.querySelector('#logistics-incident-summary').textContent = `${ord.orderNumber} · ${ord.clientName} · Rastreio: ${ord.trackingCode || '—'}`;
+      logisticsIncidentModal.showModal();
+    }
+
+    function openResolveIncidentModal(ord, inc) {
+      resolvingIncidentCtx = { ord, inc };
+      logisticsResolveIncidentForm.reset();
+      document.querySelector('#logistics-resolve-incident-notice').textContent = '';
+      document.querySelector('#logistics-resolve-incident-summary').textContent =
+        `${ord.orderNumber} · ${incidentTypeLabels[inc.type] || inc.type}: ${inc.description}`;
+      logisticsResolveIncidentModal.showModal();
+    }
+
+    document.querySelector('#log-subtab-expedition').addEventListener('click', () => selectLogisticsSubtab('expedition'));
+    document.querySelector('#log-order-status-filter').addEventListener('change', loadLogisticsOrders);
+    document.querySelector('#refresh-log-orders').addEventListener('click', loadLogisticsOrders);
+    document.querySelector('#jump-to-logistics-issues').addEventListener('click', () => {
+      document.querySelector('#log-order-status-filter').value = 'DeliveryIssue';
+      selectLogisticsSubtab('expedition');
+    });
+    document.querySelector('#finance-status-filter').addEventListener('change', loadFinanceWorkspace);
+    document.querySelector('#refresh-finance-orders').addEventListener('click', loadFinanceWorkspace);
+
+    document.querySelector('#close-finance-confirm-modal').addEventListener('click', () => financeConfirmModal.close());
+    document.querySelector('#cancel-finance-confirm').addEventListener('click', () => financeConfirmModal.close());
+    document.querySelector('#close-logistics-ship-modal').addEventListener('click', () => logisticsShipModal.close());
+    document.querySelector('#cancel-logistics-ship').addEventListener('click', () => logisticsShipModal.close());
+    document.querySelector('#close-logistics-deliver-modal').addEventListener('click', () => logisticsDeliverModal.close());
+    document.querySelector('#cancel-logistics-deliver').addEventListener('click', () => logisticsDeliverModal.close());
+    document.querySelector('#close-logistics-incident-modal').addEventListener('click', () => logisticsIncidentModal.close());
+    document.querySelector('#cancel-logistics-incident').addEventListener('click', () => logisticsIncidentModal.close());
+    document.querySelector('#close-logistics-resolve-incident-modal').addEventListener('click', () => logisticsResolveIncidentModal.close());
+    document.querySelector('#cancel-logistics-resolve-incident').addEventListener('click', () => logisticsResolveIncidentModal.close());
+
+    financeConfirmForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!confirmingFinanceOrder) return;
+      const notice = document.querySelector('#finance-confirm-notice');
+      notice.textContent = '';
+      const payload = {
+        paymentReference: financeConfirmForm.elements.namedItem('paymentReference').value.trim(),
+        amountReceived: Number(financeConfirmForm.elements.namedItem('amountReceived').value)
+      };
+      const response = await fetch(`/api/finance/orders/${confirmingFinanceOrder.id}/confirm-payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível confirmar o pagamento.';
+        return;
+      }
+      financeConfirmModal.close();
+      const mainNotice = document.querySelector('#finance-notice');
+      mainNotice.textContent = `Pagamento confirmado para ${confirmingFinanceOrder.orderNumber}! Ordem liberada para a Logística.`;
+      mainNotice.classList.add('ok');
+      await loadFinanceWorkspace();
+      if (canManageLogistics()) await loadLogisticsWorkspace();
+    });
+
+    logisticsShipForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!shippingLogisticsOrder) return;
+      const notice = document.querySelector('#logistics-ship-notice');
+      notice.textContent = '';
+      const payload = {
+        carrierName: logisticsShipForm.elements.namedItem('carrierName').value.trim(),
+        trackingCode: logisticsShipForm.elements.namedItem('trackingCode').value.trim(),
+        modal: logisticsShipForm.elements.namedItem('modal').value,
+        estimatedDeliveryDate: logisticsShipForm.elements.namedItem('estimatedDeliveryDate').value || null
+      };
+      const response = await fetch(`/api/logistics/orders/${shippingLogisticsOrder.id}/ship`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível registrar a expedição.';
+        return;
+      }
+      logisticsShipModal.close();
+      await loadLogisticsOrders();
+    });
+
+    logisticsDeliverForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!deliveringLogisticsOrder) return;
+      const notice = document.querySelector('#logistics-deliver-notice');
+      notice.textContent = '';
+      const payload = {
+        deliveredDate: logisticsDeliverForm.elements.namedItem('deliveredDate').value,
+        podReference: logisticsDeliverForm.elements.namedItem('podReference').value.trim()
+      };
+      const response = await fetch(`/api/logistics/orders/${deliveringLogisticsOrder.id}/deliver`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível concluir a entrega.';
+        return;
+      }
+      logisticsDeliverModal.close();
+      await loadLogisticsOrders();
+    });
+
+    logisticsIncidentForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!incidentLogisticsOrder) return;
+      const notice = document.querySelector('#logistics-incident-notice');
+      notice.textContent = '';
+      const payload = {
+        type: logisticsIncidentForm.elements.namedItem('type').value,
+        description: logisticsIncidentForm.elements.namedItem('description').value.trim(),
+        actionPlan: logisticsIncidentForm.elements.namedItem('actionPlan').value.trim()
+      };
+      const response = await fetch(`/api/logistics/orders/${incidentLogisticsOrder.id}/incidents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível registrar a ocorrência.';
+        return;
+      }
+      logisticsIncidentModal.close();
+      await loadLogisticsOrders();
+    });
+
+    logisticsResolveIncidentForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!resolvingIncidentCtx) return;
+      const notice = document.querySelector('#logistics-resolve-incident-notice');
+      notice.textContent = '';
+      const payload = {
+        resolutionNotes: logisticsResolveIncidentForm.elements.namedItem('resolutionNotes').value.trim()
+      };
+      const response = await fetch(
+        `/api/logistics/orders/${resolvingIncidentCtx.ord.id}/incidents/${resolvingIncidentCtx.inc.id}/resolve`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível resolver a ocorrência.';
+        return;
+      }
+      logisticsResolveIncidentModal.close();
+      await loadLogisticsOrders();
     });
 
     fetch('/api/auth/me').then(async response => {

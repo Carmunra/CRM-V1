@@ -45,7 +45,10 @@ public sealed record SalesOrderView(
     string? Notes,
     DateTimeOffset? WhatsAppSentAt,
     string? WhatsAppStatus,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string PaymentStatus = "Pending",
+    DateTimeOffset? PaymentConfirmedAt = null,
+    string? PaymentReference = null);
 
 public sealed record DigestDispatchResult(
     bool Sent,
@@ -505,7 +508,10 @@ public sealed class WhatsAppAutomationService(CrmDbContext db, IWhatsAppGateway 
         order.Notes,
         order.WhatsAppSentAt,
         order.WhatsAppStatus,
-        order.CreatedAt);
+        order.CreatedAt,
+        order.PaymentStatus.ToString(),
+        order.PaymentConfirmedAt,
+        order.PaymentReference);
 
     private static string NormalizePhoneDigits(string? raw)
     {

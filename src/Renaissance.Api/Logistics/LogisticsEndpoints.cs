@@ -354,6 +354,190 @@ public static class LogisticsEndpoints
                 return Results.Conflict(new { error = error.Message });
             }
         }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        var finance = endpoints.MapGroup("/api/finance/orders")
+            .RequireAuthorization(AuthorizationPolicies.PaymentRelease);
+
+        finance.MapGet("", async (
+            string? paymentStatus,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await orders.ListFinanceOrdersAsync(paymentStatus, cancellationToken));
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
+
+        finance.MapPost("/{orderId:guid}/confirm-payment", async (
+            Guid orderId,
+            ConfirmOrderPaymentRequest request,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var released = await orders.ConfirmPaymentAndReleaseAsync(orderId, GetActorId(actor), request, cancellationToken);
+                return released is null ? Results.NotFound() : Results.Ok(released);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { error = "Conflito ao liberar este pedido para a Logística." });
+            }
+        });
+
+        group.MapGet("/orders", async (
+            string? status,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await orders.ListLogisticsOrdersAsync(status, cancellationToken));
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapGet("/orders/{id:guid}", async (
+            Guid id,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            var found = await orders.GetLogisticsOrderAsync(id, cancellationToken);
+            return found is null ? Results.NotFound() : Results.Ok(found);
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/orders/{id:guid}/start-separation", async (
+            Guid id,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await orders.StartSeparationAsync(id, GetActorId(actor), cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new { error = "Conflito de concorrência ao iniciar a separação." });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/orders/{id:guid}/ship", async (
+            Guid id,
+            ShipLogisticsOrderRequest request,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await orders.ShipOrderAsync(id, GetActorId(actor), request, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/orders/{id:guid}/deliver", async (
+            Guid id,
+            DeliverLogisticsOrderRequest request,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await orders.DeliverOrderAsync(id, GetActorId(actor), request, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/orders/{id:guid}/incidents", async (
+            Guid id,
+            CreateLogisticsIncidentRequest request,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await orders.CreateIncidentAsync(id, GetActorId(actor), request, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Created($"/api/logistics/orders/{id}", updated);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/orders/{id:guid}/incidents/{incidentId:guid}/resolve", async (
+            Guid id,
+            Guid incidentId,
+            ResolveLogisticsIncidentRequest request,
+            ClaimsPrincipal actor,
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await orders.ResolveIncidentAsync(id, incidentId, GetActorId(actor), request, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapGet("/alerts", async (
+            LogisticsOrderService orders,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await orders.GetActiveAlertsAsync(cancellationToken)))
+            .RequireAuthorization(AuthorizationPolicies.LogisticsAlertsRead);
     }
 
     private static Guid GetActorId(ClaimsPrincipal actor) =>

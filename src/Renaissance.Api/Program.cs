@@ -46,6 +46,7 @@ builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<GamificationService>();
 builder.Services.AddScoped<LogisticsService>();
 builder.Services.AddScoped<LogisticsQuoteService>();
+builder.Services.AddScoped<LogisticsOrderService>();
 builder.Services.AddHttpClient("EvolutionApi");
 builder.Services.AddSingleton<IWhatsAppGateway, EvolutionWhatsAppClient>();
 builder.Services.AddScoped<WhatsAppAutomationService>();
