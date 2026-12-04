@@ -1407,6 +1407,7 @@
 
           <div class="subtab-bar" role="tablist" aria-label="Áreas de logística">
             <button id="log-subtab-inventory" type="button" role="tab" aria-selected="true">Estoque &amp; Cubagem</button>
+            <button id="log-subtab-quotes" type="button" role="tab" aria-selected="false" hidden>Cotações de Prazo <span id="log-quotes-pending-badge" class="nav-pill alert" style="margin-left:4px;" hidden>0</span></button>
             <button id="log-subtab-movements" type="button" role="tab" aria-selected="false">Histórico de Movimentações</button>
             <button id="log-subtab-leadtimes" type="button" role="tab" aria-selected="false">Prazos Padronizados</button>
           </div>
@@ -1441,6 +1442,42 @@
                   <tbody id="log-inventory-rows"></tbody>
                 </table>
                 <p id="log-inventory-empty" class="empty-state" hidden>Nenhum produto encontrado para os filtros aplicados.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subaba 1B: Cotações de Prazo (Solicitações de Vendas) -->
+          <div id="log-panel-quotes" hidden>
+            <div class="filter-strip">
+              <label>Status da cotação
+                <select id="log-quote-status-filter">
+                  <option value="Pending">Pendentes</option>
+                  <option value="Answered">Respondidas</option>
+                  <option value="Cancelled">Canceladas</option>
+                  <option value="">Todas</option>
+                </select>
+              </label>
+              <div class="filter-actions">
+                <button id="refresh-log-quotes" class="secondary" type="button">Atualizar fila</button>
+              </div>
+            </div>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Solicitada em</th>
+                      <th>Cliente / Destino</th>
+                      <th>Modal / Gatilho</th>
+                      <th>Itens, Déficit &amp; Cubagem</th>
+                      <th>Vendedor</th>
+                      <th>Status / Resposta</th>
+                      <th>Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="log-quote-rows"></tbody>
+                </table>
+                <p id="log-quotes-empty" class="empty-state" hidden>Nenhuma cotação de prazo encontrada para o filtro selecionado.</p>
               </div>
             </div>
           </div>
@@ -1948,6 +1985,42 @@
                 </div>
               </form>
               <p id="proposal-total" style="font-weight:700;margin:0;"></p>
+              <section id="proposal-logistics-box" class="form-box" aria-labelledby="proposal-logistics-title" hidden>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <p id="proposal-logistics-title" class="form-box-title">Logística, Estoque &amp; Cubagem</p>
+                  <button type="button" class="secondary btn-sm" id="proposal-logistics-refresh">Atualizar avaliação</button>
+                </div>
+                <div class="grid-two">
+                  <label>País destino (ISO-2)
+                    <input id="proposal-logistics-country" maxlength="2" placeholder="Ex.: US, CO, PT">
+                  </label>
+                  <label>Modal de transporte
+                    <select id="proposal-logistics-modal">
+                      <option value="Air">Aéreo (Air)</option>
+                      <option value="Sea">Marítimo (Sea)</option>
+                      <option value="Road">Rodoviário (Road)</option>
+                      <option value="Courier">Courier (Courier)</option>
+                    </select>
+                  </label>
+                </div>
+                <div id="proposal-logistics-summary" class="perm-info-box" hidden></div>
+                <div id="proposal-logistics-items" class="lot-list"></div>
+                <div id="proposal-logistics-quote-status" class="perm-info-box" hidden></div>
+                <div id="proposal-logistics-quote-actions" style="display:grid;gap:10px;" hidden>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="proposal-logistics-special-freight">
+                    <span>Frete especial / rota sob consulta</span>
+                  </label>
+                  <label>Observação para a Logística (opcional)
+                    <input id="proposal-logistics-notes" maxlength="1000" placeholder="Ex.: Urgência de embarque, cadeia fria, consolidação...">
+                  </label>
+                  <div class="form-actions" style="margin-top:0;">
+                    <button type="button" class="secondary btn-sm" id="proposal-logistics-cancel-quote" hidden>Cancelar cotação pendente</button>
+                    <button type="button" class="btn-sm" id="proposal-logistics-request-quote">Solicitar prazo à Logística</button>
+                  </div>
+                </div>
+                <p id="proposal-logistics-notice" class="notice" role="status" aria-live="polite"></p>
+              </section>
               <section id="proposal-versions-section" aria-labelledby="proposal-versions-title" hidden>
                 <h4 id="proposal-versions-title" style="margin-bottom:8px;">Versões emitidas</h4>
                 <p id="proposal-versions-empty" class="muted" hidden>Nenhuma versão emitida para este rascunho.</p>
@@ -2141,6 +2214,36 @@
               <div class="form-actions">
                 <button type="button" class="secondary" id="cancel-logistics-leadtime">Cancelar</button>
                 <button type="submit" id="save-logistics-leadtime">Salvar prazo</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: RESPOND LOGISTICS QUOTE -->
+        <dialog id="logistics-quote-respond-modal" aria-labelledby="logistics-quote-respond-title">
+          <div class="modal-head">
+            <h2 id="logistics-quote-respond-title">Responder cotação de prazo</h2>
+            <button type="button" class="modal-close" id="close-logistics-quote-respond-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="logistics-quote-respond-summary" class="perm-info-box"></div>
+            <div id="logistics-quote-respond-items" class="lot-list"></div>
+            <form id="logistics-quote-respond-form" class="modal-form">
+              <div class="grid-two">
+                <label>Prazo estimado (dias úteis) *
+                  <input name="estimatedLeadTimeDays" type="number" min="1" max="365" step="1" required placeholder="Ex.: 14">
+                </label>
+                <label>Frete estimado em USD (opcional)
+                  <input name="estimatedFreightUsd" type="number" min="0" step="0.01" placeholder="Ex.: 380.00">
+                </label>
+              </div>
+              <label>Observações da Logística (opcional)
+                <textarea name="notes" rows="3" maxlength="1000" placeholder="Ex.: Reposição em 7 dias + 7 dias transporte aéreo DHL"></textarea>
+              </label>
+              <p id="logistics-quote-respond-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-logistics-quote-respond">Cancelar</button>
+                <button type="submit" id="save-logistics-quote-respond">Enviar resposta ao Comercial</button>
               </div>
             </form>
           </div>
@@ -3419,8 +3522,10 @@
       if (draft) {
         for (const item of draft.items) addProposalItem(item, editable);
         loadProposalVersions(draft.id);
+        loadProposalLogisticsAssessment(draft, editable);
       } else {
         document.querySelector('#proposal-versions-section').hidden = true;
+        document.querySelector('#proposal-logistics-box').hidden = true;
         if (editable) addProposalItem(null, true);
       }
       const discountInput = proposalForm.elements.namedItem('discountAmount');
@@ -5332,14 +5437,18 @@
     function selectLogisticsSubtab(subtab) {
       activeLogisticsSubtab = subtab;
       const showInv = subtab === 'inventory';
+      const showQuotes = subtab === 'quotes';
       const showMov = subtab === 'movements';
       const showLt = subtab === 'leadtimes';
       document.querySelector('#log-panel-inventory').hidden = !showInv;
+      document.querySelector('#log-panel-quotes').hidden = !showQuotes;
       document.querySelector('#log-panel-movements').hidden = !showMov;
       document.querySelector('#log-panel-leadtimes').hidden = !showLt;
       document.querySelector('#log-subtab-inventory').setAttribute('aria-selected', String(showInv));
+      document.querySelector('#log-subtab-quotes').setAttribute('aria-selected', String(showQuotes));
       document.querySelector('#log-subtab-movements').setAttribute('aria-selected', String(showMov));
       document.querySelector('#log-subtab-leadtimes').setAttribute('aria-selected', String(showLt));
+      if (showQuotes) loadLogisticsQuotesQueue();
       if (showMov) loadLogisticsMovements();
       if (showLt) loadLogisticsLeadTimes();
     }
@@ -5349,9 +5458,11 @@
       document.querySelector('#open-logistics-lot-modal').hidden = !canEdit;
       document.querySelector('#open-logistics-leadtime-modal').hidden = !canEdit;
       document.querySelector('#log-leadtimes-actions-head').hidden = !canEdit;
+      document.querySelector('#log-subtab-quotes').hidden = !canEdit;
       await Promise.all([
         loadLogisticsInventory(),
         loadLogisticsLeadTimes(),
+        canEdit ? loadLogisticsQuotesQueue() : Promise.resolve(),
         activeLogisticsSubtab === 'movements' ? loadLogisticsMovements() : Promise.resolve()
       ]);
     }
@@ -5857,6 +5968,399 @@
       }
       logisticsLeadTimeModal.close();
       await loadLogisticsLeadTimes();
+    });
+
+    // =========================================================
+    // COTAÇÕES DE PRAZO & AVALIAÇÃO LOGÍSTICA NAS PROPOSTAS (CRM-053)
+    // =========================================================
+    let logisticsQuotesQueue = [];
+    let activeProposalAssessment = null;
+    let activeProposalEditable = false;
+    let respondingQuote = null;
+
+    const logisticsQuoteRespondModal = document.querySelector('#logistics-quote-respond-modal');
+    const logisticsQuoteRespondForm = document.querySelector('#logistics-quote-respond-form');
+
+    const quoteTriggerLabels = {
+      OutOfStock: 'Sem estoque',
+      SpecialFreight: 'Frete especial',
+      Both: 'Sem estoque + Frete especial'
+    };
+
+    const quoteStatusLabels = {
+      Pending: 'Pendente',
+      Answered: 'Respondida',
+      Cancelled: 'Cancelada'
+    };
+
+    function resolveIso2FromCountryName(raw) {
+      if (!raw) return '';
+      const trimmed = String(raw).trim();
+      if (/^[A-Za-z]{2}$/.test(trimmed)) return trimmed.toUpperCase();
+      const key = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return countryAliases[key] || '';
+    }
+
+    async function loadProposalLogisticsAssessment(draft, editable) {
+      activeProposalEditable = Boolean(editable);
+      const box = document.querySelector('#proposal-logistics-box');
+      const notice = document.querySelector('#proposal-logistics-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      if (!draft) {
+        box.hidden = true;
+        activeProposalAssessment = null;
+        return;
+      }
+      box.hidden = false;
+
+      const countryInput = document.querySelector('#proposal-logistics-country');
+      const modalSelect = document.querySelector('#proposal-logistics-modal');
+      if (!countryInput.value.trim()) {
+        const inferred = resolveIso2FromCountryName(proposalOpportunity?.destinationCountry || activeClientDetail?.country || '');
+        if (inferred) countryInput.value = inferred;
+      }
+
+      const params = new URLSearchParams();
+      const iso = countryInput.value.trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(iso)) params.set('country', iso);
+      if (modalSelect.value) params.set('modal', modalSelect.value);
+
+      const response = await fetch(`/api/proposals/${draft.id}/logistics-assessment?${params.toString()}`);
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível consultar a avaliação logística.';
+        return;
+      }
+      activeProposalAssessment = result;
+      renderProposalLogisticsAssessment(draft, result, editable);
+    }
+
+    function renderProposalLogisticsAssessment(draft, assess, editable) {
+      const summaryEl = document.querySelector('#proposal-logistics-summary');
+      const itemsEl = document.querySelector('#proposal-logistics-items');
+      const quoteStatusEl = document.querySelector('#proposal-logistics-quote-status');
+      const actionsBox = document.querySelector('#proposal-logistics-quote-actions');
+      const requestBtn = document.querySelector('#proposal-logistics-request-quote');
+      const cancelBtn = document.querySelector('#proposal-logistics-cancel-quote');
+      const specialCheck = document.querySelector('#proposal-logistics-special-freight');
+
+      const parts = [];
+      if (assess.standardLeadTimeDays) {
+        parts.push(`Prazo padrão (${assess.destinationCountry}/${logisticsModalLabels[assess.modal] || assess.modal}): ${assess.standardLeadTimeDays} dias úteis`);
+      } else if (assess.destinationCountry && assess.modal) {
+        parts.push(`Sem prazo padrão configurado para ${assess.destinationCountry}/${logisticsModalLabels[assess.modal] || assess.modal}`);
+      } else {
+        parts.push('Informe país ISO-2 e modal para consultar o prazo padrão');
+      }
+      parts.push(`Cubagem: ${assess.totalEstimatedBoxes} cx · ${assess.totalVolumeM3} m³ · ${assess.totalGrossWeightKg} kg`);
+      if (assess.hasMissingCubageSpecs) parts.push('(alguns produtos sem dimensões cadastradas)');
+      summaryEl.textContent = parts.join(' · ');
+      summaryEl.hidden = false;
+
+      itemsEl.replaceChildren();
+      for (const item of assess.items || []) {
+        const chip = document.createElement('div');
+        chip.className = 'lot-chip';
+        const left = document.createElement('div');
+        left.className = 'lot-chip-meta';
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = item.sku ? `${item.sku} · ${item.productName}` : item.productName;
+        const qtyEl = document.createElement('span');
+        qtyEl.className = 'muted';
+        const cubInfo = item.estimatedBoxes ? ` · ${item.estimatedBoxes} cx (${item.totalVolumeM3} m³ / ${item.totalGrossWeightKg} kg)` : '';
+        qtyEl.textContent = `${item.quantity} un${cubInfo}`;
+        left.append(nameEl, qtyEl);
+
+        const badge = document.createElement('span');
+        if (item.stockStatus === 'InStock') {
+          badge.className = 'badge active';
+          badge.textContent = `Em estoque (${item.availableQuantity} disp.)`;
+        } else if (item.stockStatus === 'OutOfStock') {
+          badge.className = 'badge danger';
+          badge.textContent = `Sem estoque (faltam ${item.shortfallQuantity} un)`;
+        } else {
+          badge.className = 'badge type-pill';
+          badge.textContent = 'Item livre';
+        }
+        chip.append(left, badge);
+        itemsEl.append(chip);
+      }
+
+      const q = assess.latestQuote;
+      const hasPendingCurrent = Boolean(q && q.status === 'Pending');
+      quoteStatusEl.replaceChildren();
+      if (q) {
+        const line = document.createElement('div');
+        line.style.display = 'flex';
+        line.style.alignItems = 'center';
+        line.style.justifyContent = 'space-between';
+        line.style.gap = '8px';
+        line.style.flexWrap = 'wrap';
+
+        const text = document.createElement('span');
+        if (q.status === 'Pending') {
+          text.textContent = `Cotação pendente na Logística (${q.destinationCountry}/${logisticsModalLabels[q.modal] || q.modal} · ${quoteTriggerLabels[q.triggerReason] || q.triggerReason}). Emissão bloqueada até resposta ou cancelamento.`;
+        } else if (q.status === 'Answered') {
+          const freightText = q.estimatedFreightUsd != null ? ` · Frete estimado: ${proposalMoney.format(q.estimatedFreightUsd)}` : '';
+          const noteText = q.logisticsNotes ? ` · Obs.: ${q.logisticsNotes}` : '';
+          const staleText = q.isStale ? ' [Rascunho alterado após cotação]' : '';
+          text.textContent = `Resposta da Logística: ${q.estimatedLeadTimeDays} dias úteis${freightText}${noteText}${staleText}`;
+        } else {
+          text.textContent = `Última cotação (${q.destinationCountry}/${logisticsModalLabels[q.modal] || q.modal}) foi cancelada.`;
+        }
+        line.append(text);
+
+        if (editable && q.status === 'Answered' && q.estimatedFreightUsd != null) {
+          const applyBtn = document.createElement('button');
+          applyBtn.type = 'button';
+          applyBtn.className = 'secondary btn-sm';
+          applyBtn.textContent = `Aplicar frete (${proposalMoney.format(q.estimatedFreightUsd)})`;
+          applyBtn.addEventListener('click', () => {
+            proposalForm.elements.namedItem('freightAmount').value = q.estimatedFreightUsd;
+            const n = document.querySelector('#proposal-logistics-notice');
+            n.textContent = 'Frete cotado preenchido no rascunho. Clique em "Salvar rascunho" para gravar.';
+            n.classList.add('ok');
+          });
+          line.append(applyBtn);
+        }
+        quoteStatusEl.append(line);
+        quoteStatusEl.hidden = false;
+      } else {
+        quoteStatusEl.hidden = true;
+      }
+
+      const issueButton = document.querySelector('#issue-proposal-version');
+      if (hasPendingCurrent && q.proposalRevision === draft.revision) {
+        issueButton.hidden = true;
+      }
+
+      actionsBox.hidden = !editable;
+      cancelBtn.hidden = !hasPendingCurrent;
+      requestBtn.hidden = hasPendingCurrent;
+      requestBtn.disabled = !(assess.hasOutOfStockItems || specialCheck.checked);
+    }
+
+    async function loadLogisticsQuotesQueue() {
+      if (!canManageLogistics()) return;
+      const statusFilter = document.querySelector('#log-quote-status-filter').value;
+      const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+      const response = await fetch(`/api/logistics/quotes${qs}`);
+      if (!response.ok) return;
+      logisticsQuotesQueue = await response.json();
+
+      const pendingRes = statusFilter === 'Pending'
+        ? logisticsQuotesQueue.length
+        : (await fetch('/api/logistics/quotes?status=Pending').then(r => r.ok ? r.json() : [])).length;
+      const badge = document.querySelector('#log-quotes-pending-badge');
+      badge.textContent = String(pendingRes);
+      badge.hidden = pendingRes === 0;
+
+      const tbody = document.querySelector('#log-quote-rows');
+      tbody.replaceChildren();
+      for (const q of logisticsQuotesQueue) {
+        const tr = document.createElement('tr');
+
+        const dtTd = document.createElement('td');
+        dtTd.textContent = new Date(q.createdAt).toLocaleString('pt-BR');
+
+        const clientTd = document.createElement('td');
+        const cTitle = document.createElement('span');
+        cTitle.className = 'cell-title';
+        cTitle.textContent = q.clientName || '—';
+        clientTd.append(cTitle, createCountryDisplay(q.destinationCountry));
+
+        const modTd = document.createElement('td');
+        const mBadge = document.createElement('span');
+        mBadge.className = 'badge type-pill';
+        mBadge.textContent = logisticsModalLabels[q.modal] || q.modal;
+        const trigSub = document.createElement('span');
+        trigSub.className = 'cell-sub';
+        trigSub.textContent = quoteTriggerLabels[q.triggerReason] || q.triggerReason;
+        modTd.append(mBadge, trigSub);
+
+        const itemsTd = document.createElement('td');
+        const list = document.createElement('div');
+        list.className = 'lot-list';
+        for (const it of q.items || []) {
+          const line = document.createElement('span');
+          line.className = 'cell-sub';
+          const shortTxt = it.shortfallQuantity > 0 ? ` · FALTA ${it.shortfallQuantity} un` : '';
+          const cubTxt = it.estimatedBoxes ? ` · ${it.estimatedBoxes} cx (${it.totalVolumeM3} m³)` : '';
+          line.textContent = `${it.productName} (${it.quantity} un${shortTxt}${cubTxt})`;
+          list.append(line);
+        }
+        if (q.sellerNotes) {
+          const noteEl = document.createElement('span');
+          noteEl.className = 'cell-sub';
+          noteEl.textContent = `Obs. vendedor: ${q.sellerNotes}`;
+          list.append(noteEl);
+        }
+        if (q.isStale) {
+          const staleBadge = document.createElement('span');
+          staleBadge.className = 'badge master';
+          staleBadge.textContent = 'Proposta editada após solicitação';
+          list.append(staleBadge);
+        }
+        itemsTd.append(list);
+
+        const sellerTd = document.createElement('td');
+        sellerTd.textContent = q.requestedByName || '—';
+
+        const statusTd = document.createElement('td');
+        const sBadge = document.createElement('span');
+        sBadge.className = q.status === 'Pending' ? 'badge master' : (q.status === 'Answered' ? 'badge active' : 'badge inactive');
+        sBadge.textContent = quoteStatusLabels[q.status] || q.status;
+        statusTd.append(sBadge);
+        if (q.status === 'Answered') {
+          const ansSub = document.createElement('span');
+          ansSub.className = 'cell-sub';
+          const fr = q.estimatedFreightUsd != null ? ` · Frete ${proposalMoney.format(q.estimatedFreightUsd)}` : '';
+          ansSub.textContent = `${q.estimatedLeadTimeDays} dias úteis${fr}`;
+          statusTd.append(ansSub);
+          if (q.logisticsNotes) {
+            const ansNote = document.createElement('span');
+            ansNote.className = 'cell-sub';
+            ansNote.textContent = q.logisticsNotes;
+            statusTd.append(ansNote);
+          }
+        }
+
+        const actTd = document.createElement('td');
+        if (q.status === 'Pending') {
+          const respBtn = document.createElement('button');
+          respBtn.type = 'button';
+          respBtn.className = 'btn-sm';
+          respBtn.textContent = 'Responder';
+          respBtn.addEventListener('click', () => openRespondQuoteModal(q));
+          actTd.append(respBtn);
+        } else {
+          const doneTxt = document.createElement('span');
+          doneTxt.className = 'muted';
+          doneTxt.textContent = q.answeredByName || '—';
+          actTd.append(doneTxt);
+        }
+
+        tr.append(dtTd, clientTd, modTd, itemsTd, sellerTd, statusTd, actTd);
+        tbody.append(tr);
+      }
+      document.querySelector('#log-quotes-empty').hidden = logisticsQuotesQueue.length > 0;
+    }
+
+    function openRespondQuoteModal(quote) {
+      respondingQuote = quote;
+      logisticsQuoteRespondForm.reset();
+      document.querySelector('#logistics-quote-respond-notice').textContent = '';
+      document.querySelector('#logistics-quote-respond-summary').textContent =
+        `${quote.clientName} · ${quote.destinationCountry} (${logisticsModalLabels[quote.modal] || quote.modal}) · ${quoteTriggerLabels[quote.triggerReason] || quote.triggerReason}${quote.sellerNotes ? ` · Obs.: ${quote.sellerNotes}` : ''}`;
+      const itemsBox = document.querySelector('#logistics-quote-respond-items');
+      itemsBox.replaceChildren();
+      for (const it of quote.items || []) {
+        const chip = document.createElement('div');
+        chip.className = 'lot-chip';
+        const label = document.createElement('span');
+        label.textContent = `${it.sku ? `${it.sku} · ` : ''}${it.productName} — ${it.quantity} un`;
+        const info = document.createElement('span');
+        info.className = it.shortfallQuantity > 0 ? 'badge danger' : 'badge active';
+        info.textContent = it.shortfallQuantity > 0 ? `Falta ${it.shortfallQuantity} un` : 'Em estoque';
+        chip.append(label, info);
+        itemsBox.append(chip);
+      }
+      logisticsQuoteRespondModal.showModal();
+    }
+
+    document.querySelector('#log-subtab-quotes').addEventListener('click', () => selectLogisticsSubtab('quotes'));
+    document.querySelector('#log-quote-status-filter').addEventListener('change', loadLogisticsQuotesQueue);
+    document.querySelector('#refresh-log-quotes').addEventListener('click', loadLogisticsQuotesQueue);
+    document.querySelector('#close-logistics-quote-respond-modal').addEventListener('click', () => logisticsQuoteRespondModal.close());
+    document.querySelector('#cancel-logistics-quote-respond').addEventListener('click', () => logisticsQuoteRespondModal.close());
+
+    document.querySelector('#proposal-logistics-refresh').addEventListener('click', () => {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      if (draft) loadProposalLogisticsAssessment(draft, activeProposalEditable);
+    });
+    document.querySelector('#proposal-logistics-modal').addEventListener('change', () => {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      if (draft) loadProposalLogisticsAssessment(draft, activeProposalEditable);
+    });
+    document.querySelector('#proposal-logistics-special-freight').addEventListener('change', () => {
+      if (!activeProposalAssessment) return;
+      const special = document.querySelector('#proposal-logistics-special-freight').checked;
+      document.querySelector('#proposal-logistics-request-quote').disabled = !(activeProposalAssessment.hasOutOfStockItems || special);
+    });
+
+    document.querySelector('#proposal-logistics-request-quote').addEventListener('click', async () => {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      if (!draft) return;
+      const notice = document.querySelector('#proposal-logistics-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      const payload = {
+        destinationCountry: document.querySelector('#proposal-logistics-country').value.trim().toUpperCase(),
+        modal: document.querySelector('#proposal-logistics-modal').value,
+        specialFreight: document.querySelector('#proposal-logistics-special-freight').checked,
+        notes: document.querySelector('#proposal-logistics-notes').value.trim() || null
+      };
+      const response = await fetch(`/api/proposals/${draft.id}/logistics-quotes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível solicitar prazo à Logística.';
+        return;
+      }
+      notice.textContent = 'Solicitação enviada para a fila da Logística.';
+      notice.classList.add('ok');
+      document.querySelector('#proposal-logistics-notes').value = '';
+      await loadProposalLogisticsAssessment(draft, activeProposalEditable);
+    });
+
+    document.querySelector('#proposal-logistics-cancel-quote').addEventListener('click', async () => {
+      const draft = proposalDrafts.find(item => item.id === proposalSelect.value);
+      const pendingQuote = activeProposalAssessment?.latestQuote;
+      if (!draft || !pendingQuote || pendingQuote.status !== 'Pending') return;
+      const notice = document.querySelector('#proposal-logistics-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      const response = await fetch(`/api/proposals/${draft.id}/logistics-quotes/${pendingQuote.id}/cancel`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível cancelar a cotação.';
+        return;
+      }
+      notice.textContent = 'Cotação pendente cancelada.';
+      notice.classList.add('ok');
+      renderProposal();
+    });
+
+    logisticsQuoteRespondForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!respondingQuote) return;
+      const notice = document.querySelector('#logistics-quote-respond-notice');
+      notice.textContent = '';
+      const rawFreight = logisticsQuoteRespondForm.elements.namedItem('estimatedFreightUsd').value.trim();
+      const payload = {
+        estimatedLeadTimeDays: Number(logisticsQuoteRespondForm.elements.namedItem('estimatedLeadTimeDays').value),
+        estimatedFreightUsd: rawFreight === '' ? null : Number(rawFreight),
+        notes: logisticsQuoteRespondForm.elements.namedItem('notes').value.trim() || null
+      };
+      const response = await fetch(`/api/logistics/quotes/${respondingQuote.id}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notice.textContent = result?.error || 'Não foi possível enviar a resposta.';
+        return;
+      }
+      logisticsQuoteRespondModal.close();
+      await loadLogisticsQuotesQueue();
     });
 
     fetch('/api/auth/me').then(async response => {

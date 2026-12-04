@@ -21,6 +21,20 @@ public enum TransportModal
     Courier
 }
 
+public enum LogisticsQuoteStatus
+{
+    Pending,
+    Answered,
+    Cancelled
+}
+
+public enum LogisticsQuoteTriggerReason
+{
+    OutOfStock,
+    SpecialFreight,
+    Both
+}
+
 public sealed class WarehouseStockLot
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -60,6 +74,32 @@ public sealed class StandardLeadTime
     public TransportModal Modal { get; set; }
     public int EstimatedBusinessDays { get; set; }
     public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class LogisticsQuoteRequest
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProposalId { get; set; }
+    public int ProposalRevision { get; set; }
+    public Guid OpportunityId { get; set; }
+    public Guid ClientId { get; set; }
+    public Client? Client { get; set; }
+    public Guid RequestedByUserId { get; set; }
+    public User? RequestedByUser { get; set; }
+    public required string DestinationCountry { get; set; }
+    public TransportModal Modal { get; set; }
+    public LogisticsQuoteTriggerReason TriggerReason { get; set; }
+    public string? SellerNotes { get; set; }
+    public required string ItemsSnapshotJson { get; set; }
+    public LogisticsQuoteStatus Status { get; set; } = LogisticsQuoteStatus.Pending;
+    public int? EstimatedLeadTimeDays { get; set; }
+    public decimal? EstimatedFreightUsd { get; set; }
+    public string? LogisticsNotes { get; set; }
+    public Guid? AnsweredByUserId { get; set; }
+    public User? AnsweredByUser { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

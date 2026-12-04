@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Data;
+using Renaissance.Api.Logistics;
 
 namespace Renaissance.Api.Proposals;
 
@@ -524,6 +525,14 @@ public sealed class ProposalService(CrmDbContext db)
         if (proposal.PendingApproval ||
             (HasItemBelowFloor(proposal.Items) && proposal.ApprovalStatus != ProposalApprovalStatus.Approved))
             throw new ProposalValidationException("A proposta possui item abaixo do preço mínimo e exige aprovação da gerência comercial antes da emissão.");
+
+        var hasPendingLogisticsQuote = await db.LogisticsQuoteRequests.AsNoTracking()
+            .AnyAsync(q => q.ProposalId == proposal.Id &&
+                           q.Status == LogisticsQuoteStatus.Pending &&
+                           q.ProposalRevision == proposal.Revision,
+                cancellationToken);
+        if (hasPendingLogisticsQuote)
+            throw new ProposalValidationException("Aguardando resposta de prazo da Logística para a cotação em aberto desta proposta.");
 
         var company = await db.CompanySettings.AsNoTracking()
             .OrderBy(item => item.Id)

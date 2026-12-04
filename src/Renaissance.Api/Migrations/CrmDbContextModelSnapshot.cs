@@ -916,6 +916,132 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsQuoteRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondido_em");
+
+                    b.Property<Guid?>("AnsweredByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("respondido_por_id");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("DestinationCountry")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("pais_destino");
+
+                    b.Property<decimal?>("EstimatedFreightUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("frete_estimado_usd");
+
+                    b.Property<int?>("EstimatedLeadTimeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("prazo_estimado_dias");
+
+                    b.Property<string>("ItemsSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("itens_snapshot_json");
+
+                    b.Property<string>("LogisticsNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observacoes_logistica");
+
+                    b.Property<string>("Modal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modal");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidade_id");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposta_id");
+
+                    b.Property<int>("ProposalRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("proposta_revisao");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitado_por_id");
+
+                    b.Property<string>("SellerNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observacoes_vendedor");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TriggerReason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo_gatilho");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnsweredByUserId");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("OpportunityId");
+
+                    b.HasIndex("ProposalId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cotacoes_prazo_proposta_pendente")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ProposalId", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("cotacoes_prazo", "logistica", t =>
+                        {
+                            t.HasCheckConstraint("ck_cotacoes_prazo_dias", "prazo_estimado_dias IS NULL OR prazo_estimado_dias > 0");
+
+                            t.HasCheckConstraint("ck_cotacoes_prazo_frete", "frete_estimado_usd IS NULL OR frete_estimado_usd >= 0");
+
+                            t.HasCheckConstraint("ck_cotacoes_prazo_modal", "modal IN ('Air', 'Sea', 'Road', 'Courier')");
+
+                            t.HasCheckConstraint("ck_cotacoes_prazo_motivo", "motivo_gatilho IN ('OutOfStock', 'SpecialFreight', 'Both')");
+
+                            t.HasCheckConstraint("ck_cotacoes_prazo_pais", "length(pais_destino) = 2");
+
+                            t.HasCheckConstraint("ck_cotacoes_prazo_status", "status IN ('Pending', 'Answered', 'Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Logistics.StandardLeadTime", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1589,6 +1715,44 @@ namespace Renaissance.Api.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("ResponsibleUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsQuoteRequest", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", "AnsweredByUser")
+                        .WithMany()
+                        .HasForeignKey("AnsweredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Renaissance.Api.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.Opportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Proposals.Proposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Data.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AnsweredByUser");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("RequestedByUser");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Logistics.StockMovement", b =>

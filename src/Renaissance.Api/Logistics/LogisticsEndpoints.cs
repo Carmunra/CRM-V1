@@ -216,6 +216,144 @@ public static class LogisticsEndpoints
             var deleted = await service.DeleteLeadTimeAsync(id, GetActorId(actor), cancellationToken);
             return deleted ? Results.NoContent() : Results.NotFound();
         }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        endpoints.MapGet("/api/proposals/{id:guid}/logistics-assessment", async (
+            Guid id,
+            string? country,
+            string? modal,
+            ClaimsPrincipal actor,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var assessment = await quotes.AssessProposalAsync(
+                    id,
+                    GetActorId(actor),
+                    AuthorizationPolicies.CanViewAllCommercialData(actor),
+                    country,
+                    modal,
+                    cancellationToken);
+                return assessment is null ? Results.NotFound() : Results.Ok(assessment);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Sales);
+
+        endpoints.MapGet("/api/proposals/{id:guid}/logistics-quotes", async (
+            Guid id,
+            ClaimsPrincipal actor,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var list = await quotes.ListProposalQuotesAsync(
+                    id, GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return list is null ? Results.NotFound() : Results.Ok(list);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Sales);
+
+        endpoints.MapPost("/api/proposals/{id:guid}/logistics-quotes", async (
+            Guid id,
+            CreateLogisticsQuoteRequest request,
+            ClaimsPrincipal actor,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var created = await quotes.CreateProposalQuoteAsync(
+                    id, GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), request, cancellationToken);
+                return created is null ? Results.NotFound() : Results.Created($"/api/proposals/{id}/logistics-quotes", created);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { error = "Já existe uma cotação pendente para esta proposta." });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Sales);
+
+        endpoints.MapPost("/api/proposals/{id:guid}/logistics-quotes/{quoteId:guid}/cancel", async (
+            Guid id,
+            Guid quoteId,
+            ClaimsPrincipal actor,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var cancelled = await quotes.CancelProposalQuoteAsync(
+                    id, quoteId, GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), cancellationToken);
+                return cancelled is null ? Results.NotFound() : Results.Ok(cancelled);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Sales);
+
+        group.MapGet("/quotes", async (
+            string? status,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                return Results.Ok(await quotes.ListLogisticsQueueAsync(status, cancellationToken));
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
+
+        group.MapPost("/quotes/{quoteId:guid}/respond", async (
+            Guid quoteId,
+            RespondLogisticsQuoteRequest request,
+            ClaimsPrincipal actor,
+            LogisticsQuoteService quotes,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var answered = await quotes.RespondQuoteAsync(quoteId, GetActorId(actor), request, cancellationToken);
+                return answered is null ? Results.NotFound() : Results.Ok(answered);
+            }
+            catch (LogisticsValidationException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+            catch (LogisticsConflictException error)
+            {
+                return Results.Conflict(new { error = error.Message });
+            }
+        }).RequireAuthorization(AuthorizationPolicies.Logistics);
     }
 
     private static Guid GetActorId(ClaimsPrincipal actor) =>

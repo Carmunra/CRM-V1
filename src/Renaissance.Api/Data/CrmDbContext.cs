@@ -27,6 +27,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<WarehouseStockLot> WarehouseStockLots => Set<WarehouseStockLot>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<StandardLeadTime> StandardLeadTimes => Set<StandardLeadTime>();
+    public DbSet<LogisticsQuoteRequest> LogisticsQuoteRequests => Set<LogisticsQuoteRequest>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -646,6 +647,50 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(lt => new { lt.DestinationCountry, lt.Modal })
                 .IsUnique()
                 .HasDatabaseName("ux_prazos_padronizados_pais_modal");
+        });
+
+        modelBuilder.Entity<LogisticsQuoteRequest>(entity =>
+        {
+            entity.ToTable("cotacoes_prazo", "logistica", table =>
+            {
+                table.HasCheckConstraint("ck_cotacoes_prazo_pais", "length(pais_destino) = 2");
+                table.HasCheckConstraint("ck_cotacoes_prazo_modal", "modal IN ('Air', 'Sea', 'Road', 'Courier')");
+                table.HasCheckConstraint("ck_cotacoes_prazo_motivo", "motivo_gatilho IN ('OutOfStock', 'SpecialFreight', 'Both')");
+                table.HasCheckConstraint("ck_cotacoes_prazo_status", "status IN ('Pending', 'Answered', 'Cancelled')");
+                table.HasCheckConstraint("ck_cotacoes_prazo_dias", "prazo_estimado_dias IS NULL OR prazo_estimado_dias > 0");
+                table.HasCheckConstraint("ck_cotacoes_prazo_frete", "frete_estimado_usd IS NULL OR frete_estimado_usd >= 0");
+            });
+            entity.HasKey(q => q.Id);
+            entity.Property(q => q.Id).HasColumnName("id");
+            entity.Property(q => q.ProposalId).HasColumnName("proposta_id");
+            entity.Property(q => q.ProposalRevision).HasColumnName("proposta_revisao");
+            entity.Property(q => q.OpportunityId).HasColumnName("oportunidade_id");
+            entity.Property(q => q.ClientId).HasColumnName("cliente_id");
+            entity.Property(q => q.RequestedByUserId).HasColumnName("solicitado_por_id");
+            entity.Property(q => q.DestinationCountry).HasColumnName("pais_destino").HasMaxLength(2).IsRequired();
+            entity.Property(q => q.Modal).HasColumnName("modal").HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(q => q.TriggerReason).HasColumnName("motivo_gatilho").HasConversion<string>().HasMaxLength(30).IsRequired();
+            entity.Property(q => q.SellerNotes).HasColumnName("observacoes_vendedor").HasMaxLength(1000);
+            entity.Property(q => q.ItemsSnapshotJson).HasColumnName("itens_snapshot_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(q => q.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(q => q.EstimatedLeadTimeDays).HasColumnName("prazo_estimado_dias");
+            entity.Property(q => q.EstimatedFreightUsd).HasColumnName("frete_estimado_usd").HasPrecision(18, 2);
+            entity.Property(q => q.LogisticsNotes).HasColumnName("observacoes_logistica").HasMaxLength(1000);
+            entity.Property(q => q.AnsweredByUserId).HasColumnName("respondido_por_id");
+            entity.Property(q => q.AnsweredAt).HasColumnName("respondido_em");
+            entity.Property(q => q.CreatedAt).HasColumnName("criado_em");
+            entity.Property(q => q.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne<Proposal>().WithMany().HasForeignKey(q => q.ProposalId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Opportunity>().WithMany().HasForeignKey(q => q.OpportunityId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(q => q.Client).WithMany().HasForeignKey(q => q.ClientId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(q => q.RequestedByUser).WithMany().HasForeignKey(q => q.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(q => q.AnsweredByUser).WithMany().HasForeignKey(q => q.AnsweredByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(q => new { q.ProposalId, q.CreatedAt });
+            entity.HasIndex(q => new { q.Status, q.CreatedAt });
+            entity.HasIndex(q => q.ProposalId)
+                .IsUnique()
+                .HasFilter("status = 'Pending'")
+                .HasDatabaseName("ux_cotacoes_prazo_proposta_pendente");
         });
     }
 }
