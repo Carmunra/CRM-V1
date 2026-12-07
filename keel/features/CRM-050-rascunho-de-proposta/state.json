@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "story": {
+    "key": "CRM-050",
+    "title": "Rascunho de proposta comercial",
+    "source": null,
+    "folder": "keel/features/CRM-050-rascunho-de-proposta",
+    "branch": "feature/CRM-050-rascunho-de-proposta",
+    "base": null
+  },
+  "level": "with-design",
+  "phase": "implementation",
+  "steps": {
+    "triage": {
+      "done": true,
+      "confirmedBy": "Jonathan Dantas",
+      "at": "2026-11-27T20:49:28.845Z"
+    },
+    "reading": {
+      "repoMap": true
+    },
+    "requirements": {
+      "review": {
+        "result": "unavailable",
+        "at": "2026-11-29T18:07:47.852Z"
+      },
+      "approved": true,
+      "approvedBy": "Jonathan Dantas",
+      "approvedAt": "2026-11-29T19:10:05.797Z",
+      "hash": "3d0771c59f8de79b2ce7c03aaa0b265f9f24a654b7a35f400f5928347761516a"
+    },
+    "design": {
+      "approved": true,
+      "approvedBy": "Jonathan Dantas",
+      "approvedAt": "2026-11-29T19:16:42.926Z",
+      "hash": "a357f87ea2bde045e0f9756fee25ab661a88f9999219d0e2fb83f9b14817dd2b"
+    },
+    "tasks": {
+      "approved": true,
+      "approvedBy": "Jonathan Dantas",
+      "approvedAt": "2026-11-30T23:28:16.564Z",
+      "hash": "4083dfb1e2f7287af1f29c45f7834050a105084b22c935fc4877780ca4f5a573"
+    },
+    "implementation": {
+      "currentTask": "T2",
+      "blocked": null,
+      "red": {
+        "command": "dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Proposal_edits_respect_ownership_and_reject_stale_versions",
+        "exitCode": 1,
+        "output": "C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\Renaissance.Api.csproj : warning NU1900: Ocorreu um erro ao obter os dados de vulnerabilidade do pacote: Não é possível carregar o índice de serviço para a origem https://api.nuget.org/v3/index.json.\n  Renaissance.Api -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\bin\\Debug\\net10.0\\Renaissance.Api.dll\n  Renaissance.Api.Tests -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll\nExecução de teste para C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll (.NETCoreApp,Version=v10.0)\n1 arquivos de teste no total corresponderam ao padrão especificado.\n  Com falha Renaissance.Api.Tests.ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions [4 s]\n  Mensagem de erro:\n   Assert.Equal() Failure: Values differ\nExpected: OK\nActual:   Forbidden\n  Rastreamento de pilha:\n     at Renaissance.Api.Tests.ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions() in C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\ProposalApiTests.cs:line 116\n   at Renaissance.Api.Tests.ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions() in C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\ProposalApiTests.cs:line 134\n--- End of stack trace from previous location ---\n\nCom falha! – Com falha:     1, Aprovado:     0, Ignorado:     0, Total:     1, Duração: 4 s - Renaissance.Api.Tests.dll (net10.0)\n[xUnit.net 00:00:04.80]     Renaissance.Api.Tests.ProposalApiTests.Proposal_edits_respect_ownership_and_reject_stale_versions [FAIL]",
+        "at": "2026-12-01T03:15:40.433Z"
+      },
+      "green": {
+        "command": "dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter FullyQualifiedName~Proposal_edits_respect_ownership_and_reject_stale_versions",
+        "exitCode": 0,
+        "output": "C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\Renaissance.Api.csproj : warning NU1900: Ocorreu um erro ao obter os dados de vulnerabilidade do pacote: Não é possível carregar o índice de serviço para a origem https://api.nuget.org/v3/index.json.\n  Renaissance.Api -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\bin\\Debug\\net10.0\\Renaissance.Api.dll\n  Renaissance.Api.Tests -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll\nExecução de teste para C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll (.NETCoreApp,Version=v10.0)\n1 arquivos de teste no total corresponderam ao padrão especificado.\n\nAprovado!  – Com falha:     0, Aprovado:     1, Ignorado:     0, Total:     1, Duração: 2 s - Renaissance.Api.Tests.dll (net10.0)",
+        "at": "2026-12-01T03:17:41.142Z"
+      },
+      "checks": {
+        "passed": true,
+        "fingerprint": "5cfe66fe4a73714d16b3955a74b684ea1a66cc1008481534e65bb81f793b237d",
+        "at": "2026-12-01T03:17:54.760Z",
+        "results": [
+          {
+            "name": "- Fluxo documental",
+            "command": "node --test keel/tests/*.test.mjs",
+            "exitCode": 0,
+            "output": "✔ aprovação respeita ordem e é invalidada após alteração do documento (770.1284ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 877.0035"
+          },
+          {
+            "name": "- Build",
+            "command": "dotnet build Renaissance.Crm.sln --no-restore -m:1",
+            "exitCode": 0,
+            "output": "C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\Renaissance.Api.csproj : warning NU1900: Ocorreu um erro ao obter os dados de vulnerabilidade do pacote: Não é possível carregar o índice de serviço para a origem https://api.nuget.org/v3/index.json.\n  Renaissance.Api -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\bin\\Debug\\net10.0\\Renaissance.Api.dll\n  Renaissance.Api.Tests -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll\n\nCompilação com êxito.\n\nC:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\Renaissance.Api.csproj : warning NU1900: Ocorreu um erro ao obter os dados de vulnerabilidade do pacote: Não é possível carregar o índice de serviço para a origem https://api.nuget.org/v3/index.json.\n    1 Aviso(s)\n    0 Erro(s)\n\nTempo Decorrido 00:00:01.81"
+          },
+          {
+            "name": "- Testes",
+            "command": "dotnet test Renaissance.Crm.sln --no-restore -m:1",
+            "exitCode": 0,
+            "output": "C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\Renaissance.Api.csproj : warning NU1900: Ocorreu um erro ao obter os dados de vulnerabilidade do pacote: Não é possível carregar o índice de serviço para a origem https://api.nuget.org/v3/index.json.\n  Renaissance.Api -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api\\bin\\Debug\\net10.0\\Renaissance.Api.dll\n  Renaissance.Api.Tests -> C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll\nExecução de teste para C:\\Users\\jhdan\\OneDrive\\Área de Trabalho\\Krios Projetos\\Reinassance - RBB\\src\\Renaissance.Api.Tests\\bin\\Debug\\net10.0\\Renaissance.Api.Tests.dll (.NETCoreApp,Version=v10.0)\n1 arquivos de teste no total corresponderam ao padrão especificado.\n\nAprovado!  – Com falha:     0, Aprovado:    53, Ignorado:     0, Total:    53, Duração: 7 s - Renaissance.Api.Tests.dll (net10.0)"
+          }
+        ]
+      },
+      "review": {
+        "task": "T2",
+        "result": "unavailable",
+        "at": "2026-12-01T03:18:09.093Z"
+      },
+      "commit": null,
+      "failedAttempts": null
+    },
+    "closing": {
+      "convergence": null,
+      "arch": null,
+      "deltas": null,
+      "deltasApproved": null,
+      "pullRequest": null
+    }
+  },
+  "updatedAt": "2026-12-01T03:18:09.093Z"
+}
