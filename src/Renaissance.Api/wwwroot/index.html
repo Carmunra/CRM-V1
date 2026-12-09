@@ -641,6 +641,26 @@
     @media (max-width: 640px) {
       .grid-two, .kpi-grid { grid-template-columns: 1fr; }
     }
+    .rep-card { background:#fff; border:1px solid #e6e4de; border-radius:12px; padding:18px 20px; margin-bottom:14px; }
+    .rep-eyebrow { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; font-weight:600; margin-bottom:8px; display:block; }
+    .rep-btn-dark { background:#1a432b !important; color:#fff !important; border-color:#1a432b !important; }
+    .rep-btn-dark:hover { background:#143522 !important; }
+    .rep-pills { display:inline-flex; gap:4px; background:#f3f2ee; padding:4px; border-radius:10px; flex-wrap:wrap; }
+    .rep-pill { background:transparent; color:#374151; border:none; padding:6px 12px; border-radius:8px; font-size:13px; font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+    .rep-pill.active { background:#1a432b; color:#fff; }
+    .rep-pill-count { font-size:11px; opacity:.8; background:rgba(0,0,0,.08); padding:1px 6px; border-radius:999px; }
+    .rep-pill.active .rep-pill-count { background:rgba(255,255,255,.18); }
+    .rep-amber-box { background:#fdf6ec; border:1px solid #e8cfa8; color:#7c4a12; border-radius:10px; padding:14px 16px; margin-bottom:14px; font-size:13px; }
+    .rep-grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+    .rep-grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .rep-company-card { border:1px solid #e6e4de; border-radius:10px; padding:16px; margin-top:12px; background:#fcfcfa; }
+    .rep-preview-sheet { background:#fff; border:1px solid #e5e7eb; border-radius:10px; max-width:820px; margin:12px auto 0; padding:42px 48px; box-shadow:0 4px 20px rgba(0,0,0,.05); color:#1f2937; font-size:13px; line-height:1.55; }
+    .rep-preview-sheet h2 { font-size:22px; color:#1c2b3a; margin:0 0 10px 0; }
+    .rep-preview-sheet h3 { font-size:14px; color:#1c2b3a; margin:16px 0 6px 0; }
+    .rep-preview-sheet .meta { color:#6b7280; font-size:12px; margin:2px 0; }
+    .rep-preview-sheet ul { margin:4px 0 8px 18px; padding:0; }
+    .rep-preview-sheet li { margin-bottom:4px; }
+    @media (max-width: 900px) { .rep-grid-3, .rep-grid-2 { grid-template-columns:1fr; } .rep-preview-sheet { padding:24px; } }
   </style>
 </head>
 <body>
@@ -1222,37 +1242,125 @@
           </div>
         </section>
 
-        <!-- VIEW 3D: RELATÓRIOS COMERCIAIS -->
+        <!-- VIEW 3D: RELATÓRIOS COMERCIAIS (EXACT LOVABLE LAYOUT) -->
         <section id="reports-workspace" aria-label="Relatórios comerciais" hidden>
-          <div class="page-head">
-            <div>
-              <div class="eyebrow">COMMERCIAL REPORTS</div>
-              <h1>Relatórios</h1>
-              <p class="subtitle">Gere relatórios Diários, Semanais, Executivos ou de Visita diretamente do banco, com histórico de revisões e exportação em PDF/DOCX.</p>
+          <!-- SUBVIEW A: LISTA DE RELATÓRIOS -->
+          <div id="reports-list-view">
+            <div class="page-head" style="border-bottom:1px solid #e6e4de;padding-bottom:16px;margin-bottom:18px;">
+              <div>
+                <div class="eyebrow">REPORTING</div>
+                <h1>Reports</h1>
+                <p class="subtitle">Three documents: the day's task list, the daily prospect write-up and the weekly table — drafted from the CRM and editable before you export.</p>
+              </div>
+              <div class="page-actions">
+                <button id="refresh-reports" class="secondary" type="button">Atualizar</button>
+              </div>
             </div>
-            <div class="page-actions">
-              <button id="refresh-reports" class="secondary" type="button">Atualizar</button>
-              <button id="open-report-modal" type="button">+ Novo relatório</button>
+
+            <div class="rep-card">
+              <span class="rep-eyebrow">REPORT ABOUT</span>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <input id="rep-build-date" type="date" style="width:170px;">
+                <button id="rep-build-tasks-btn" class="secondary" type="button">Build task report</button>
+                <button id="rep-build-daily-btn" class="secondary" type="button">Build daily report</button>
+                <button id="rep-build-weekly-btn" class="rep-btn-dark" type="button">Build weekly report</button>
+              </div>
+              <p class="muted" style="font-size:12px;margin:10px 0 0 0;max-width:520px;">The task report lists the follow-ups scheduled for the chosen day. The daily and weekly drafts are built from the contacts you logged — the weekly covers the whole Monday–Sunday week that date falls in.</p>
+            </div>
+
+            <div class="rep-card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <div>
+                <span class="rep-eyebrow">COUNTRY TO VISIT</span>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                  <select id="rep-visit-country" style="min-width:210px;">
+                    <option value="">Choose a country...</option>
+                  </select>
+                  <button id="rep-build-visit-btn" class="secondary" type="button">Build visit report</button>
+                </div>
+              </div>
+              <p class="muted" style="font-size:12px;margin:0;max-width:440px;">Lists every company in that country with its profile, phone, Instagram and last contact. Remove the ones you won't visit, reorder by importance and write why each meeting matters.</p>
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom:16px;">
+              <div class="kpi-card">
+                <span class="kpi-label">TASKS</span>
+                <span class="kpi-value" id="kpi-rep-tasks">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">DAILY</span>
+                <span class="kpi-value" id="kpi-rep-daily">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">WEEKLY</span>
+                <span class="kpi-value" id="kpi-rep-weekly">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">LAST WRITTEN</span>
+                <span class="kpi-value" id="kpi-rep-last" style="font-size:16px;padding-top:4px;">—</span>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+              <button id="rep-toggle-archived" class="secondary btn-sm" type="button">Show archived reports</button>
+              <div class="rep-pills" id="rep-filter-pills">
+                <button type="button" class="rep-pill active" data-kind="">All <span class="rep-pill-count" id="pill-rep-all">0</span></button>
+                <button type="button" class="rep-pill" data-kind="Tasks">Tasks <span class="rep-pill-count" id="pill-rep-tasks">0</span></button>
+                <button type="button" class="rep-pill" data-kind="Daily">Daily <span class="rep-pill-count" id="pill-rep-daily">0</span></button>
+                <button type="button" class="rep-pill" data-kind="Weekly">Weekly <span class="rep-pill-count" id="pill-rep-weekly">0</span></button>
+                <button type="button" class="rep-pill" data-kind="Visit">Visit <span class="rep-pill-count" id="pill-rep-visit">0</span></button>
+              </div>
+            </div>
+
+            <p id="reports-notice" class="notice" role="status" aria-live="polite"></p>
+            <div class="table-card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>REPORT</th>
+                      <th>TYPE</th>
+                      <th>PERIOD</th>
+                      <th>COMPANIES</th>
+                      <th>LAST EDITED</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reports-rows"></tbody>
+                </table>
+                <p id="reports-empty" class="empty-state" hidden>Nenhum relatório encontrado neste filtro.</p>
+              </div>
             </div>
           </div>
 
-          <p id="reports-notice" class="notice" role="status" aria-live="polite"></p>
-          <div class="table-card">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th>Título</th>
-                    <th>Período</th>
-                    <th>Autor</th>
-                    <th>Revisões</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-                <tbody id="reports-rows"></tbody>
-              </table>
-              <p id="reports-empty" class="empty-state" hidden>Nenhum relatório salvo ainda. Clique em "+ Novo relatório" para gerar a partir dos dados reais.</p>
+          <!-- SUBVIEW B: EDITOR DE RELATÓRIO EM TELA CHEIA -->
+          <div id="report-editor-view" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+              <button id="rep-back-to-list" class="secondary btn-sm" type="button">← REPORTS</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button id="rep-saved-versions-btn" class="secondary btn-sm" type="button">Saved versions</button>
+                <button id="rep-rebuild-btn" class="secondary btn-sm" type="button">Rebuild draft</button>
+                <button id="rep-save-btn" class="secondary btn-sm" type="button">Save</button>
+                <button id="rep-export-primary-btn" class="rep-btn-dark btn-sm" type="button">Export PDF</button>
+              </div>
+            </div>
+
+            <p id="rep-editor-notice" class="notice" role="status" aria-live="polite"></p>
+
+            <div class="rep-card rep-grid-3">
+              <label><span class="rep-eyebrow">REPORT TITLE</span><input id="rep-ed-title" maxlength="200"></label>
+              <label><span class="rep-eyebrow">PREPARED BY</span><input id="rep-ed-prepared-by" maxlength="160"></label>
+              <label><span class="rep-eyebrow">DEPARTMENT</span><input id="rep-ed-department" maxlength="80" value="Business Development / Sales"></label>
+            </div>
+
+            <div id="rep-empty-warning" class="rep-amber-box" hidden>
+              <strong>This draft came back empty</strong><br>
+              <span id="rep-empty-warning-text">No company contact was logged for this date. Log contacts and hit Rebuild draft, or add a country below and write it by hand.</span>
+            </div>
+
+            <div id="rep-editor-body"></div>
+
+            <div id="rep-preview-section" style="margin-top:22px;" hidden>
+              <span class="rep-eyebrow">PREVIEW — THE PDF IS BUILT FROM THIS TEXT</span>
+              <div id="rep-preview-sheet" class="rep-preview-sheet"></div>
             </div>
           </div>
         </section>
@@ -1948,41 +2056,15 @@
           </div>
         </dialog>
 
-        <!-- MODAL: ADD / EDIT COMMERCIAL REPORT -->
-        <dialog id="report-modal" class="wide" aria-labelledby="report-form-title">
+        <!-- MODAL: REPORT SAVED VERSIONS -->
+        <dialog id="report-versions-modal" class="wide" aria-labelledby="report-versions-title">
           <div class="modal-head">
-            <h2 id="report-form-title">Novo relatório</h2>
-            <button type="button" class="modal-close" id="close-report-modal" aria-label="Fechar">×</button>
+            <h2 id="report-versions-title">Saved versions</h2>
+            <button type="button" class="modal-close" id="close-report-versions" aria-label="Fechar">×</button>
           </div>
           <div class="modal-body">
-            <form id="report-form" class="modal-form">
-              <div class="grid-two">
-                <label>Tipo de relatório
-                  <select name="kind">
-                    <option value="Daily">Diário (Daily)</option>
-                    <option value="Weekly">Semanal (Weekly)</option>
-                    <option value="Executive">Executivo (Executive)</option>
-                    <option value="Salesperson">Vendedor (Salesperson)</option>
-                    <option value="Visit">Visita (Visit)</option>
-                  </select>
-                </label>
-                <label>Título<input name="title" required maxlength="200" placeholder="Ex.: Daily Report — 2026-12-09"></label>
-              </div>
-              <div class="grid-two">
-                <label>Data inicial<input name="reportDate" type="date" required></label>
-                <label>Data final (opcional)<input name="periodEnd" type="date"></label>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="secondary btn-sm" id="report-generate-draft">Gerar / Reconstruir rascunho do banco</button>
-              </div>
-              <label>Conteúdo do relatório<textarea name="content" required rows="12" placeholder="Clique em 'Gerar rascunho' ou redija manualmente..."></textarea></label>
-              <p id="report-revisions-info" class="muted" style="margin:0;font-size:12px;"></p>
-              <p id="report-form-notice" class="notice" role="status" aria-live="polite"></p>
-              <div class="form-actions">
-                <button id="cancel-report-edit" class="secondary" type="button">Cancelar</button>
-                <button id="save-report-btn" type="submit">Salvar relatório</button>
-              </div>
-            </form>
+            <div id="report-versions-list" style="display:grid;gap:10px;"></div>
+            <p id="report-versions-empty" class="empty-state" hidden>Nenhuma versão salva ainda.</p>
           </div>
         </dialog>
 
@@ -5876,14 +5958,51 @@
     document.querySelector('#refresh-reports').addEventListener('click', loadReports);
 
     let commercialReports = [];
-    let editingReportId = null;
+    let reportFilterKind = '';
+    let reportShowArchived = false;
+    let activeReport = null; // { id, kind, title, preparedBy, department, reportDate, periodEnd, data, revisions }
+
+    document.querySelector('#rep-build-date').value = new Date().toISOString().slice(0, 10);
+
+    function showReportsListView() {
+      document.querySelector('#reports-list-view').hidden = false;
+      document.querySelector('#report-editor-view').hidden = true;
+      activeReport = null;
+    }
+
+    function showReportEditorView() {
+      document.querySelector('#reports-list-view').hidden = true;
+      document.querySelector('#report-editor-view').hidden = false;
+    }
+
+    function populateVisitCountries() {
+      const sel = document.querySelector('#rep-visit-country');
+      const prev = sel.value;
+      const countries = [...new Set(clients.map(c => (c.country || '').trim()).filter(Boolean))].sort();
+      sel.replaceChildren();
+      const ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = 'Choose a country...';
+      sel.append(ph);
+      for (const c of countries) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        sel.append(opt);
+      }
+      if (countries.includes(prev)) sel.value = prev;
+    }
 
     async function loadReports() {
       const notice = document.querySelector('#reports-notice');
       notice.textContent = '';
       notice.classList.remove('ok');
+      showReportsListView();
+      if (!clients.length) await loadClients().catch(() => {});
+      populateVisitCountries();
       try {
-        const resp = await fetch('/api/reports');
+        const qs = reportShowArchived ? '?includeArchived=true' : '';
+        const resp = await fetch(`/api/reports${qs}`);
         if (!resp.ok) throw new Error('Não foi possível carregar os relatórios.');
         commercialReports = await resp.json();
         document.querySelector('#nav-reports-count').textContent = String(commercialReports.length);
@@ -5894,129 +6013,656 @@
     }
 
     function renderReports() {
+      const tasksCount = commercialReports.filter(r => r.kind === 'Tasks').length;
+      const dailyCount = commercialReports.filter(r => r.kind === 'Daily').length;
+      const weeklyCount = commercialReports.filter(r => r.kind === 'Weekly').length;
+      const visitCount = commercialReports.filter(r => r.kind === 'Visit').length;
+      document.querySelector('#kpi-rep-tasks').textContent = String(tasksCount);
+      document.querySelector('#kpi-rep-daily').textContent = String(dailyCount);
+      document.querySelector('#kpi-rep-weekly').textContent = String(weeklyCount);
+      document.querySelector('#kpi-rep-last').textContent = commercialReports.length
+        ? new Date(commercialReports[0].updatedAt).toLocaleDateString('pt-BR')
+        : '—';
+
+      document.querySelector('#pill-rep-all').textContent = String(commercialReports.length);
+      document.querySelector('#pill-rep-tasks').textContent = String(tasksCount);
+      document.querySelector('#pill-rep-daily').textContent = String(dailyCount);
+      document.querySelector('#pill-rep-weekly').textContent = String(weeklyCount);
+      document.querySelector('#pill-rep-visit').textContent = String(visitCount);
+
+      const filtered = reportFilterKind
+        ? commercialReports.filter(r => r.kind === reportFilterKind)
+        : commercialReports;
+
       const tbody = document.querySelector('#reports-rows');
       const empty = document.querySelector('#reports-empty');
       tbody.replaceChildren();
-      for (const rep of commercialReports) {
+      for (const rep of filtered) {
         const tr = document.createElement('tr');
-        const tdKind = document.createElement('td');
-        tdKind.textContent = rep.kind;
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('click', () => openReportInEditor(rep.id));
+
         const tdTitle = document.createElement('td');
-        tdTitle.textContent = rep.title;
+        const strong = document.createElement('span');
+        strong.className = 'cell-title';
+        strong.textContent = rep.title;
+        tdTitle.append(strong);
+
+        const tdType = document.createElement('td');
+        tdType.textContent = rep.kind;
         const tdPeriod = document.createElement('td');
         tdPeriod.textContent = rep.periodEnd ? `${rep.reportDate} → ${rep.periodEnd}` : rep.reportDate;
-        const tdAuthor = document.createElement('td');
-        tdAuthor.textContent = rep.preparedBy || rep.ownerName || '—';
-        const tdRev = document.createElement('td');
-        tdRev.textContent = `v${rep.revisionCount}`;
-        const tdAct = document.createElement('td');
-        tdAct.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+        const tdComp = document.createElement('td');
+        tdComp.textContent = String(rep.companiesCount ?? 0);
+        const tdEdited = document.createElement('td');
+        tdEdited.textContent = new Date(rep.updatedAt).toLocaleDateString('pt-BR');
 
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'secondary btn-sm';
-        openBtn.textContent = 'Abrir / Editar';
-        openBtn.addEventListener('click', async () => {
-          const resp = await fetch(`/api/reports/${rep.id}`);
-          if (!resp.ok) return;
-          const detail = await resp.json();
-          editingReportId = detail.id;
-          const form = document.querySelector('#report-form');
-          document.querySelector('#report-form-title').textContent = 'Editar relatório';
-          form.elements.namedItem('kind').value = detail.kind;
-          form.elements.namedItem('title').value = detail.title;
-          form.elements.namedItem('reportDate').value = detail.reportDate;
-          form.elements.namedItem('periodEnd').value = detail.periodEnd || '';
-          form.elements.namedItem('content').value = detail.content;
-          document.querySelector('#report-revisions-info').textContent = `Histórico: ${detail.revisions.length} revisão(ões) salva(s).`;
-          document.querySelector('#report-form-notice').textContent = '';
-          document.querySelector('#report-modal').showModal();
-        });
-
-        const pdfLink = document.createElement('a');
-        pdfLink.href = `/api/reports/${rep.id}/pdf`;
-        pdfLink.className = 'secondary btn-sm';
-        pdfLink.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;';
-        pdfLink.textContent = 'PDF';
-
-        const docxLink = document.createElement('a');
-        docxLink.href = `/api/reports/${rep.id}/docx`;
-        docxLink.className = 'secondary btn-sm';
-        docxLink.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;';
-        docxLink.textContent = 'DOCX';
-
-        tdAct.append(openBtn, pdfLink, docxLink);
-        tr.append(tdKind, tdTitle, tdPeriod, tdAuthor, tdRev, tdAct);
+        tr.append(tdTitle, tdType, tdPeriod, tdComp, tdEdited);
         tbody.append(tr);
       }
-      empty.hidden = commercialReports.length > 0;
+      empty.hidden = filtered.length > 0;
     }
 
-    document.querySelector('#open-report-modal').addEventListener('click', () => {
-      editingReportId = null;
-      const form = document.querySelector('#report-form');
-      form.reset();
-      form.elements.namedItem('reportDate').value = new Date().toISOString().slice(0, 10);
-      document.querySelector('#report-form-title').textContent = 'Novo relatório';
-      document.querySelector('#report-revisions-info').textContent = 'Nova revisão inicial será registrada ao salvar.';
-      document.querySelector('#report-form-notice').textContent = '';
-      document.querySelector('#report-modal').showModal();
-    });
-    document.querySelector('#close-report-modal').addEventListener('click', () => document.querySelector('#report-modal').close());
-    document.querySelector('#cancel-report-edit').addEventListener('click', () => document.querySelector('#report-modal').close());
-    document.querySelector('#report-generate-draft').addEventListener('click', async () => {
-      const form = document.querySelector('#report-form');
-      const notice = document.querySelector('#report-form-notice');
-      notice.textContent = '';
+    function parseReportData(kind, rawContent) {
       try {
-        const resp = await fetch('/api/reports/draft', {
+        const parsed = JSON.parse(rawContent);
+        if (parsed && typeof parsed === 'object') {
+          if (!Array.isArray(parsed.sections)) parsed.sections = [];
+          if (kind === 'Weekly') {
+            for (const sec of parsed.sections) {
+              if (!Array.isArray(sec.entries)) sec.entries = [];
+              for (const e of sec.entries) {
+                if (!e.item && (e.ourOffer || e.contact)) {
+                  e.item = [e.ourOffer, e.contact].filter(Boolean).join('\n\n');
+                }
+                if (!e.situation && e.body) e.situation = e.body;
+              }
+            }
+          }
+          if (kind === 'Tasks' && !Array.isArray(parsed.tasks)) parsed.tasks = [];
+          if (kind === 'Visit' && !Array.isArray(parsed.rows)) parsed.rows = [];
+          return parsed;
+        }
+      } catch {}
+      return kind === 'Weekly'
+        ? { sections: [] }
+        : kind === 'Tasks'
+          ? { tasksDate: '', tasks: [], activitiesAndMeetings: rawContent || '', agenda: '', sections: [] }
+          : kind === 'Visit'
+            ? { country: '', rows: [], sections: [] }
+            : { sections: [], generalActivities: rawContent || '', scheduledMeetings: '', improvementPoints: '', assistanceNeeded: '' };
+    }
+
+    async function openReportInEditor(reportId) {
+      const resp = await fetch(`/api/reports/${reportId}`);
+      if (!resp.ok) return;
+      const detail = await resp.json();
+      activeReport = {
+        id: detail.id,
+        kind: detail.kind,
+        title: detail.title,
+        preparedBy: detail.preparedBy || '',
+        department: detail.department || 'Business Development / Sales',
+        reportDate: detail.reportDate,
+        periodEnd: detail.periodEnd || null,
+        data: parseReportData(detail.kind, detail.content),
+        revisions: detail.revisions || []
+      };
+      renderReportEditor();
+      showReportEditorView();
+    }
+
+    async function buildAndOpenReport(kind, country = null) {
+      const notice = document.querySelector('#reports-notice');
+      notice.textContent = '';
+      const dateVal = document.querySelector('#rep-build-date').value || new Date().toISOString().slice(0, 10);
+      try {
+        const draftResp = await fetch('/api/reports/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ kind, reportDate: dateVal, country })
+        });
+        const draft = await draftResp.json().catch(() => null);
+        if (!draftResp.ok) throw new Error(draft?.error || 'Não foi possível gerar o rascunho.');
+
+        const createResp = await fetch('/api/reports', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
           body: JSON.stringify({
-            kind: form.elements.namedItem('kind').value,
-            reportDate: form.elements.namedItem('reportDate').value || null,
-            periodEnd: form.elements.namedItem('periodEnd').value || null
+            kind: draft.kind,
+            title: draft.title,
+            reportDate: draft.reportDate,
+            periodEnd: draft.periodEnd,
+            preparedBy: draft.preparedBy,
+            department: draft.department,
+            content: draft.content
           })
         });
-        const draft = await resp.json().catch(() => null);
-        if (!resp.ok) throw new Error(draft?.error || 'Não foi possível gerar o rascunho.');
-        if (!form.elements.namedItem('title').value.trim()) form.elements.namedItem('title').value = draft.title;
-        form.elements.namedItem('content').value = draft.content;
+        const created = await createResp.json().catch(() => null);
+        if (!createResp.ok) throw new Error(created?.error || 'Não foi possível criar o relatório.');
+        await openReportInEditor(created.id);
       } catch (err) {
-        notice.textContent = err.message || 'Erro ao gerar rascunho.';
+        notice.textContent = err.message || 'Erro ao gerar relatório.';
       }
-    });
-    document.querySelector('#report-form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const notice = document.querySelector('#report-form-notice');
-      const btn = document.querySelector('#save-report-btn');
-      notice.textContent = '';
-      btn.disabled = true;
-      const data = new FormData(event.target);
-      const payload = {
-        kind: String(data.get('kind') || 'Daily'),
-        title: String(data.get('title') || ''),
-        reportDate: String(data.get('reportDate') || ''),
-        periodEnd: String(data.get('periodEnd') || '').trim() || null,
-        content: String(data.get('content') || '')
-      };
-      try {
-        const resp = await fetch(editingReportId ? `/api/reports/${editingReportId}` : '/api/reports', {
-          method: editingReportId ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-          body: JSON.stringify(payload)
+    }
+
+    function renderReportEditor() {
+      if (!activeReport) return;
+      document.querySelector('#rep-editor-notice').textContent = '';
+      document.querySelector('#rep-ed-title').value = activeReport.title || '';
+      document.querySelector('#rep-ed-prepared-by').value = activeReport.preparedBy || '';
+      document.querySelector('#rep-ed-department').value = activeReport.department || 'Business Development / Sales';
+
+      const exportBtn = document.querySelector('#rep-export-primary-btn');
+      exportBtn.textContent = activeReport.kind === 'Weekly' ? 'Export Word' : 'Export PDF';
+
+      const body = document.querySelector('#rep-editor-body');
+      body.replaceChildren();
+
+      const totalCompanies = (activeReport.data.sections || []).reduce((acc, s) => acc + (s.entries?.length || 0), 0)
+        + (activeReport.data.rows?.length || 0)
+        + (activeReport.data.tasks?.length || 0);
+      const warn = document.querySelector('#rep-empty-warning');
+      warn.hidden = totalCompanies > 0;
+      if (!warn.hidden) {
+        document.querySelector('#rep-empty-warning-text').textContent =
+          `No company contact was logged for ${activeReport.reportDate}. Log contacts and hit Rebuild draft, or add a country below and write it by hand.`;
+      }
+
+      if (activeReport.kind === 'Weekly') {
+        renderWeeklyEditorBody(body);
+        document.querySelector('#rep-preview-section').hidden = true;
+      } else if (activeReport.kind === 'Tasks') {
+        renderTasksEditorBody(body);
+        document.querySelector('#rep-preview-section').hidden = false;
+        renderReportPreviewSheet();
+      } else if (activeReport.kind === 'Visit') {
+        renderVisitEditorBody(body);
+        document.querySelector('#rep-preview-section').hidden = false;
+        renderReportPreviewSheet();
+      } else {
+        renderDailyEditorBody(body);
+        document.querySelector('#rep-preview-section').hidden = false;
+        renderReportPreviewSheet();
+      }
+    }
+
+    function renderDailyEditorBody(body) {
+      const d = activeReport.data;
+      const topCard = document.createElement('div');
+      topCard.className = 'rep-card rep-grid-2';
+
+      const genWrap = document.createElement('label');
+      genWrap.innerHTML = '<span class="rep-eyebrow">GENERAL ACTIVITIES COMPLETED</span>';
+      const genTa = document.createElement('textarea');
+      genTa.rows = 4;
+      genTa.value = d.generalActivities || '';
+      genTa.addEventListener('input', () => { d.generalActivities = genTa.value; renderReportPreviewSheet(); });
+      genWrap.append(genTa);
+
+      const meetWrap = document.createElement('label');
+      meetWrap.innerHTML = '<span class="rep-eyebrow">SCHEDULED MEETINGS</span>';
+      const meetTa = document.createElement('textarea');
+      meetTa.rows = 4;
+      meetTa.value = d.scheduledMeetings || '';
+      meetTa.addEventListener('input', () => { d.scheduledMeetings = meetTa.value; renderReportPreviewSheet(); });
+      meetWrap.append(meetTa);
+
+      topCard.append(genWrap, meetWrap);
+      body.append(topCard);
+
+      // Country sections
+      (d.sections || []).forEach((sec, sIdx) => {
+        const card = document.createElement('div');
+        card.className = 'rep-card';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;';
+        const cInput = document.createElement('input');
+        cInput.value = sec.country || '';
+        cInput.placeholder = 'Country name...';
+        cInput.style.maxWidth = '240px';
+        cInput.addEventListener('input', () => { sec.country = cInput.value; renderReportPreviewSheet(); });
+        const rmCountry = document.createElement('button');
+        rmCountry.type = 'button';
+        rmCountry.className = 'secondary btn-sm';
+        rmCountry.textContent = '× Remove country';
+        rmCountry.addEventListener('click', () => { d.sections.splice(sIdx, 1); renderReportEditor(); });
+        head.append(cInput, rmCountry);
+        card.append(head);
+
+        (sec.entries || []).forEach((entry, eIdx) => {
+          const row = document.createElement('div');
+          row.className = 'rep-company-card';
+          const rowTop = document.createElement('div');
+          rowTop.className = 'rep-grid-2';
+          const compIn = document.createElement('input');
+          compIn.value = entry.company || '';
+          compIn.placeholder = 'Company name';
+          compIn.addEventListener('input', () => { entry.company = compIn.value; renderReportPreviewSheet(); });
+          const lblIn = document.createElement('input');
+          lblIn.value = entry.label || '';
+          lblIn.placeholder = 'Status (e.g. Pending, Replied)';
+          lblIn.addEventListener('input', () => { entry.label = lblIn.value; renderReportPreviewSheet(); });
+          rowTop.append(compIn, lblIn);
+
+          const bodyTa = document.createElement('textarea');
+          bodyTa.rows = 3;
+          bodyTa.style.marginTop = '8px';
+          bodyTa.value = entry.body || '';
+          bodyTa.placeholder = 'Contact notes...';
+          bodyTa.addEventListener('input', () => { entry.body = bodyTa.value; renderReportPreviewSheet(); });
+
+          const rmRow = document.createElement('button');
+          rmRow.type = 'button';
+          rmRow.className = 'secondary btn-sm';
+          rmRow.style.marginTop = '8px';
+          rmRow.textContent = '× Remove row';
+          rmRow.addEventListener('click', () => { sec.entries.splice(eIdx, 1); renderReportEditor(); });
+
+          row.append(rowTop, bodyTa, rmRow);
+          card.append(row);
         });
-        const result = await resp.json().catch(() => null);
-        if (!resp.ok) throw new Error(result?.error || 'Não foi possível salvar o relatório.');
-        document.querySelector('#report-modal').close();
-        editingReportId = null;
-        await loadReports();
-      } catch (err) {
-        notice.textContent = err.message || 'Erro ao salvar relatório.';
-      } finally {
-        btn.disabled = false;
+
+        const addEntryBtn = document.createElement('button');
+        addEntryBtn.type = 'button';
+        addEntryBtn.className = 'secondary btn-sm';
+        addEntryBtn.style.marginTop = '10px';
+        addEntryBtn.textContent = '+ Add company';
+        addEntryBtn.addEventListener('click', () => {
+          sec.entries = sec.entries || [];
+          sec.entries.push({ company: '', label: 'Contacted', labelText: '', body: '' });
+          renderReportEditor();
+        });
+        card.append(addEntryBtn);
+        body.append(card);
+      });
+
+      const addCountryBtn = document.createElement('button');
+      addCountryBtn.type = 'button';
+      addCountryBtn.className = 'secondary';
+      addCountryBtn.style.cssText = 'width:100%;margin-bottom:14px;';
+      addCountryBtn.textContent = '+ Add country';
+      addCountryBtn.addEventListener('click', () => {
+        d.sections = d.sections || [];
+        d.sections.push({ country: '', entries: [{ company: '', label: 'Contacted', labelText: '', body: '' }] });
+        renderReportEditor();
+      });
+      body.append(addCountryBtn);
+
+      // Closing sections
+      const closingCard = document.createElement('div');
+      closingCard.className = 'rep-card';
+      closingCard.innerHTML = '<span class="rep-eyebrow">CLOSING SECTIONS</span><p class="muted" style="font-size:12px;margin:0 0 12px 0;">Improvement points and assistance needed for this daily report.</p>';
+      const closingGrid = document.createElement('div');
+      closingGrid.className = 'rep-grid-2';
+
+      const impWrap = document.createElement('label');
+      impWrap.innerHTML = '<span class="rep-eyebrow">IMPROVEMENT POINTS</span>';
+      const impTa = document.createElement('textarea');
+      impTa.rows = 3;
+      impTa.placeholder = 'Write the improvement points before sending.';
+      impTa.value = d.improvementPoints || '';
+      impTa.addEventListener('input', () => { d.improvementPoints = impTa.value; renderReportPreviewSheet(); });
+      impWrap.append(impTa);
+
+      const assWrap = document.createElement('label');
+      assWrap.innerHTML = '<span class="rep-eyebrow">ASSISTANCE NEEDED</span>';
+      const assTa = document.createElement('textarea');
+      assTa.rows = 3;
+      assTa.placeholder = '1- Responsible / Country / Company / Request / Deadline: DD/MM/YYYY';
+      assTa.value = d.assistanceNeeded || '';
+      assTa.addEventListener('input', () => { d.assistanceNeeded = assTa.value; renderReportPreviewSheet(); });
+      assWrap.append(assTa);
+
+      closingGrid.append(impWrap, assWrap);
+      closingCard.append(closingGrid);
+      body.append(closingCard);
+    }
+
+    function renderWeeklyEditorBody(body) {
+      const d = activeReport.data;
+      (d.sections || []).forEach((sec, sIdx) => {
+        const card = document.createElement('div');
+        card.className = 'rep-card';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;';
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex;align-items:center;gap:12px;';
+        const cInput = document.createElement('input');
+        cInput.value = sec.country || '';
+        cInput.placeholder = 'Country (e.g. Paraguay)';
+        cInput.style.cssText = 'font-weight:600;max-width:220px;';
+        cInput.addEventListener('input', () => { sec.country = cInput.value; });
+        const badge = document.createElement('span');
+        badge.className = 'muted';
+        badge.style.fontSize = '12px';
+        badge.textContent = `${(sec.entries || []).length} companies`;
+        left.append(cInput, badge);
+
+        const rmCountry = document.createElement('button');
+        rmCountry.type = 'button';
+        rmCountry.className = 'secondary btn-sm';
+        rmCountry.textContent = '× Remove country';
+        rmCountry.addEventListener('click', () => { d.sections.splice(sIdx, 1); renderReportEditor(); });
+        head.append(left, rmCountry);
+        card.append(head);
+
+        (sec.entries || []).forEach((entry, eIdx) => {
+          const box = document.createElement('div');
+          box.className = 'rep-company-card';
+
+          const row1 = document.createElement('div');
+          row1.className = 'rep-grid-3';
+          const mkField = (label, val, rows, onChange) => {
+            const w = document.createElement('label');
+            w.innerHTML = `<span class="rep-eyebrow">${label}</span>`;
+            const ta = document.createElement('textarea');
+            ta.rows = rows;
+            ta.value = val || '';
+            ta.addEventListener('input', () => onChange(ta.value));
+            w.append(ta);
+            return w;
+          };
+          row1.append(
+            mkField('COMPANY NAME', entry.company, 2, v => { entry.company = v; }),
+            mkField('CATEGORY — WHOLESALER / DISTRIBUTOR', entry.category, 2, v => { entry.category = v; }),
+            mkField('ETC — WEBSITE · @HANDLE · FOLLOWERS · LINK', entry.etc, 3, v => { entry.etc = v; })
+          );
+
+          const row2 = document.createElement('div');
+          row2.className = 'rep-grid-3';
+          row2.style.marginTop = '12px';
+          row2.append(
+            mkField('ITEM — OFFER · PHONE · E-MAIL · THEIR PRODUCTS WITH PRICE', entry.item, 6, v => { entry.item = v; }),
+            mkField('SITUATION — MM/DD, ONE ENTRY PER CONTACT', entry.situation, 6, v => { entry.situation = v; }),
+            mkField('PLAN — MM/DD + NEXT ACTION', entry.plan, 6, v => { entry.plan = v; })
+          );
+
+          const rmRow = document.createElement('button');
+          rmRow.type = 'button';
+          rmRow.className = 'secondary btn-sm';
+          rmRow.style.marginTop = '10px';
+          rmRow.textContent = '× Remove row';
+          rmRow.addEventListener('click', () => { sec.entries.splice(eIdx, 1); renderReportEditor(); });
+
+          box.append(row1, row2, rmRow);
+          card.append(box);
+        });
+
+        const addComp = document.createElement('button');
+        addComp.type = 'button';
+        addComp.className = 'secondary btn-sm';
+        addComp.style.marginTop = '12px';
+        addComp.textContent = '+ Add company';
+        addComp.addEventListener('click', () => {
+          sec.entries = sec.entries || [];
+          sec.entries.push({ company: '', category: '', item: '', situation: '', plan: '', etc: '' });
+          renderReportEditor();
+        });
+        card.append(addComp);
+        body.append(card);
+      });
+
+      const addCountryBtn = document.createElement('button');
+      addCountryBtn.type = 'button';
+      addCountryBtn.className = 'secondary';
+      addCountryBtn.style.width = '100%';
+      addCountryBtn.textContent = '+ Add country';
+      addCountryBtn.addEventListener('click', () => {
+        d.sections = d.sections || [];
+        d.sections.push({ country: '', entries: [{ company: '', category: '', item: '', situation: '', plan: '', etc: '' }] });
+        renderReportEditor();
+      });
+      body.append(addCountryBtn);
+    }
+
+    function renderTasksEditorBody(body) {
+      const d = activeReport.data;
+      const actCard = document.createElement('div');
+      actCard.className = 'rep-card';
+      actCard.innerHTML = '<span class="rep-eyebrow">ACTIVITIES AND SCHEDULED MEETINGS</span>';
+      const ta = document.createElement('textarea');
+      ta.rows = 4;
+      ta.value = d.activitiesAndMeetings || '';
+      ta.addEventListener('input', () => { d.activitiesAndMeetings = ta.value; renderReportPreviewSheet(); });
+      actCard.append(ta);
+      body.append(actCard);
+
+      const listCard = document.createElement('div');
+      listCard.className = 'rep-card';
+      listCard.innerHTML = '<span class="rep-eyebrow">SCHEDULED FOLLOW-UPS</span>';
+      (d.tasks || []).forEach((t, idx) => {
+        const box = document.createElement('div');
+        box.className = 'rep-company-card';
+        const g = document.createElement('div');
+        g.className = 'rep-grid-3';
+        const cIn = document.createElement('input'); cIn.value = t.company || ''; cIn.placeholder = 'Company'; cIn.addEventListener('input', () => { t.company = cIn.value; renderReportPreviewSheet(); });
+        const pIn = document.createElement('input'); pIn.value = t.country || ''; pIn.placeholder = 'Country'; pIn.addEventListener('input', () => { t.country = pIn.value; renderReportPreviewSheet(); });
+        const dIn = document.createElement('input'); dIn.value = t.due || ''; dIn.placeholder = 'MM/DD'; dIn.addEventListener('input', () => { t.due = dIn.value; renderReportPreviewSheet(); });
+        g.append(cIn, pIn, dIn);
+        const aTa = document.createElement('textarea'); aTa.rows = 2; aTa.style.marginTop = '8px'; aTa.value = t.action || ''; aTa.addEventListener('input', () => { t.action = aTa.value; renderReportPreviewSheet(); });
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'secondary btn-sm'; rm.style.marginTop = '8px'; rm.textContent = '× Remove';
+        rm.addEventListener('click', () => { d.tasks.splice(idx, 1); renderReportEditor(); });
+        box.append(g, aTa, rm);
+        listCard.append(box);
+      });
+      const addTask = document.createElement('button');
+      addTask.type = 'button'; addTask.className = 'secondary btn-sm'; addTask.style.marginTop = '10px'; addTask.textContent = '+ Add task';
+      addTask.addEventListener('click', () => { d.tasks = d.tasks || []; d.tasks.push({ company: '', country: '', due: '', action: '' }); renderReportEditor(); });
+      listCard.append(addTask);
+      body.append(listCard);
+    }
+
+    function renderVisitEditorBody(body) {
+      const d = activeReport.data;
+      const card = document.createElement('div');
+      card.className = 'rep-card';
+      card.innerHTML = `<span class="rep-eyebrow">${(d.country || 'COUNTRY').toUpperCase()} — SHORTLIST (${(d.rows || []).length} companies)</span>`;
+      (d.rows || []).forEach((r, idx) => {
+        const box = document.createElement('div');
+        box.className = 'rep-company-card';
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;';
+        const title = document.createElement('strong');
+        title.textContent = `${r.company || 'Company'} ${r.category ? `(${r.category})` : ''} · ${r.phone || ''}`;
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'secondary btn-sm'; rm.textContent = '× Remove';
+        rm.addEventListener('click', () => { d.rows.splice(idx, 1); renderReportEditor(); });
+        top.append(title, rm);
+
+        const last = document.createElement('p');
+        last.className = 'muted'; last.style.cssText = 'font-size:12px;margin:0 0 8px 0;';
+        last.textContent = r.lastContact ? `Last contact: ${r.lastContact}` : 'No previous contact logged.';
+
+        const obs = document.createElement('textarea');
+        obs.rows = 2; obs.placeholder = 'Why this meeting matters / observations...';
+        obs.value = r.observations || '';
+        obs.addEventListener('input', () => { r.observations = obs.value; renderReportPreviewSheet(); });
+        box.append(top, last, obs);
+        card.append(box);
+      });
+      body.append(card);
+    }
+
+    function renderReportPreviewSheet() {
+      if (!activeReport) return;
+      const sheet = document.querySelector('#rep-preview-sheet');
+      sheet.replaceChildren();
+      const d = activeReport.data;
+
+      const h2 = document.createElement('h2');
+      h2.textContent = activeReport.kind === 'Daily' ? 'Daily Prospect Contact Report' : (activeReport.title || 'Report');
+      sheet.append(h2);
+
+      const dtParts = (activeReport.reportDate || '').split('-');
+      const brDate = dtParts.length === 3 ? `${dtParts[2]}/${dtParts[1]}/${dtParts[0]}` : activeReport.reportDate;
+      for (const line of [
+        `Date: ${brDate}`,
+        `Prepared by: ${activeReport.preparedBy || '—'}`,
+        `Department: ${activeReport.department || 'Business Development / Sales'}`
+      ]) {
+        const p = document.createElement('p');
+        p.className = 'meta';
+        p.textContent = line;
+        sheet.append(p);
       }
+
+      const appendListSection = (heading, text) => {
+        const h3 = document.createElement('h3');
+        h3.textContent = heading;
+        sheet.append(h3);
+        const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
+        if (lines.length) {
+          const ul = document.createElement('ul');
+          for (const l of lines) {
+            const li = document.createElement('li');
+            li.textContent = l;
+            ul.append(li);
+          }
+          sheet.append(ul);
+        }
+      };
+
+      for (const sec of (d.sections || [])) {
+        if (sec.country) {
+          const h3 = document.createElement('h3');
+          h3.textContent = sec.country;
+          sheet.append(h3);
+        }
+        if ((sec.entries || []).length) {
+          const ul = document.createElement('ul');
+          for (const e of sec.entries) {
+            const li = document.createElement('li');
+            const b = document.createElement('strong');
+            b.textContent = e.label ? `${e.company} (${e.label}): ` : `${e.company}: `;
+            li.append(b, document.createTextNode(e.body || ''));
+            ul.append(li);
+          }
+          sheet.append(ul);
+        }
+      }
+
+      if (activeReport.kind === 'Tasks') {
+        appendListSection('Scheduled Follow-ups', (d.tasks || []).map(t => `${t.due} - ${t.company} (${t.country}): ${t.action}`).join('\n'));
+        appendListSection('Activities and Meetings', d.activitiesAndMeetings);
+      } else if (activeReport.kind === 'Visit') {
+        appendListSection(`${d.country || 'Visit'} Shortlist`, (d.rows || []).map(r => `${r.company} (${r.phone}) — ${r.observations || r.lastContact || ''}`).join('\n'));
+      } else {
+        appendListSection('General Activities Completed', d.generalActivities);
+        appendListSection('Scheduled Meetings', d.scheduledMeetings);
+        appendListSection('Improvement Points', d.improvementPoints);
+        appendListSection('Assistance Needed', d.assistanceNeeded);
+      }
+    }
+
+    async function saveActiveReport(silent = false) {
+      if (!activeReport) return false;
+      activeReport.title = document.querySelector('#rep-ed-title').value.trim() || activeReport.title;
+      activeReport.preparedBy = document.querySelector('#rep-ed-prepared-by').value.trim();
+      activeReport.department = document.querySelector('#rep-ed-department').value.trim();
+      const notice = document.querySelector('#rep-editor-notice');
+      if (!silent) { notice.textContent = ''; notice.classList.remove('ok'); }
+      const resp = await fetch(`/api/reports/${activeReport.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        body: JSON.stringify({
+          kind: activeReport.kind,
+          title: activeReport.title,
+          reportDate: activeReport.reportDate,
+          periodEnd: activeReport.periodEnd,
+          preparedBy: activeReport.preparedBy || null,
+          department: activeReport.department || null,
+          content: JSON.stringify(activeReport.data)
+        })
+      });
+      const result = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        notice.textContent = result?.error || 'Não foi possível salvar o relatório.';
+        return false;
+      }
+      activeReport.revisions = result.revisions || activeReport.revisions;
+      if (!silent) {
+        notice.textContent = `Relatório salvo (v${activeReport.revisions.length}).`;
+        notice.classList.add('ok');
+      }
+      return true;
+    }
+
+    document.querySelector('#rep-ed-title').addEventListener('input', e => { if (activeReport) { activeReport.title = e.target.value; renderReportPreviewSheet(); } });
+    document.querySelector('#rep-ed-prepared-by').addEventListener('input', e => { if (activeReport) { activeReport.preparedBy = e.target.value; renderReportPreviewSheet(); } });
+    document.querySelector('#rep-ed-department').addEventListener('input', e => { if (activeReport) { activeReport.department = e.target.value; renderReportPreviewSheet(); } });
+
+    document.querySelector('#rep-build-tasks-btn').addEventListener('click', () => buildAndOpenReport('Tasks'));
+    document.querySelector('#rep-build-daily-btn').addEventListener('click', () => buildAndOpenReport('Daily'));
+    document.querySelector('#rep-build-weekly-btn').addEventListener('click', () => buildAndOpenReport('Weekly'));
+    document.querySelector('#rep-build-visit-btn').addEventListener('click', () => {
+      const c = document.querySelector('#rep-visit-country').value;
+      if (!c) { document.querySelector('#reports-notice').textContent = 'Selecione um país para gerar o relatório de visita.'; return; }
+      buildAndOpenReport('Visit', c);
     });
+
+    document.querySelector('#rep-toggle-archived').addEventListener('click', async e => {
+      reportShowArchived = !reportShowArchived;
+      e.target.textContent = reportShowArchived ? 'Hide archived reports' : 'Show archived reports';
+      await loadReports();
+    });
+
+    document.querySelectorAll('#rep-filter-pills .rep-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#rep-filter-pills .rep-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        reportFilterKind = btn.dataset.kind || '';
+        renderReports();
+      });
+    });
+
+    document.querySelector('#rep-back-to-list').addEventListener('click', loadReports);
+    document.querySelector('#rep-save-btn').addEventListener('click', () => saveActiveReport(false));
+    document.querySelector('#rep-rebuild-btn').addEventListener('click', async () => {
+      if (!activeReport) return;
+      if (!confirm('Reconstruir o rascunho a partir dos dados atuais do CRM? A versão atual ficará salva no histórico.')) return;
+      const resp = await fetch(`/api/reports/${activeReport.id}/rebuild`, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrfToken }
+      });
+      if (resp.ok) await openReportInEditor(activeReport.id);
+    });
+    document.querySelector('#rep-export-primary-btn').addEventListener('click', async () => {
+      if (!activeReport) return;
+      const ok = await saveActiveReport(true);
+      if (!ok) return;
+      const ext = activeReport.kind === 'Weekly' ? 'docx' : 'pdf';
+      window.location.href = `/api/reports/${activeReport.id}/${ext}`;
+    });
+
+    document.querySelector('#rep-saved-versions-btn').addEventListener('click', () => {
+      if (!activeReport) return;
+      const list = document.querySelector('#report-versions-list');
+      const empty = document.querySelector('#report-versions-empty');
+      list.replaceChildren();
+      const revs = activeReport.revisions || [];
+      revs.forEach((rev, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rep-company-card';
+        card.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;';
+        const info = document.createElement('div');
+        info.innerHTML = `<strong>Versão ${revs.length - idx}</strong> · <span class="muted">${new Date(rev.savedAt).toLocaleString('pt-BR')} · ${rev.ownerName || 'Equipe'}</span>`;
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'secondary btn-sm';
+        restoreBtn.textContent = 'Restaurar';
+        restoreBtn.addEventListener('click', () => {
+          activeReport.data = parseReportData(activeReport.kind, rev.snapshot);
+          document.querySelector('#report-versions-modal').close();
+          renderReportEditor();
+        });
+        card.append(info, restoreBtn);
+        list.append(card);
+      });
+      empty.hidden = revs.length > 0;
+      document.querySelector('#report-versions-modal').showModal();
+    });
+    document.querySelector('#close-report-versions').addEventListener('click', () => document.querySelector('#report-versions-modal').close());
     document.querySelector('#refresh-scripts').addEventListener('click', loadScripts);
 
     let salesScripts = [];

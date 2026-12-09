@@ -866,7 +866,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         {
             entity.ToTable("relatorios", "comercial", table =>
             {
-                table.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Executive', 'Salesperson', 'Visit')");
+                table.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Tasks', 'Executive', 'Salesperson', 'Visit')");
             });
             entity.HasKey(r => r.Id);
             entity.Property(r => r.Id).HasColumnName("id");

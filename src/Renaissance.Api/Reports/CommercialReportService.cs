@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Data;
 
@@ -8,7 +8,8 @@ namespace Renaissance.Api.Reports;
 public sealed record DraftCommercialReportRequest(
     string? Kind,
     DateOnly? ReportDate = null,
-    DateOnly? PeriodEnd = null);
+    DateOnly? PeriodEnd = null,
+    string? Country = null);
 
 public sealed record SaveCommercialReportRequest(
     string? Kind,
@@ -37,6 +38,7 @@ public sealed record CommercialReportSummaryView(
     DateOnly ReportDate,
     DateOnly? PeriodEnd,
     int RevisionCount,
+    int CompaniesCount,
     DateTimeOffset? ArchivedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
@@ -70,7 +72,8 @@ public sealed class CommercialReportValidationException(string message) : Except
 
 public sealed class CommercialReportService(CrmDbContext db)
 {
-    private static readonly string[] ValidKinds = ["Daily", "Weekly", "Executive", "Salesperson", "Visit"];
+    private static readonly string[] ValidKinds = ["Daily", "Weekly", "Tasks", "Executive", "Salesperson", "Visit"];
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlyList<CommercialReportSummaryView>> ListAsync(
         Guid actorId,
@@ -103,6 +106,7 @@ public sealed class CommercialReportService(CrmDbContext db)
             r.Id, r.OwnerUserId, r.OwnerUser?.Name ?? string.Empty,
             r.Kind, r.Title, r.PreparedBy, r.Department,
             r.ReportDate, r.PeriodEnd, r.Revisions.Count,
+            CountCompaniesInContent(r.Content),
             r.ArchivedAt, r.CreatedAt, r.UpdatedAt)).ToArray();
     }
 
@@ -131,94 +135,322 @@ public sealed class CommercialReportService(CrmDbContext db)
     {
         var kind = NormalizeKind(request.Kind ?? "Daily");
         var reportDate = request.ReportDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var periodEnd = request.PeriodEnd ?? (kind == "Weekly" ? reportDate.AddDays(6) : reportDate);
-        if (periodEnd < reportDate)
+        DateOnly periodStart = reportDate;
+        DateOnly periodEnd = request.PeriodEnd ?? reportDate;
+
+        if (kind == "Weekly" && request.PeriodEnd is null)
+        {
+            var dow = (int)reportDate.DayOfWeek;
+            var offsetToMonday = dow == 0 ? -6 : -(dow - 1);
+            periodStart = reportDate.AddDays(offsetToMonday);
+            periodEnd = periodStart.AddDays(6);
+        }
+
+        if (periodEnd < periodStart)
             throw new CommercialReportValidationException("A data final do período não pode ser anterior à data inicial.");
 
         var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == actorId, cancellationToken);
         var settings = await db.SellerSettings.AsNoTracking().SingleOrDefaultAsync(s => s.UserId == actorId, cancellationToken);
         var preparedBy = settings?.DisplayName ?? user.Name;
-        var department = settings?.Department ?? user.Department;
+        var department = string.IsNullOrWhiteSpace(settings?.Department) ? "Business Development / Sales" : settings.Department!;
 
-        var startUtc = new DateTimeOffset(reportDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        var endUtc = new DateTimeOffset(periodEnd.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        var scopeAll = canViewAll;
 
-        var scopeAll = canViewAll && kind is "Executive" or "Weekly";
+        if (kind == "Visit")
+        {
+            return await BuildVisitDraftAsync(actorId, scopeAll, reportDate, request.Country, preparedBy, department, cancellationToken);
+        }
 
+        if (kind == "Tasks")
+        {
+            return await BuildTasksDraftAsync(actorId, scopeAll, reportDate, preparedBy, department, cancellationToken);
+        }
+
+        if (kind == "Weekly")
+        {
+            return await BuildWeeklyDraftAsync(actorId, scopeAll, periodStart, periodEnd, preparedBy, department, cancellationToken);
+        }
+
+        return await BuildDailyDraftAsync(actorId, scopeAll, kind, reportDate, preparedBy, department, cancellationToken);
+    }
+
+    private async Task<CommercialReportDraftView> BuildDailyDraftAsync(
+        Guid actorId,
+        bool scopeAll,
+        string kind,
+        DateOnly reportDate,
+        string preparedBy,
+        string department,
+        CancellationToken cancellationToken)
+    {
         var interactionsQuery = db.ClientInteractions.AsNoTracking()
             .Include(i => i.Client)
-            .Include(i => i.User)
-            .Where(i => i.ContactDate >= reportDate && i.ContactDate <= periodEnd);
+            .Where(i => i.ContactDate == reportDate);
         if (!scopeAll)
             interactionsQuery = interactionsQuery.Where(i => i.UserId == actorId);
+
+        var interactions = await interactionsQuery
+            .OrderBy(i => i.Client != null ? i.Client.Country : string.Empty)
+            .ThenBy(i => i.Client != null ? i.Client.CompanyName : string.Empty)
+            .ThenBy(i => i.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        var sections = interactions
+            .Where(i => i.Client is not null)
+            .GroupBy(i => string.IsNullOrWhiteSpace(i.Client!.Country) ? "Other" : i.Client!.Country!.Trim())
+            .OrderBy(g => g.Key)
+            .Select(countryGroup => new
+            {
+                country = countryGroup.Key,
+                entries = countryGroup
+                    .GroupBy(i => i.Client!.CompanyName)
+                    .OrderBy(cg => cg.Key)
+                    .Select(cg => new
+                    {
+                        company = cg.Key,
+                        label = "Contacted",
+                        labelText = string.Empty,
+                        body = string.Join("\n\n", cg.Select(x => x.Notes))
+                    }).ToArray()
+            }).ToArray();
+
+        var upcomingQuery = db.Clients.AsNoTracking()
+            .Where(c => c.ArchivedAt == null && c.NextContactDate != null &&
+                        c.NextContactDate >= reportDate && c.NextContactDate <= reportDate.AddDays(7));
+        if (!scopeAll)
+            upcomingQuery = upcomingQuery.Where(c => c.ResponsibleUserId == actorId);
+        var upcoming = await upcomingQuery
+            .OrderBy(c => c.NextContactDate).ThenBy(c => c.Priority).ThenBy(c => c.CompanyName)
+            .Take(20)
+            .ToListAsync(cancellationToken);
+
+        var scheduledLines = upcoming.Select(c =>
+            $"{c.NextContactDate!.Value.ToString("MM/dd/yy", CultureInfo.InvariantCulture)} - {c.CompanyName.ToUpperInvariant()}: {c.NextAction ?? "Follow-up comercial"}");
+
+        var generalLines = interactions.Count > 0
+            ? interactions.Select(i => $"{i.ContactDate.ToString("MM/dd/yy", CultureInfo.InvariantCulture)} - {(i.Client?.CompanyName ?? "CLIENT").ToUpperInvariant()}: {i.Notes}")
+            : scheduledLines.Take(3);
+
+        var payload = new
+        {
+            sections,
+            generalActivities = string.Join("\n", generalLines),
+            scheduledMeetings = string.Join("\n", scheduledLines),
+            improvementPoints = string.Empty,
+            assistanceNeeded = string.Empty
+        };
+
+        var ordinal = OrdinalDay(reportDate.Day);
+        var monthUpper = reportDate.ToString("MMMM", CultureInfo.InvariantCulture).ToUpperInvariant();
+        var title = kind == "Daily"
+            ? $"{ordinal} {monthUpper} REPORT"
+            : $"{kind} Report — {reportDate:yyyy-MM-dd}";
+
+        return new CommercialReportDraftView(
+            kind, title, reportDate, null, preparedBy, department,
+            JsonSerializer.Serialize(payload, JsonOpts));
+    }
+
+    private async Task<CommercialReportDraftView> BuildTasksDraftAsync(
+        Guid actorId,
+        bool scopeAll,
+        DateOnly reportDate,
+        string preparedBy,
+        string department,
+        CancellationToken cancellationToken)
+    {
+        var clientsQuery = db.Clients.AsNoTracking()
+            .Where(c => c.ArchivedAt == null && c.NextContactDate != null && c.NextContactDate <= reportDate);
+        if (!scopeAll)
+            clientsQuery = clientsQuery.Where(c => c.ResponsibleUserId == actorId);
+
+        var dueClients = await clientsQuery
+            .OrderBy(c => c.NextContactDate).ThenBy(c => c.Priority).ThenBy(c => c.CompanyName)
+            .ToListAsync(cancellationToken);
+
+        var tasks = dueClients.Select(c => new
+        {
+            company = c.CompanyName,
+            country = c.Country ?? string.Empty,
+            due = c.NextContactDate!.Value.ToString("MM/dd", CultureInfo.InvariantCulture),
+            action = c.NextAction ?? "Follow-up comercial"
+        }).ToArray();
+
+        var activitiesAndMeetings = string.Join("\n\n", dueClients
+            .Where(c => !string.IsNullOrWhiteSpace(c.NextAction))
+            .Take(10)
+            .Select(c => $"{c.NextContactDate!.Value.ToString("MM/dd/yy", CultureInfo.InvariantCulture)} - {c.CompanyName.ToUpperInvariant()}: {c.NextAction}"));
+
+        var payload = new
+        {
+            tasksDate = reportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            tasks,
+            activitiesAndMeetings,
+            agenda = string.Empty,
+            sections = Array.Empty<object>()
+        };
+
+        var title = $"Daily Task Report ({reportDate.ToString("MM/dd/yy", CultureInfo.InvariantCulture)})";
+        return new CommercialReportDraftView(
+            "Tasks", title, reportDate, null, preparedBy, department,
+            JsonSerializer.Serialize(payload, JsonOpts));
+    }
+
+    private async Task<CommercialReportDraftView> BuildWeeklyDraftAsync(
+        Guid actorId,
+        bool scopeAll,
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        string preparedBy,
+        string department,
+        CancellationToken cancellationToken)
+    {
+        var interactionsQuery = db.ClientInteractions.AsNoTracking()
+            .Include(i => i.Client)
+            .Where(i => i.ContactDate >= periodStart && i.ContactDate <= periodEnd);
+        if (!scopeAll)
+            interactionsQuery = interactionsQuery.Where(i => i.UserId == actorId);
+
         var interactions = await interactionsQuery
             .OrderBy(i => i.ContactDate).ThenBy(i => i.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        var ordersQuery = db.SalesOrders.AsNoTracking()
-            .Include(o => o.Client)
-            .Where(o => o.CreatedAt >= startUtc && o.CreatedAt < endUtc);
-        if (!scopeAll)
-            ordersQuery = ordersQuery.Where(o => o.ResponsibleUserId == actorId);
-        var orders = await ordersQuery.OrderBy(o => o.CreatedAt).ToListAsync(cancellationToken);
+        var sections = interactions
+            .Where(i => i.Client is not null)
+            .GroupBy(i => string.IsNullOrWhiteSpace(i.Client!.Country) ? "Other" : i.Client!.Country!.Trim())
+            .OrderBy(g => g.Key)
+            .Select(countryGroup => new
+            {
+                country = countryGroup.Key,
+                entries = countryGroup
+                    .GroupBy(i => i.ClientId)
+                    .OrderBy(cg => cg.First().Client!.CompanyName)
+                    .Select(cg =>
+                    {
+                        var c = cg.First().Client!;
+                        var itemLines = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(c.OfferedProducts))
+                        {
+                            itemLines.Add(c.OfferedProducts.Trim());
+                            itemLines.Add(string.Empty);
+                        }
+                        itemLines.Add($"Telephone: {c.ContactPhone}");
+                        itemLines.Add($"Email: {(string.IsNullOrWhiteSpace(c.ContactEmail) ? "—" : c.ContactEmail)}");
+                        if (!string.IsNullOrWhiteSpace(c.ProductsWorked))
+                        {
+                            itemLines.Add(string.Empty);
+                            itemLines.Add("Products they already have");
+                            foreach (var pl in c.ProductsWorked.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                var trimmed = pl.Trim();
+                                itemLines.Add(trimmed.StartsWith('-') ? trimmed : $"- {trimmed}");
+                            }
+                        }
 
-        var followUpsQuery = db.Clients.AsNoTracking()
-            .Where(c => c.ArchivedAt == null && c.NextContactDate != null && c.NextContactDate >= reportDate && c.NextContactDate <= periodEnd.AddDays(7));
+                        var situation = string.Join("\n\n", cg.Select(x =>
+                            $"{x.ContactDate.ToString("MM/dd", CultureInfo.InvariantCulture)} - {x.Notes}"));
+
+                        var plan = c.NextContactDate.HasValue
+                            ? $"{c.NextContactDate.Value.ToString("MM/dd", CultureInfo.InvariantCulture)} - {c.NextAction ?? "Follow up"}"
+                            : (c.NextAction ?? string.Empty);
+
+                        var etcLines = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(c.Website)) etcLines.Add(c.Website.Trim());
+                        if (!string.IsNullOrWhiteSpace(c.Instagram))
+                        {
+                            var ig = c.Instagram.Trim();
+                            etcLines.Add(ig);
+                        }
+                        if (c.InstagramFollowers > 0)
+                        {
+                            etcLines.Add(FormatFollowers(c.InstagramFollowers));
+                        }
+
+                        return new
+                        {
+                            company = c.CompanyName,
+                            category = c.SupplierType?.ToString() ?? string.Empty,
+                            item = string.Join("\n", itemLines),
+                            situation,
+                            plan,
+                            etc = string.Join("\n", etcLines)
+                        };
+                    }).ToArray()
+            }).ToArray();
+
+        var payload = new { sections };
+        var startLabel = periodStart.ToString("MMM d", CultureInfo.InvariantCulture);
+        var endLabel = periodStart.Month == periodEnd.Month
+            ? periodEnd.ToString("d, yyyy", CultureInfo.InvariantCulture)
+            : periodEnd.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        var title = $"Weekly Report ({startLabel}–{endLabel})";
+
+        return new CommercialReportDraftView(
+            "Weekly", title, periodStart, periodEnd, preparedBy, department,
+            JsonSerializer.Serialize(payload, JsonOpts));
+    }
+
+    private async Task<CommercialReportDraftView> BuildVisitDraftAsync(
+        Guid actorId,
+        bool scopeAll,
+        DateOnly reportDate,
+        string? country,
+        string preparedBy,
+        string department,
+        CancellationToken cancellationToken)
+    {
+        var targetCountry = country?.Trim();
+        if (string.IsNullOrWhiteSpace(targetCountry))
+            throw new CommercialReportValidationException("Selecione um país para gerar o relatório de visita.");
+
+        var clientsQuery = db.Clients.AsNoTracking()
+            .Where(c => c.ArchivedAt == null && c.Country != null && c.Country.ToLower() == targetCountry.ToLower());
         if (!scopeAll)
-            followUpsQuery = followUpsQuery.Where(c => c.ResponsibleUserId == actorId);
-        var followUps = await followUpsQuery
-            .OrderBy(c => c.NextContactDate).ThenBy(c => c.Priority)
-            .Take(25)
+            clientsQuery = clientsQuery.Where(c => c.ResponsibleUserId == actorId);
+
+        var clients = await clientsQuery
+            .OrderBy(c => c.Priority).ThenBy(c => c.CompanyName)
             .ToListAsync(cancellationToken);
 
-        var sb = new StringBuilder();
-        sb.AppendLine($"# Resumo ({kind})");
-        sb.AppendLine($"- Período: {reportDate:yyyy-MM-dd}" + (periodEnd != reportDate ? $" a {periodEnd:yyyy-MM-dd}" : string.Empty));
-        sb.AppendLine($"- Contatos registrados: {interactions.Count}");
-        sb.AppendLine($"- Pedidos gerados: {orders.Count} (Total USD {orders.Sum(o => o.Total).ToString("N2", CultureInfo.InvariantCulture)})");
-        sb.AppendLine($"- Próximos follow-ups/reuniões: {followUps.Count}");
-        sb.AppendLine();
+        var clientIds = clients.Select(c => c.Id).ToArray();
+        var latestInteractions = await db.ClientInteractions.AsNoTracking()
+            .Where(i => clientIds.Contains(i.ClientId))
+            .OrderByDescending(i => i.ContactDate).ThenByDescending(i => i.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var lastByClient = latestInteractions
+            .GroupBy(i => i.ClientId)
+            .ToDictionary(g => g.Key, g => g.First());
 
-        sb.AppendLine("# Contatos e Notas do Período");
-        if (interactions.Count == 0)
+        var rows = clients.Select(c =>
         {
-            sb.AppendLine("- Nenhum contato registrado neste período.");
-        }
-        else
-        {
-            foreach (var item in interactions)
+            lastByClient.TryGetValue(c.Id, out var last);
+            return new
             {
-                var company = item.Client?.CompanyName ?? "Cliente";
-                sb.AppendLine($"- [{item.ContactDate:yyyy-MM-dd} · {item.Channel}] {company}: {item.Notes}");
-            }
-        }
-        sb.AppendLine();
+                customerId = c.Id,
+                company = c.CompanyName,
+                country = c.Country ?? targetCountry,
+                category = c.SupplierType?.ToString() ?? string.Empty,
+                phone = c.ContactPhone,
+                instagram = c.Instagram ?? string.Empty,
+                followers = c.InstagramFollowers > 0 ? FormatFollowers(c.InstagramFollowers) : string.Empty,
+                theirProducts = c.ProductsWorked ?? string.Empty,
+                offeredProducts = c.OfferedProducts ?? string.Empty,
+                lastContact = last is null ? string.Empty : $"{last.ContactDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} — {last.Notes}",
+                observations = c.Notes ?? string.Empty
+            };
+        }).ToArray();
 
-        sb.AppendLine("# Agenda e Próximas Ações");
-        if (followUps.Count == 0)
+        var payload = new
         {
-            sb.AppendLine("- Nenhum follow-up agendado para os próximos 7 dias.");
-        }
-        else
-        {
-            foreach (var fu in followUps)
-            {
-                sb.AppendLine($"- [{fu.NextContactDate:yyyy-MM-dd} · P{fu.Priority}] {fu.CompanyName}: {fu.NextAction ?? "Retorno comercial"}");
-            }
-        }
+            country = targetCountry,
+            rows,
+            sections = Array.Empty<object>()
+        };
 
-        if (orders.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine("# Pedidos Confirmados no Período");
-            foreach (var order in orders)
-            {
-                sb.AppendLine($"- {order.OrderNumber} · {order.Client?.CompanyName ?? "Cliente"} · USD {order.Total.ToString("N2", CultureInfo.InvariantCulture)}");
-            }
-        }
-
-        var title = $"{kind} Report — {reportDate:yyyy-MM-dd}" + (periodEnd != reportDate ? $" a {periodEnd:yyyy-MM-dd}" : string.Empty);
-        return new CommercialReportDraftView(kind, title, reportDate, periodEnd == reportDate ? null : periodEnd, preparedBy, department, sb.ToString().TrimEnd());
+        var title = $"{targetCountry} Visit — Meeting Shortlist";
+        return new CommercialReportDraftView(
+            "Visit", title, reportDate, null, preparedBy, department,
+            JsonSerializer.Serialize(payload, JsonOpts));
     }
 
     public async Task<CommercialReportDetailView> CreateAsync(
@@ -236,7 +468,7 @@ public sealed class CommercialReportService(CrmDbContext db)
             Kind = validated.Kind,
             Title = validated.Title,
             PreparedBy = validated.PreparedBy ?? user.Name,
-            Department = validated.Department ?? user.Department,
+            Department = validated.Department ?? "Business Development / Sales",
             ReportDate = validated.ReportDate,
             PeriodEnd = validated.PeriodEnd,
             Content = validated.Content,
@@ -302,10 +534,22 @@ public sealed class CommercialReportService(CrmDbContext db)
         if (!canViewAll && report.OwnerUserId != actorId)
             throw new UnauthorizedAccessException("Você só pode reconstruir relatórios da sua própria autoria.");
 
+        string? visitCountry = null;
+        if (report.Kind == "Visit")
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(report.Content);
+                if (doc.RootElement.TryGetProperty("country", out var cEl))
+                    visitCountry = cEl.GetString();
+            }
+            catch { }
+        }
+
         var draft = await BuildDraftAsync(
             actorId,
             canViewAll,
-            new DraftCommercialReportRequest(report.Kind, report.ReportDate, report.PeriodEnd),
+            new DraftCommercialReportRequest(report.Kind, report.ReportDate, report.PeriodEnd, visitCountry),
             cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
@@ -366,7 +610,7 @@ public sealed class CommercialReportService(CrmDbContext db)
     {
         var match = ValidKinds.FirstOrDefault(k => string.Equals(k, kind.Trim(), StringComparison.OrdinalIgnoreCase));
         if (match is null)
-            throw new CommercialReportValidationException("Tipo de relatório inválido. Use Daily, Weekly, Executive, Salesperson ou Visit.");
+            throw new CommercialReportValidationException("Tipo de relatório inválido. Use Daily, Weekly, Tasks, Executive, Salesperson ou Visit.");
         return match;
     }
 
@@ -379,7 +623,7 @@ public sealed class CommercialReportService(CrmDbContext db)
             throw new CommercialReportValidationException("Informe um título com até 200 caracteres.");
 
         var content = request.Content?.Trim();
-        if (string.IsNullOrWhiteSpace(content) || content.Length > 100_000)
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 500_000)
             throw new CommercialReportValidationException("Informe o conteúdo do relatório.");
 
         var reportDate = request.ReportDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -390,6 +634,44 @@ public sealed class CommercialReportService(CrmDbContext db)
         var department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim();
         return (kind, title, reportDate, request.PeriodEnd, content, preparedBy, department);
     }
+
+    private static int CountCompaniesInContent(string content)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(content);
+            var root = doc.RootElement;
+            var count = 0;
+            if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var sec in secs.EnumerateArray())
+                {
+                    if (sec.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
+                        count += entries.GetArrayLength();
+                }
+            }
+            if (root.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
+                count += rows.GetArrayLength();
+            if (root.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array)
+                count += tasks.GetArrayLength();
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static string OrdinalDay(int day) => day switch
+    {
+        1 or 21 or 31 => $"{day}ST",
+        2 or 22 => $"{day}ND",
+        3 or 23 => $"{day}RD",
+        _ => $"{day}TH"
+    };
+
+    private static string FormatFollowers(long count) =>
+        count >= 1000 ? $"{(count / 1000.0).ToString("0.#", CultureInfo.InvariantCulture)}k followers" : $"{count} followers";
 
     private static CommercialReportDetailView ToDetail(CommercialReport report) => new(
         report.Id,

@@ -106,6 +106,36 @@ public sealed class CommercialReportApiTests
         var docxBytes = await docxResp.Content.ReadAsByteArrayAsync();
         Assert.Equal((byte)'P', docxBytes[0]);
         Assert.Equal((byte)'K', docxBytes[1]);
+
+        // Gerar Weekly Report estruturado + Tasks Report + Visit Report
+        using var weeklyDraft = await sellerClient.PostAsJsonAsync("/api/reports/draft", new { kind = "Weekly", reportDate = today });
+        Assert.Equal(HttpStatusCode.OK, weeklyDraft.StatusCode);
+        var wDraftJson = await weeklyDraft.Content.ReadFromJsonAsync<JsonElement>();
+        using var createWeekly = await sellerClient.PostAsJsonAsync("/api/reports", new
+        {
+            kind = "Weekly",
+            title = wDraftJson.GetProperty("title").GetString(),
+            reportDate = wDraftJson.GetProperty("reportDate").GetString(),
+            periodEnd = wDraftJson.GetProperty("periodEnd").GetString(),
+            content = wDraftJson.GetProperty("content").GetString()
+        });
+        Assert.Equal(HttpStatusCode.Created, createWeekly.StatusCode);
+        var weeklyId = (await createWeekly.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using var weeklyDocx = await sellerClient.GetAsync($"/api/reports/{weeklyId}/docx");
+        Assert.Equal(HttpStatusCode.OK, weeklyDocx.StatusCode);
+
+        using var tasksDraft = await sellerClient.PostAsJsonAsync("/api/reports/draft", new { kind = "Tasks", reportDate = today.AddDays(1) });
+        Assert.Equal(HttpStatusCode.OK, tasksDraft.StatusCode);
+        var tDraftJson = await tasksDraft.Content.ReadFromJsonAsync<JsonElement>();
+        using var createTasks = await sellerClient.PostAsJsonAsync("/api/reports", new
+        {
+            kind = "Tasks",
+            title = tDraftJson.GetProperty("title").GetString(),
+            reportDate = tDraftJson.GetProperty("reportDate").GetString(),
+            content = tDraftJson.GetProperty("content").GetString()
+        });
+        Assert.Equal(HttpStatusCode.Created, createTasks.StatusCode);
     }
 
     private static async Task LoginAsync(HttpClient client, string email)

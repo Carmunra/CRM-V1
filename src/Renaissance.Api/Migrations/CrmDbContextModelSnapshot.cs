@@ -2084,7 +2084,7 @@ namespace Renaissance.Api.Migrations
 
                     b.ToTable("relatorios", "comercial", t =>
                         {
-                            t.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Executive', 'Salesperson', 'Visit')");
+                            t.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Tasks', 'Executive', 'Salesperson', 'Visit')");
                         });
                 });
 
