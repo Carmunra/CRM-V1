@@ -1151,8 +1151,9 @@
                 <thead>
                   <tr>
                     <th>Produto</th>
-                    <th>Preço de referência (USD)</th>
-                    <th>Preço mínimo (USD)</th>
+                    <th>Categoria</th>
+                    <th>1ª / 2ª / Especial (USD)</th>
+                    <th>Ref. / Mínimo (USD)</th>
                     <th id="catalog-actions-head" hidden></th>
                   </tr>
                 </thead>
@@ -1692,6 +1693,8 @@
                   <select name="status">
                     <option value="Lead">Lead (Prospecção ativa)</option>
                     <option value="Customer">Cliente (Convertido)</option>
+                    <option value="Paused">Pausado</option>
+                    <option value="Inactive">Inativo</option>
                   </select>
                 </label>
               </div>
@@ -1704,9 +1707,21 @@
                 <p class="form-box-title">Follow-up &amp; produtos — opcional</p>
                 <div class="grid-two">
                   <label>Data do próximo contato<input name="nextContactDate" type="date"></label>
+                  <label>Tier da conta
+                    <select name="accountTier">
+                      <option value="">Não definido</option>
+                      <option value="Key">Key (Conta-chave)</option>
+                      <option value="Medium">Medium (Médio)</option>
+                      <option value="Unknown">Unknown (Em qualificação)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="grid-two">
                   <label>Produtos que trabalham<input name="productsWorked" maxlength="1000" placeholder="Ex.: PDRN, BOTOX, BOTULAX, CELOSOME"></label>
+                  <label>Produtos ofertados<input name="offeredProducts" maxlength="1000" placeholder="Ex.: Botulax 100U, Rentox 200U"></label>
                 </div>
                 <label>Próxima ação<input name="nextAction" maxlength="500" placeholder="Ex.: Enviar tabela atualizada e confirmar volume inicial"></label>
+                <label>Observações comerciais<textarea name="notes" rows="2" maxlength="4000" placeholder="Notas sobre perfil, negociação ou preferências de envio"></textarea></label>
                 <label id="add-to-kanban-row" class="checkbox-row">
                   <input type="checkbox" name="addToKanban" checked>
                   <span>Adicionar automaticamente ao Kanban (Prospecção)</span>
@@ -1799,11 +1814,30 @@
           </div>
           <div class="modal-body">
             <form id="catalog-form" class="modal-form">
-              <label>Nome do produto<input name="name" required maxlength="200" placeholder="Ex.: AURORA PN PRO 2ml"></label>
+              <div class="grid-two">
+                <label>Nome do produto<input name="name" required maxlength="240" placeholder="Ex.: Botulax"></label>
+                <label>Apresentação<input name="presentation" maxlength="100" placeholder="Ex.: 100U, 200U, 60cc"></label>
+              </div>
+              <div class="grid-two">
+                <label>Categoria<input name="category" maxlength="100" placeholder="Ex.: Toxins, Fillers, Boosters, Exosomes"></label>
+                <label>Unidades / caixa · Rótulo
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <input name="unitsPerBox" type="number" min="1" step="1" placeholder="Ex.: 50">
+                    <input name="unitLabel" maxlength="40" placeholder="Ex.: vial, box">
+                  </div>
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+                <label>1ª Oferta (USD)<input name="firstOffer" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
+                <label>2ª Oferta (USD)<input name="secondOffer" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
+                <label>Oferta Especial (USD)<input name="specialOffer" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
+              </div>
               <div class="grid-two">
                 <label>Preço de referência (USD)<input name="referencePrice" type="number" min="0.01" step="0.01" required></label>
                 <label>Preço mínimo (USD)<input name="minimumPrice" type="number" min="0.01" step="0.01" required></label>
               </div>
+              <label>Observação de tabela<input name="note" maxlength="500" placeholder="Ex.: Special price from at least 100 vials"></label>
+              <label>Descrição<textarea name="description" rows="2" maxlength="1000" placeholder="Detalhes comerciais do produto"></textarea></label>
               <p id="catalog-form-notice" class="notice" role="status" aria-live="polite"></p>
               <div class="form-actions">
                 <button id="cancel-catalog-edit" class="secondary" type="button">Cancelar</button>
@@ -4259,13 +4293,26 @@
         const name = document.createElement('td');
         const strong = document.createElement('span');
         strong.className = 'cell-title';
-        strong.textContent = product.name;
+        strong.textContent = product.presentation ? `${product.name} · ${product.presentation}` : product.name;
         name.append(strong);
-        const reference = document.createElement('td');
-        reference.textContent = proposalMoney.format(product.referencePrice);
-        const minimum = document.createElement('td');
-        minimum.textContent = proposalMoney.format(product.minimumPrice);
-        row.append(name, reference, minimum);
+        if (product.note) {
+          const noteSub = document.createElement('span');
+          noteSub.className = 'cell-sub';
+          noteSub.textContent = product.note;
+          name.append(noteSub);
+        }
+        const category = document.createElement('td');
+        category.textContent = product.category || '—';
+        const tiers = document.createElement('td');
+        const tierParts = [
+          product.firstOffer ? `1ª ${proposalMoney.format(product.firstOffer)}` : null,
+          product.secondOffer ? `2ª ${proposalMoney.format(product.secondOffer)}` : null,
+          product.specialOffer ? `Esp. ${proposalMoney.format(product.specialOffer)}` : null
+        ].filter(Boolean);
+        tiers.textContent = tierParts.length ? tierParts.join(' · ') : '—';
+        const refMin = document.createElement('td');
+        refMin.textContent = `${proposalMoney.format(product.referencePrice)} / ${proposalMoney.format(product.minimumPrice)}`;
+        row.append(name, category, tiers, refMin);
         if (manager) {
           const actions = document.createElement('td');
           const edit = document.createElement('button');
@@ -4286,8 +4333,17 @@
       document.querySelector('#catalog-form-title').textContent = 'Editar produto';
       document.querySelector('#save-catalog-product').textContent = 'Salvar alterações';
       catalogForm.elements.namedItem('name').value = product.name;
+      catalogForm.elements.namedItem('presentation').value = product.presentation ?? '';
+      catalogForm.elements.namedItem('category').value = product.category ?? '';
+      catalogForm.elements.namedItem('unitsPerBox').value = product.unitsPerBox ?? '';
+      catalogForm.elements.namedItem('unitLabel').value = product.unitLabel ?? '';
+      catalogForm.elements.namedItem('firstOffer').value = product.firstOffer ?? '';
+      catalogForm.elements.namedItem('secondOffer').value = product.secondOffer ?? '';
+      catalogForm.elements.namedItem('specialOffer').value = product.specialOffer ?? '';
       catalogForm.elements.namedItem('referencePrice').value = product.referencePrice;
       catalogForm.elements.namedItem('minimumPrice').value = product.minimumPrice;
+      catalogForm.elements.namedItem('note').value = product.note ?? '';
+      catalogForm.elements.namedItem('description').value = product.description ?? '';
       catalogFormNotice.textContent = '';
       catalogModal.showModal();
     }
@@ -4966,7 +5022,7 @@
       const payload = Object.fromEntries(data.entries());
       delete payload.addToKanban;
       payload.instagramFollowers = payload.instagramFollowers === '' ? 0 : Number(payload.instagramFollowers);
-      for (const optionalKey of ['country', 'contactName', 'contactEmail', 'supplierType', 'website', 'instagram', 'taxId', 'billingAddress', 'shippingAddress', 'productsWorked', 'nextAction', 'nextContactDate']) {
+      for (const optionalKey of ['country', 'contactName', 'contactEmail', 'supplierType', 'accountTier', 'website', 'instagram', 'taxId', 'billingAddress', 'shippingAddress', 'productsWorked', 'offeredProducts', 'notes', 'nextAction', 'nextContactDate']) {
         if (typeof payload[optionalKey] === 'string' && !payload[optionalKey].trim()) {
           payload[optionalKey] = null;
         }
@@ -5191,10 +5247,27 @@
       const button = document.querySelector('#save-catalog-product');
       button.disabled = true;
       const data = new FormData(catalogForm);
+      const parseOptionalNum = key => {
+        const raw = String(data.get(key) ?? '').trim();
+        return raw ? Number(raw) : null;
+      };
+      const parseOptionalStr = key => {
+        const raw = String(data.get(key) ?? '').trim();
+        return raw || null;
+      };
       const payload = {
         name: String(data.get('name') ?? ''),
+        presentation: parseOptionalStr('presentation'),
+        category: parseOptionalStr('category'),
+        unitsPerBox: parseOptionalNum('unitsPerBox'),
+        unitLabel: parseOptionalStr('unitLabel'),
+        firstOffer: parseOptionalNum('firstOffer'),
+        secondOffer: parseOptionalNum('secondOffer'),
+        specialOffer: parseOptionalNum('specialOffer'),
         referencePrice: Number(data.get('referencePrice')),
-        minimumPrice: Number(data.get('minimumPrice'))
+        minimumPrice: Number(data.get('minimumPrice')),
+        note: parseOptionalStr('note'),
+        description: parseOptionalStr('description')
       };
       const wasEditing = Boolean(editingCatalogId);
       try {

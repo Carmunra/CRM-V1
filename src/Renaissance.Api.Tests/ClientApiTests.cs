@@ -285,6 +285,56 @@ public sealed class ClientApiTests
     }
 
     [Fact]
+    public async Task Clients_support_account_tier_offered_products_notes_lifecycle_and_archiving()
+    {
+        await using var factory = new ClientApiFactory();
+        var seller = await factory.AddUserAsync(UserDepartments.Sales, UserProfiles.Commercial);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var session = await LoginAsync(client, seller.Email, "Correct-password-2026");
+
+        var payload = ValidPayload(seller.Id);
+        payload["accountTier"] = "Key";
+        payload["offeredProducts"] = "Botulax 100U, Rentox 200U";
+        payload["notes"] = "Distribuidor prioritario LATAM";
+
+        using var create = AuthorizedRequest(HttpMethod.Post, "/api/clients", session, payload);
+        var createdResponse = await client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var createdJson = await createdResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var clientId = createdJson.GetProperty("id").GetGuid();
+        Assert.Equal("Key", createdJson.GetProperty("accountTier").GetString());
+        Assert.Equal("Botulax 100U, Rentox 200U", createdJson.GetProperty("offeredProducts").GetString());
+        Assert.Equal("Distribuidor prioritario LATAM", createdJson.GetProperty("notes").GetString());
+
+        // Atualizar status para Paused
+        payload["status"] = "Paused";
+        using var pauseReq = AuthorizedRequest(HttpMethod.Put, $"/api/clients/{clientId}", session, payload);
+        var pauseResp = await client.SendAsync(pauseReq);
+        Assert.Equal(HttpStatusCode.OK, pauseResp.StatusCode);
+        Assert.Equal("Paused", (await pauseResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+
+        // Arquivar: some da listagem padrao, aparece com includeArchived=true
+        using var archiveReq = AuthorizedRequest(HttpMethod.Post, $"/api/clients/{clientId}/archive", session);
+        var archiveResp = await client.SendAsync(archiveReq);
+        Assert.Equal(HttpStatusCode.OK, archiveResp.StatusCode);
+        Assert.True((await archiveResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("archivedAt").ValueKind != JsonValueKind.Null);
+
+        using var listDefault = AuthorizedRequest(HttpMethod.Get, "/api/clients", session);
+        var defaultItems = await (await client.SendAsync(listDefault)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, defaultItems.GetArrayLength());
+
+        using var listAll = AuthorizedRequest(HttpMethod.Get, "/api/clients?includeArchived=true", session);
+        var allItems = await (await client.SendAsync(listAll)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, allItems.GetArrayLength());
+
+        // Restaurar
+        using var restoreReq = AuthorizedRequest(HttpMethod.Post, $"/api/clients/{clientId}/restore", session);
+        var restoreResp = await client.SendAsync(restoreReq);
+        Assert.Equal(HttpStatusCode.OK, restoreResp.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await restoreResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("archivedAt").ValueKind);
+    }
+
+    [Fact]
     public async Task Sales_user_can_create_opportunity_and_read_it_after_requery()
     {
         await using var factory = new ClientApiFactory();

@@ -59,6 +59,16 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descricao");
+
+                    b.Property<decimal?>("FirstOffer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("primeira_oferta");
+
                     b.Property<string>("InternationalDescription")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)")
@@ -91,15 +101,46 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("peso_liquido_unit_g");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("observacao");
+
+                    b.Property<string>("Presentation")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("apresentacao");
+
                     b.Property<decimal>("ReferencePrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("preco_referencia");
 
+                    b.Property<decimal?>("SecondOffer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("segunda_oferta");
+
                     b.Property<string>("Sku")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("sku");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ordem_exibicao");
+
+                    b.Property<decimal?>("SpecialOffer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("oferta_especial");
+
+                    b.Property<string>("UnitLabel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("unidade_rotulo");
 
                     b.Property<int?>("UnitsPerBox")
                         .HasColumnType("integer")
@@ -128,6 +169,8 @@ namespace Renaissance.Api.Migrations
 
                             t.HasCheckConstraint("ck_catalogo_produtos_caixa_peso", "caixa_peso_bruto_kg IS NULL OR caixa_peso_bruto_kg > 0");
 
+                            t.HasCheckConstraint("ck_catalogo_produtos_oferta_especial", "oferta_especial IS NULL OR oferta_especial > 0");
+
                             t.HasCheckConstraint("ck_catalogo_produtos_peso_liquido", "peso_liquido_unit_g IS NULL OR peso_liquido_unit_g > 0");
 
                             t.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
@@ -135,6 +178,10 @@ namespace Renaissance.Api.Migrations
                             t.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
 
                             t.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_primeira_oferta", "primeira_oferta IS NULL OR primeira_oferta > 0");
+
+                            t.HasCheckConstraint("ck_catalogo_produtos_segunda_oferta", "segunda_oferta IS NULL OR segunda_oferta > 0");
 
                             t.HasCheckConstraint("ck_catalogo_produtos_unidades_caixa", "unidades_por_caixa IS NULL OR unidades_por_caixa > 0");
                         });
@@ -195,6 +242,15 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AccountTier")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("nivel_conta");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arquivado_em");
+
                     b.Property<string>("BillingAddress")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -253,6 +309,16 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("date")
                         .HasColumnName("data_proximo_contato");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("observacoes");
+
+                    b.Property<string>("OfferedProducts")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("produtos_ofertados");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -304,6 +370,8 @@ namespace Renaissance.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ArchivedAt");
+
                     b.HasIndex("CompanyName");
 
                     b.HasIndex("ResponsibleUserId");
@@ -312,11 +380,13 @@ namespace Renaissance.Api.Migrations
 
                     b.ToTable("clientes", "comercial", t =>
                         {
+                            t.HasCheckConstraint("ck_clientes_nivel_conta", "nivel_conta IS NULL OR nivel_conta IN ('Key', 'Medium', 'Unknown')");
+
                             t.HasCheckConstraint("ck_clientes_prioridade", "prioridade IN ('A', 'B', 'C', 'D', 'E')");
 
                             t.HasCheckConstraint("ck_clientes_seguidores_instagram_nonnegative", "seguidores_instagram >= 0");
 
-                            t.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
+                            t.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer', 'Paused', 'Inactive')");
 
                             t.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IS NULL OR tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
                         });

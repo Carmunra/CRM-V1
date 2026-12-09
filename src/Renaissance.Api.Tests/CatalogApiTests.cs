@@ -153,6 +153,58 @@ public sealed class CatalogApiTests
         Assert.Equal(22.00m, products[masterProductId].GetProperty("minimumPrice").GetDecimal());
     }
 
+    [Fact]
+    public async Task Catalog_supports_three_offer_pricing_tiers_presentation_and_validates_order()
+    {
+        await using var factory = new CatalogApiFactory();
+        var manager = await factory.AddUserAsync("tiers.manager@example.test", UserDepartments.Sales, UserProfiles.CommercialManager);
+        using var managerClient = factory.CreateClient();
+        await LoginAsync(managerClient, manager.Email);
+
+        // Ordem invalida das faixas deve retornar 400
+        using var invalidTiers = await managerClient.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Botulax",
+            presentation = "100U",
+            referencePrice = 30m,
+            minimumPrice = 26m,
+            firstOffer = 28m,
+            secondOffer = 30m,
+            specialOffer = 26m
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidTiers.StatusCode);
+
+        // Criacao usando apenas as 3 faixas (auto-preenche referencePrice e minimumPrice)
+        using var created = await managerClient.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Botulax",
+            presentation = "100U",
+            category = "Toxins",
+            referencePrice = 0m,
+            minimumPrice = 0m,
+            firstOffer = 30.00m,
+            secondOffer = 28.00m,
+            specialOffer = 26.00m,
+            unitsPerBox = 50,
+            unitLabel = "vial",
+            note = "Special price from at least 100 vials",
+            description = "Botulinum toxin type A",
+            sortOrder = 1
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var product = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("100U", product.GetProperty("presentation").GetString());
+        Assert.Equal("Toxins", product.GetProperty("category").GetString());
+        Assert.Equal(30.00m, product.GetProperty("referencePrice").GetDecimal());
+        Assert.Equal(26.00m, product.GetProperty("minimumPrice").GetDecimal());
+        Assert.Equal(30.00m, product.GetProperty("firstOffer").GetDecimal());
+        Assert.Equal(28.00m, product.GetProperty("secondOffer").GetDecimal());
+        Assert.Equal(26.00m, product.GetProperty("specialOffer").GetDecimal());
+        Assert.Equal(50, product.GetProperty("unitsPerBox").GetInt32());
+        Assert.Equal("vial", product.GetProperty("unitLabel").GetString());
+        Assert.Equal("Special price from at least 100 vials", product.GetProperty("note").GetString());
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await GetCsrfAsync(client, "/api/auth/login-csrf"));

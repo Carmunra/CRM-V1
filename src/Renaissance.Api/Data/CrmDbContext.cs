@@ -162,8 +162,9 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             {
                 table.HasCheckConstraint("ck_clientes_seguidores_instagram_nonnegative", "seguidores_instagram >= 0");
                 table.HasCheckConstraint("ck_clientes_tipo_fornecedor", "tipo_fornecedor IS NULL OR tipo_fornecedor IN ('Clinic', 'Pharmacy', 'Wholesaler', 'Distributor', 'Reseller')");
-                table.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer')");
+                table.HasCheckConstraint("ck_clientes_status", "status IN ('Lead', 'Customer', 'Paused', 'Inactive')");
                 table.HasCheckConstraint("ck_clientes_prioridade", "prioridade IN ('A', 'B', 'C', 'D', 'E')");
+                table.HasCheckConstraint("ck_clientes_nivel_conta", "nivel_conta IS NULL OR nivel_conta IN ('Key', 'Medium', 'Unknown')");
             });
             entity.HasKey(client => client.Id);
             entity.Property(client => client.Id).HasColumnName("id");
@@ -184,9 +185,13 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 .HasDefaultValue(ClientStatus.Lead);
             entity.Property(client => client.Priority).HasColumnName("prioridade").HasMaxLength(1).IsRequired()
                 .HasDefaultValue("C");
+            entity.Property(client => client.AccountTier).HasColumnName("nivel_conta").HasConversion<string>().HasMaxLength(20);
             entity.Property(client => client.ProductsWorked).HasColumnName("produtos_trabalhados").HasMaxLength(1000);
+            entity.Property(client => client.OfferedProducts).HasColumnName("produtos_ofertados").HasMaxLength(1000);
+            entity.Property(client => client.Notes).HasColumnName("observacoes").HasMaxLength(4000);
             entity.Property(client => client.NextAction).HasColumnName("proxima_acao").HasMaxLength(500);
             entity.Property(client => client.NextContactDate).HasColumnName("data_proximo_contato");
+            entity.Property(client => client.ArchivedAt).HasColumnName("arquivado_em");
             entity.Property(client => client.ResponsibleUserId).HasColumnName("vendedor_responsavel_id");
             entity.Property(client => client.CreatedAt).HasColumnName("criado_em");
             entity.Property(client => client.UpdatedAt).HasColumnName("atualizado_em");
@@ -197,6 +202,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasIndex(client => client.ResponsibleUserId);
             entity.HasIndex(client => client.Status);
             entity.HasIndex(client => client.CompanyName);
+            entity.HasIndex(client => client.ArchivedAt);
         });
 
         modelBuilder.Entity<ClientInteraction>(entity =>
@@ -341,6 +347,9 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
                 table.HasCheckConstraint("ck_catalogo_produtos_preco_referencia", "preco_referencia > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_preco_minimo", "preco_minimo > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_piso_menor_ou_igual_referencia", "preco_minimo <= preco_referencia");
+                table.HasCheckConstraint("ck_catalogo_produtos_primeira_oferta", "primeira_oferta IS NULL OR primeira_oferta > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_segunda_oferta", "segunda_oferta IS NULL OR segunda_oferta > 0");
+                table.HasCheckConstraint("ck_catalogo_produtos_oferta_especial", "oferta_especial IS NULL OR oferta_especial > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_peso_liquido", "peso_liquido_unit_g IS NULL OR peso_liquido_unit_g > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_unidades_caixa", "unidades_por_caixa IS NULL OR unidades_por_caixa > 0");
                 table.HasCheckConstraint("ck_catalogo_produtos_caixa_comp", "caixa_comprimento_cm IS NULL OR caixa_comprimento_cm > 0");
@@ -351,18 +360,26 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasKey(product => product.Id);
             entity.Property(product => product.Id).HasColumnName("id");
             entity.Property(product => product.Name).HasColumnName("nome").HasMaxLength(240).IsRequired();
+            entity.Property(product => product.Presentation).HasColumnName("apresentacao").HasMaxLength(100);
             entity.Property(product => product.ReferencePrice).HasColumnName("preco_referencia").HasPrecision(18, 2);
             entity.Property(product => product.MinimumPrice).HasColumnName("preco_minimo").HasPrecision(18, 2);
+            entity.Property(product => product.FirstOffer).HasColumnName("primeira_oferta").HasPrecision(18, 2);
+            entity.Property(product => product.SecondOffer).HasColumnName("segunda_oferta").HasPrecision(18, 2);
+            entity.Property(product => product.SpecialOffer).HasColumnName("oferta_especial").HasPrecision(18, 2);
             entity.Property(product => product.Sku).HasColumnName("sku").HasMaxLength(60);
             entity.Property(product => product.InternationalDescription).HasColumnName("descricao_internacional").HasMaxLength(400);
+            entity.Property(product => product.Description).HasColumnName("descricao").HasMaxLength(1000);
+            entity.Property(product => product.Note).HasColumnName("observacao").HasMaxLength(500);
             entity.Property(product => product.Category).HasColumnName("categoria").HasMaxLength(100);
             entity.Property(product => product.Ncm).HasColumnName("ncm").HasMaxLength(20);
             entity.Property(product => product.NetWeightGrams).HasColumnName("peso_liquido_unit_g").HasPrecision(12, 3);
             entity.Property(product => product.UnitsPerBox).HasColumnName("unidades_por_caixa");
+            entity.Property(product => product.UnitLabel).HasColumnName("unidade_rotulo").HasMaxLength(40);
             entity.Property(product => product.BoxLengthCm).HasColumnName("caixa_comprimento_cm").HasPrecision(10, 2);
             entity.Property(product => product.BoxWidthCm).HasColumnName("caixa_largura_cm").HasPrecision(10, 2);
             entity.Property(product => product.BoxHeightCm).HasColumnName("caixa_altura_cm").HasPrecision(10, 2);
             entity.Property(product => product.BoxGrossWeightKg).HasColumnName("caixa_peso_bruto_kg").HasPrecision(12, 3);
+            entity.Property(product => product.SortOrder).HasColumnName("ordem_exibicao").HasDefaultValue(0);
             entity.Property(product => product.IsActive).HasColumnName("ativo").HasDefaultValue(true);
             entity.Property(product => product.CreatedAt).HasColumnName("criado_em");
             entity.Property(product => product.UpdatedAt).HasColumnName("atualizado_em");
@@ -860,7 +877,16 @@ public enum SupplierType
 public enum ClientStatus
 {
     Lead,
-    Customer
+    Customer,
+    Paused,
+    Inactive
+}
+
+public enum ClientAccountTier
+{
+    Unknown,
+    Medium,
+    Key
 }
 
 public sealed class Client
@@ -881,9 +907,13 @@ public sealed class Client
     public SupplierType? SupplierType { get; set; }
     public ClientStatus Status { get; set; } = ClientStatus.Lead;
     public string Priority { get; set; } = "C";
+    public ClientAccountTier? AccountTier { get; set; }
     public string? ProductsWorked { get; set; }
+    public string? OfferedProducts { get; set; }
+    public string? Notes { get; set; }
     public string? NextAction { get; set; }
     public DateOnly? NextContactDate { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
     public Guid ResponsibleUserId { get; set; }
     public User? ResponsibleUser { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

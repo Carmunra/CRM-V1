@@ -24,13 +24,19 @@ public sealed record ClientWriteRequest(
     string? Priority = null,
     string? ProductsWorked = null,
     string? NextAction = null,
-    DateOnly? NextContactDate = null);
+    DateOnly? NextContactDate = null,
+    string? AccountTier = null,
+    string? OfferedProducts = null,
+    string? Notes = null);
 
 public sealed record ClientFollowUpRequest(
     string? NextAction,
     DateOnly? NextContactDate,
     string? Priority = null,
-    string? ProductsWorked = null);
+    string? ProductsWorked = null,
+    string? AccountTier = null,
+    string? OfferedProducts = null,
+    string? Notes = null);
 
 public sealed record TransferClientRequest(Guid ResponsibleUserId);
 
@@ -64,7 +70,11 @@ public sealed record ClientResponse(
     Guid ResponsibleUserId,
     string ResponsibleUserName,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? AccountTier = null,
+    string? OfferedProducts = null,
+    string? Notes = null,
+    DateTimeOffset? ArchivedAt = null);
 
 public sealed record ClientInteractionRequest(
     string? Channel,
@@ -94,9 +104,13 @@ public sealed class ClientService(CrmDbContext db)
             .ToArrayAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ClientResponse>> ListAsync(
-        Guid actorId, bool canViewAll, string? search, CancellationToken cancellationToken)
+        Guid actorId, bool canViewAll, string? search, CancellationToken cancellationToken, bool includeArchived = false)
     {
         var clients = db.Clients.AsNoTracking().Include(client => client.ResponsibleUser).AsQueryable();
+        if (!includeArchived)
+        {
+            clients = clients.Where(client => client.ArchivedAt == null);
+        }
         if (!canViewAll)
         {
             clients = clients.Where(client => client.ResponsibleUserId == actorId);
@@ -111,6 +125,8 @@ public sealed class ClientService(CrmDbContext db)
                 (client.ContactEmail != null && client.ContactEmail.ToLower().Contains(term)) ||
                 (client.Country != null && client.Country.ToLower().Contains(term)) ||
                 (client.ProductsWorked != null && client.ProductsWorked.ToLower().Contains(term)) ||
+                (client.OfferedProducts != null && client.OfferedProducts.ToLower().Contains(term)) ||
+                (client.Notes != null && client.Notes.ToLower().Contains(term)) ||
                 client.ContactPhone.ToLower().Contains(term));
         }
 
@@ -161,7 +177,10 @@ public sealed class ClientService(CrmDbContext db)
             SupplierType = input.SupplierType,
             Status = ClientStatus.Lead,
             Priority = input.Priority,
+            AccountTier = input.AccountTier,
             ProductsWorked = input.ProductsWorked,
+            OfferedProducts = input.OfferedProducts,
+            Notes = input.Notes,
             NextAction = input.NextAction,
             NextContactDate = input.NextContactDate,
             ResponsibleUserId = input.ResponsibleUserId,
@@ -210,7 +229,10 @@ public sealed class ClientService(CrmDbContext db)
         client.SupplierType = input.SupplierType;
         client.Status = input.Status;
         client.Priority = input.Priority;
+        client.AccountTier = input.AccountTier;
         client.ProductsWorked = input.ProductsWorked;
+        client.OfferedProducts = input.OfferedProducts;
+        client.Notes = input.Notes;
         client.NextAction = input.NextAction;
         client.NextContactDate = input.NextContactDate;
         client.ResponsibleUserId = input.ResponsibleUserId;
@@ -255,11 +277,43 @@ public sealed class ClientService(CrmDbContext db)
         {
             client.ProductsWorked = Optional(request.ProductsWorked, 1000, "Produtos que trabalha");
         }
+        if (request.AccountTier is not null)
+        {
+            client.AccountTier = ParseOptionalAccountTier(request.AccountTier);
+        }
+        if (request.OfferedProducts is not null)
+        {
+            client.OfferedProducts = Optional(request.OfferedProducts, 1000, "Produtos ofertados");
+        }
+        if (request.Notes is not null)
+        {
+            client.Notes = Optional(request.Notes, 4000, "Observações");
+        }
         client.UpdatedAt = DateTimeOffset.UtcNow;
 
         await SyncOpenOpportunityFollowUpAsync(client.Id, client.NextContactDate, cancellationToken);
 
         db.AuditLogs.Add(CreateAudit(actorId, client, "followup_atualizado", previous, Snapshot(client)));
+        await db.SaveChangesAsync(cancellationToken);
+        return ToResponse(client);
+    }
+
+    public async Task<ClientResponse?> SetArchivedAsync(
+        Guid actorId, bool canViewAll, Guid id, bool archive, CancellationToken cancellationToken)
+    {
+        await EnsureAuthorizedActorAsync(actorId, cancellationToken);
+        var client = await db.Clients.Include(item => item.ResponsibleUser)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (client is null) return null;
+        if (!canViewAll && client.ResponsibleUserId != actorId)
+            throw new UnauthorizedAccessException("Você só pode arquivar clientes da sua própria carteira.");
+
+        var previous = Snapshot(client);
+        var now = DateTimeOffset.UtcNow;
+        client.ArchivedAt = archive ? now : null;
+        client.UpdatedAt = now;
+
+        db.AuditLogs.Add(CreateAudit(actorId, client, archive ? "arquivado" : "restaurado", previous, Snapshot(client)));
         await db.SaveChangesAsync(cancellationToken);
         return ToResponse(client);
     }
@@ -511,17 +565,31 @@ public sealed class ClientService(CrmDbContext db)
         }
 
         var priority = NormalizePriority(request.Priority, currentPriority);
+        var accountTier = ParseOptionalAccountTier(request.AccountTier);
 
         return new ValidatedClient(
             companyName, contactName, email, phone, instagram, website, followers,
-            supplierType, status, priority,
+            supplierType, status, priority, accountTier,
             Optional(request.ProductsWorked, 1000, "Produtos que trabalha"),
+            Optional(request.OfferedProducts, 1000, "Produtos ofertados"),
+            Optional(request.Notes, 4000, "Observações"),
             Optional(request.NextAction, 500, "Próxima ação"),
             request.NextContactDate,
             request.ResponsibleUserId,
             Optional(request.Country, 100, "País"), Optional(request.TaxId, 80, "Tax ID"),
             Optional(request.BillingAddress, 500, "Endereço de faturamento"),
             Optional(request.ShippingAddress, 500, "Endereço de entrega"));
+    }
+
+    private static ClientAccountTier? ParseOptionalAccountTier(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        if (!Enum.TryParse<ClientAccountTier>(trimmed, true, out var parsed) ||
+            !Enum.IsDefined(parsed) ||
+            !Enum.GetNames<ClientAccountTier>().Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+            throw new ClientValidationException("Nível de conta inválido. Use Key, Medium ou Unknown.");
+        return parsed;
     }
 
     private static string NormalizePriority(string? value, string fallback)
@@ -613,9 +681,13 @@ public sealed class ClientService(CrmDbContext db)
         supplierType = client.SupplierType?.ToString(),
         status = client.Status.ToString(),
         client.Priority,
+        accountTier = client.AccountTier?.ToString(),
         client.ProductsWorked,
+        client.OfferedProducts,
+        client.Notes,
         client.NextAction,
         client.NextContactDate,
+        client.ArchivedAt,
         client.ResponsibleUserId
     }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
@@ -625,12 +697,14 @@ public sealed class ClientService(CrmDbContext db)
         client.Instagram, client.Website, client.InstagramFollowers, client.InstagramFollowersUpdatedAt,
         client.SupplierType?.ToString(), client.Status.ToString(), client.Priority,
         client.ProductsWorked, client.NextAction, client.NextContactDate, client.ResponsibleUserId,
-        client.ResponsibleUser?.Name ?? string.Empty, client.CreatedAt, client.UpdatedAt);
+        client.ResponsibleUser?.Name ?? string.Empty, client.CreatedAt, client.UpdatedAt,
+        client.AccountTier?.ToString(), client.OfferedProducts, client.Notes, client.ArchivedAt);
 
     private sealed record ValidatedClient(
         string CompanyName, string? ContactName, string? ContactEmail, string ContactPhone,
         string? Instagram, string? Website, long InstagramFollowers, SupplierType? SupplierType,
-        ClientStatus Status, string Priority, string? ProductsWorked, string? NextAction,
+        ClientStatus Status, string Priority, ClientAccountTier? AccountTier, string? ProductsWorked,
+        string? OfferedProducts, string? Notes, string? NextAction,
         DateOnly? NextContactDate, Guid ResponsibleUserId, string? Country, string? TaxId,
         string? BillingAddress, string? ShippingAddress);
 }

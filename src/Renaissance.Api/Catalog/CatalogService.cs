@@ -3,7 +3,21 @@ using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Catalog;
 
-public sealed record SaveCatalogProductRequest(string? Name, decimal ReferencePrice, decimal MinimumPrice);
+public sealed record SaveCatalogProductRequest(
+    string? Name,
+    decimal ReferencePrice,
+    decimal MinimumPrice,
+    string? Presentation = null,
+    string? Category = null,
+    decimal? FirstOffer = null,
+    decimal? SecondOffer = null,
+    decimal? SpecialOffer = null,
+    int? UnitsPerBox = null,
+    string? UnitLabel = null,
+    string? Note = null,
+    string? Description = null,
+    int? SortOrder = null,
+    bool? IsActive = null);
 
 public sealed record CatalogProductView(
     Guid Id,
@@ -22,7 +36,15 @@ public sealed record CatalogProductView(
     decimal? BoxWidthCm = null,
     decimal? BoxHeightCm = null,
     decimal? BoxGrossWeightKg = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    string? Presentation = null,
+    decimal? FirstOffer = null,
+    decimal? SecondOffer = null,
+    decimal? SpecialOffer = null,
+    string? UnitLabel = null,
+    string? Note = null,
+    string? Description = null,
+    int SortOrder = 0);
 
 public sealed class CatalogValidationException(string message) : Exception(message);
 
@@ -32,7 +54,9 @@ public sealed class CatalogService(CrmDbContext db)
 
     public async Task<IReadOnlyList<CatalogProductView>> ListAsync(CancellationToken cancellationToken) =>
         (await db.CatalogProducts.AsNoTracking()
-            .OrderBy(product => product.Name)
+            .OrderBy(product => product.SortOrder)
+            .ThenBy(product => product.Name)
+            .ThenBy(product => product.Presentation)
             .ThenBy(product => product.Id)
             .ToListAsync(cancellationToken))
         .Select(ToView)
@@ -47,13 +71,24 @@ public sealed class CatalogService(CrmDbContext db)
 
     public async Task<CatalogProductView> CreateAsync(SaveCatalogProductRequest request, CancellationToken cancellationToken)
     {
-        var (name, referencePrice, minimumPrice) = Validate(request);
+        var validated = Validate(request);
         var now = DateTimeOffset.UtcNow;
         var product = new CatalogProduct
         {
-            Name = name,
-            ReferencePrice = referencePrice,
-            MinimumPrice = minimumPrice,
+            Name = validated.Name,
+            Presentation = validated.Presentation,
+            Category = validated.Category,
+            ReferencePrice = validated.ReferencePrice,
+            MinimumPrice = validated.MinimumPrice,
+            FirstOffer = validated.FirstOffer,
+            SecondOffer = validated.SecondOffer,
+            SpecialOffer = validated.SpecialOffer,
+            UnitsPerBox = validated.UnitsPerBox,
+            UnitLabel = validated.UnitLabel,
+            Note = validated.Note,
+            Description = validated.Description,
+            SortOrder = validated.SortOrder ?? 0,
+            IsActive = validated.IsActive ?? true,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -67,30 +102,85 @@ public sealed class CatalogService(CrmDbContext db)
         SaveCatalogProductRequest request,
         CancellationToken cancellationToken)
     {
-        var (name, referencePrice, minimumPrice) = Validate(request);
+        var validated = Validate(request);
         var product = await db.CatalogProducts.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (product is null) return null;
 
-        product.Name = name;
-        product.ReferencePrice = referencePrice;
-        product.MinimumPrice = minimumPrice;
+        product.Name = validated.Name;
+        product.ReferencePrice = validated.ReferencePrice;
+        product.MinimumPrice = validated.MinimumPrice;
+        if (request.Presentation is not null) product.Presentation = validated.Presentation;
+        if (request.Category is not null) product.Category = validated.Category;
+        if (request.FirstOffer is not null) product.FirstOffer = validated.FirstOffer;
+        if (request.SecondOffer is not null) product.SecondOffer = validated.SecondOffer;
+        if (request.SpecialOffer is not null) product.SpecialOffer = validated.SpecialOffer;
+        if (request.UnitsPerBox is not null) product.UnitsPerBox = validated.UnitsPerBox;
+        if (request.UnitLabel is not null) product.UnitLabel = validated.UnitLabel;
+        if (request.Note is not null) product.Note = validated.Note;
+        if (request.Description is not null) product.Description = validated.Description;
+        if (validated.SortOrder.HasValue) product.SortOrder = validated.SortOrder.Value;
+        if (validated.IsActive.HasValue) product.IsActive = validated.IsActive.Value;
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return ToView(product);
     }
 
-    private static (string Name, decimal ReferencePrice, decimal MinimumPrice) Validate(SaveCatalogProductRequest request)
+    private static ValidatedCatalogProduct Validate(SaveCatalogProductRequest request)
     {
         var name = request.Name?.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.Length > 240)
             throw new CatalogValidationException("Informe um nome de produto com até 240 caracteres.");
-        if (!IsValidPrice(request.ReferencePrice))
+
+        if (request.FirstOffer.HasValue && !IsValidPrice(request.FirstOffer.Value))
+            throw new CatalogValidationException("Informe uma 1ª oferta positiva em USD com até duas casas decimais.");
+        if (request.SecondOffer.HasValue && !IsValidPrice(request.SecondOffer.Value))
+            throw new CatalogValidationException("Informe uma 2ª oferta positiva em USD com até duas casas decimais.");
+        if (request.SpecialOffer.HasValue && !IsValidPrice(request.SpecialOffer.Value))
+            throw new CatalogValidationException("Informe uma oferta especial positiva em USD com até duas casas decimais.");
+
+        if (request.FirstOffer.HasValue && request.SecondOffer.HasValue && request.SecondOffer.Value > request.FirstOffer.Value)
+            throw new CatalogValidationException("A 2ª oferta não pode ser maior que a 1ª oferta.");
+        if (request.SecondOffer.HasValue && request.SpecialOffer.HasValue && request.SpecialOffer.Value > request.SecondOffer.Value)
+            throw new CatalogValidationException("A oferta especial não pode ser maior que a 2ª oferta.");
+        if (request.FirstOffer.HasValue && request.SpecialOffer.HasValue && request.SpecialOffer.Value > request.FirstOffer.Value)
+            throw new CatalogValidationException("A oferta especial não pode ser maior que a 1ª oferta.");
+
+        var referencePrice = request.ReferencePrice > 0
+            ? request.ReferencePrice
+            : request.FirstOffer ?? 0m;
+        var minimumPrice = request.MinimumPrice > 0
+            ? request.MinimumPrice
+            : request.SpecialOffer ?? request.SecondOffer ?? request.FirstOffer ?? 0m;
+
+        if (!IsValidPrice(referencePrice))
             throw new CatalogValidationException("Informe um preço de referência positivo em USD com até duas casas decimais.");
-        if (!IsValidPrice(request.MinimumPrice))
+        if (!IsValidPrice(minimumPrice))
             throw new CatalogValidationException("Informe um preço mínimo positivo em USD com até duas casas decimais.");
-        if (request.MinimumPrice > request.ReferencePrice)
+        if (minimumPrice > referencePrice)
             throw new CatalogValidationException("O preço mínimo não pode ser maior que o preço de referência.");
-        return (name, request.ReferencePrice, request.MinimumPrice);
+
+        if (request.UnitsPerBox.HasValue && request.UnitsPerBox.Value <= 0)
+            throw new CatalogValidationException("Unidades por caixa deve ser um inteiro positivo.");
+
+        var presentation = OptionalText(request.Presentation, 100, "Apresentação");
+        var category = OptionalText(request.Category, 100, "Categoria");
+        var unitLabel = OptionalText(request.UnitLabel, 40, "Rótulo da unidade");
+        var note = OptionalText(request.Note, 500, "Observação");
+        var description = OptionalText(request.Description, 1000, "Descrição");
+
+        return new ValidatedCatalogProduct(
+            name, referencePrice, minimumPrice, presentation, category,
+            request.FirstOffer, request.SecondOffer, request.SpecialOffer,
+            request.UnitsPerBox, unitLabel, note, description,
+            request.SortOrder, request.IsActive);
+    }
+
+    private static string? OptionalText(string? value, int maxLength, string label)
+    {
+        var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (normalized?.Length > maxLength)
+            throw new CatalogValidationException($"{label} deve ter até {maxLength} caracteres.");
+        return normalized;
     }
 
     private static bool IsValidPrice(decimal value) =>
@@ -113,5 +203,29 @@ public sealed class CatalogService(CrmDbContext db)
         product.BoxWidthCm,
         product.BoxHeightCm,
         product.BoxGrossWeightKg,
-        product.IsActive);
+        product.IsActive,
+        product.Presentation,
+        product.FirstOffer,
+        product.SecondOffer,
+        product.SpecialOffer,
+        product.UnitLabel,
+        product.Note,
+        product.Description,
+        product.SortOrder);
+
+    private sealed record ValidatedCatalogProduct(
+        string Name,
+        decimal ReferencePrice,
+        decimal MinimumPrice,
+        string? Presentation,
+        string? Category,
+        decimal? FirstOffer,
+        decimal? SecondOffer,
+        decimal? SpecialOffer,
+        int? UnitsPerBox,
+        string? UnitLabel,
+        string? Note,
+        string? Description,
+        int? SortOrder,
+        bool? IsActive);
 }

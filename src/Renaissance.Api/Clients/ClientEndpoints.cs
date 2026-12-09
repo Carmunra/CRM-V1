@@ -18,9 +18,9 @@ public static class ClientEndpoints
             .RequireAuthorization(AuthorizationPolicies.Sales);
 
         clients.MapGet("/", async (
-            string? q, ClaimsPrincipal actor, ClientService service, CancellationToken cancellationToken) =>
+            string? q, bool? includeArchived, ClaimsPrincipal actor, ClientService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.ListAsync(
-                GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), q, cancellationToken)));
+                GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), q, cancellationToken, includeArchived == true)));
 
         clients.MapGet("/{id:guid}", async (
             Guid id, ClaimsPrincipal actor, ClientService service, CancellationToken cancellationToken) =>
@@ -130,6 +130,50 @@ public static class ClientEndpoints
                 return Results.BadRequest(new { error = exception.Message });
             }
         }).RequireAuthorization(AuthorizationPolicies.CommercialManager);
+
+        clients.MapPost("/{id:guid}/archive", async (
+            Guid id,
+            ClientService service,
+            ClaimsPrincipal actor,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await service.SetArchivedAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), id, archive: true, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (ClientValidationException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
+        });
+
+        clients.MapPost("/{id:guid}/restore", async (
+            Guid id,
+            ClientService service,
+            ClaimsPrincipal actor,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                var updated = await service.SetArchivedAsync(
+                    GetActorId(actor), AuthorizationPolicies.CanViewAllCommercialData(actor), id, archive: false, cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(updated);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (ClientValidationException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
+        });
 
         clients.MapPost("/{id:guid}/primary-opportunity", async (
             Guid id,
