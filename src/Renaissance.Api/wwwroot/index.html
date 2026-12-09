@@ -703,6 +703,10 @@
           <span class="nav-label">Scripts</span>
           <span id="nav-scripts-count" class="nav-pill">0</span>
         </button>
+        <button id="open-pricing-calc" type="button" hidden>
+          <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16" y2="18.01"/></svg>
+          <span class="nav-label">Calculadora</span>
+        </button>
         <button id="finance-tab" type="button" aria-controls="finance-workspace" aria-selected="false" hidden>
           <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
           <span class="nav-label">Liberação Financeira</span>
@@ -1837,6 +1841,39 @@
           </div>
         </dialog>
 
+        <!-- MODAL: PRICING CALCULATOR -->
+        <dialog id="pricing-calc-modal" aria-labelledby="pricing-calc-title">
+          <div class="modal-head">
+            <h2 id="pricing-calc-title">Calculadora Rápida de Preços (USD)</h2>
+            <button type="button" class="modal-close" id="close-pricing-calc" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body" style="display:grid;gap:14px;">
+            <label>Produto do catálogo
+              <select id="calc-product-select"><option value="">Selecione um produto...</option></select>
+            </label>
+            <p id="calc-product-meta" class="muted" style="margin:0;font-size:12px;"></p>
+            <div class="grid-two">
+              <label>Modo de quantidade
+                <select id="calc-qty-mode">
+                  <option value="units">Unidades</option>
+                  <option value="boxes">Caixas</option>
+                </select>
+              </label>
+              <label>Quantidade<input id="calc-qty-input" type="number" min="1" step="1" value="10"></label>
+            </div>
+            <div class="grid-two">
+              <label>Frete estimado (USD)<input id="calc-freight-input" type="number" min="0" step="0.01" value="0"></label>
+              <label>Preço personalizado (USD/un · opcional)<input id="calc-custom-price" type="number" min="0.01" step="0.01" placeholder="Simular valor"></label>
+            </div>
+            <div id="calc-results" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;"></div>
+            <p id="calc-floor-warning" class="notice" style="margin:0;" hidden></p>
+            <div class="form-actions">
+              <button type="button" class="secondary" id="calc-copy-summary">Copiar resumo</button>
+              <button type="button" id="calc-done-btn">Fechar</button>
+            </div>
+          </div>
+        </dialog>
+
         <!-- MODAL: ADD / EDIT SALES SCRIPT -->
         <dialog id="script-modal" aria-labelledby="script-form-title">
           <div class="modal-head">
@@ -2936,6 +2973,7 @@
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#orders-tab').hidden = !salesAccess;
       document.querySelector('#scripts-tab').hidden = !salesAccess;
+      document.querySelector('#open-pricing-calc').hidden = !salesAccess;
       document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
       document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
@@ -5591,6 +5629,133 @@
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
     document.querySelector('#scripts-tab').addEventListener('click', () => selectSalesView('scripts'));
     document.querySelector('#refresh-scripts').addEventListener('click', loadScripts);
+
+    // Pricing Calculator widget
+    const pricingCalcModal = document.querySelector('#pricing-calc-modal');
+    const calcProductSelect = document.querySelector('#calc-product-select');
+    const calcQtyMode = document.querySelector('#calc-qty-mode');
+    const calcQtyInput = document.querySelector('#calc-qty-input');
+    const calcFreightInput = document.querySelector('#calc-freight-input');
+    const calcCustomPrice = document.querySelector('#calc-custom-price');
+
+    function populatePricingCalcProducts() {
+      const current = calcProductSelect.value;
+      calcProductSelect.replaceChildren();
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = catalogProducts.length ? 'Selecione um produto...' : 'Nenhum produto no catálogo';
+      calcProductSelect.append(emptyOpt);
+      for (const p of catalogProducts) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.presentation ? `${p.name} · ${p.presentation}` : p.name;
+        calcProductSelect.append(opt);
+      }
+      if (current && catalogProducts.some(p => p.id === current)) {
+        calcProductSelect.value = current;
+      } else if (catalogProducts.length > 0) {
+        calcProductSelect.value = catalogProducts[0].id;
+      }
+      renderPricingCalc();
+    }
+
+    function renderPricingCalc() {
+      const resultsEl = document.querySelector('#calc-results');
+      const metaEl = document.querySelector('#calc-product-meta');
+      const warnEl = document.querySelector('#calc-floor-warning');
+      resultsEl.replaceChildren();
+      warnEl.hidden = true;
+      warnEl.textContent = '';
+
+      const product = catalogProducts.find(p => p.id === calcProductSelect.value);
+      if (!product) {
+        metaEl.textContent = 'Selecione um produto do catálogo para simular os valores.';
+        return;
+      }
+
+      const unitsPerBox = product.unitsPerBox || 1;
+      const unitLabel = product.unitLabel || 'un';
+      const rawQty = Math.max(1, Math.floor(Number(calcQtyInput.value) || 1));
+      const totalUnits = calcQtyMode.value === 'boxes' ? rawQty * unitsPerBox : rawQty;
+      const boxesApprox = product.unitsPerBox ? (totalUnits / product.unitsPerBox).toFixed(2) : null;
+      const freight = Math.max(0, Number(calcFreightInput.value) || 0);
+
+      const metaParts = [
+        product.category ? `Categoria: ${product.category}` : null,
+        product.unitsPerBox ? `${product.unitsPerBox} ${unitLabel}/caixa (${totalUnits} ${unitLabel} ≈ ${boxesApprox} cx)` : `Total: ${totalUnits} ${unitLabel}`,
+        `Piso mínimo: ${proposalMoney.format(product.minimumPrice)}`,
+        product.note || null
+      ].filter(Boolean);
+      metaEl.textContent = metaParts.join(' · ');
+
+      const tiers = [
+        { label: '1ª Oferta', price: product.firstOffer ?? product.referencePrice },
+        { label: '2ª Oferta', price: product.secondOffer ?? null },
+        { label: 'Oferta Especial', price: product.specialOffer ?? product.minimumPrice }
+      ].filter(t => t.price != null);
+
+      const customVal = Number(calcCustomPrice.value);
+      if (customVal > 0) {
+        tiers.push({ label: 'Personalizado', price: customVal });
+        if (customVal < product.minimumPrice) {
+          warnEl.textContent = `Atenção: ${proposalMoney.format(customVal)} está abaixo do piso mínimo (${proposalMoney.format(product.minimumPrice)}) e exigirá aprovação gerencial.`;
+          warnEl.hidden = false;
+        }
+      }
+
+      for (const tier of tiers) {
+        const subtotal = tier.price * totalUnits;
+        const total = subtotal + freight;
+        const card = document.createElement('div');
+        card.className = 'kpi-card';
+        card.style.padding = '12px';
+        const lbl = document.createElement('span');
+        lbl.className = 'kpi-label';
+        lbl.textContent = tier.label;
+        const val = document.createElement('span');
+        val.className = 'kpi-value';
+        val.style.fontSize = '18px';
+        val.textContent = proposalMoney.format(total);
+        const sub = document.createElement('span');
+        sub.className = 'muted';
+        sub.style.fontSize = '11px';
+        sub.textContent = `${proposalMoney.format(tier.price)}/${unitLabel} × ${totalUnits}${freight > 0 ? ` + frete ${proposalMoney.format(freight)}` : ''}`;
+        card.append(lbl, val, sub);
+        resultsEl.append(card);
+      }
+    }
+
+    document.querySelector('#open-pricing-calc').addEventListener('click', async () => {
+      if (!catalogProducts.length) await loadCatalog();
+      populatePricingCalcProducts();
+      pricingCalcModal.showModal();
+    });
+    document.querySelector('#close-pricing-calc').addEventListener('click', () => pricingCalcModal.close());
+    document.querySelector('#calc-done-btn').addEventListener('click', () => pricingCalcModal.close());
+    for (const el of [calcProductSelect, calcQtyMode, calcQtyInput, calcFreightInput, calcCustomPrice]) {
+      el.addEventListener('input', renderPricingCalc);
+      el.addEventListener('change', renderPricingCalc);
+    }
+    document.querySelector('#calc-copy-summary').addEventListener('click', async () => {
+      const product = catalogProducts.find(p => p.id === calcProductSelect.value);
+      if (!product) return;
+      const unitsPerBox = product.unitsPerBox || 1;
+      const rawQty = Math.max(1, Math.floor(Number(calcQtyInput.value) || 1));
+      const totalUnits = calcQtyMode.value === 'boxes' ? rawQty * unitsPerBox : rawQty;
+      const freight = Math.max(0, Number(calcFreightInput.value) || 0);
+      const customVal = Number(calcCustomPrice.value);
+      const unitPrice = customVal > 0 ? customVal : (product.firstOffer ?? product.referencePrice);
+      const total = unitPrice * totalUnits + freight;
+      const label = product.presentation ? `${product.name} ${product.presentation}` : product.name;
+      const summary = `${label} — ${totalUnits} ${product.unitLabel || 'units'} × ${proposalMoney.format(unitPrice)}${freight > 0 ? ` + Freight ${proposalMoney.format(freight)}` : ''} = Total ${proposalMoney.format(total)} USD`;
+      try {
+        await navigator.clipboard.writeText(summary);
+        const warnEl = document.querySelector('#calc-floor-warning');
+        warnEl.textContent = 'Resumo copiado para a área de transferência!';
+        warnEl.classList.add('ok');
+        warnEl.hidden = false;
+      } catch {}
+    });
 
     let salesScripts = [];
     let editingScriptId = null;
