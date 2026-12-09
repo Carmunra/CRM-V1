@@ -22,6 +22,7 @@ using Renaissance.Api.Gamification;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Opportunities;
 using Renaissance.Api.Proposals;
+using Renaissance.Api.Scripts;
 using Renaissance.Api.WhatsApp;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,7 @@ builder.Services.AddScoped<GamificationService>();
 builder.Services.AddScoped<LogisticsService>();
 builder.Services.AddScoped<LogisticsQuoteService>();
 builder.Services.AddScoped<LogisticsOrderService>();
+builder.Services.AddScoped<SalesScriptService>();
 builder.Services.AddHttpClient("EvolutionApi");
 builder.Services.AddSingleton<IWhatsAppGateway, EvolutionWhatsAppClient>();
 builder.Services.AddScoped<WhatsAppAutomationService>();
@@ -282,6 +284,7 @@ app.MapProposalEndpoints();
 app.MapGamificationEndpoints();
 app.MapWhatsAppAndOrderEndpoints();
 app.MapLogisticsEndpoints();
+app.MapSalesScriptEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {

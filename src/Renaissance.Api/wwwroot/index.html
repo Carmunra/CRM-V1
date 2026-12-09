@@ -698,6 +698,11 @@
           <span class="nav-label">Pedidos</span>
           <span id="nav-orders-count" class="nav-pill">0</span>
         </button>
+        <button id="scripts-tab" type="button" aria-controls="scripts-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="nav-label">Scripts</span>
+          <span id="nav-scripts-count" class="nav-pill">0</span>
+        </button>
         <button id="finance-tab" type="button" aria-controls="finance-workspace" aria-selected="false" hidden>
           <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
           <span class="nav-label">Liberação Financeira</span>
@@ -1162,6 +1167,32 @@
               <p id="catalog-empty" class="empty-state" hidden>Nenhum produto cadastrado no catálogo.</p>
             </div>
           </div>
+        </section>
+
+        <!-- VIEW 3C: SCRIPTS DE VENDAS -->
+        <section id="scripts-workspace" aria-label="Scripts de vendas" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">OUTREACH PLAYBOOK</div>
+              <h1>Scripts de Vendas</h1>
+              <p class="subtitle">Mensagens prontas de WhatsApp, e-mail e follow-up com cópia em um clique e contagem de uso.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-scripts" class="secondary" type="button">Atualizar</button>
+              <button id="open-script-modal" type="button">+ Novo script</button>
+            </div>
+          </div>
+
+          <div class="toolbar-row" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <input id="scripts-search" type="search" placeholder="Buscar por título, texto ou categoria..." style="flex:1;min-width:220px;">
+            <select id="scripts-category-filter" style="min-width:160px;">
+              <option value="">Todas as categorias</option>
+            </select>
+          </div>
+
+          <p id="scripts-notice" class="notice" role="status" aria-live="polite"></p>
+          <div id="scripts-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;"></div>
+          <p id="scripts-empty" class="empty-state" hidden>Nenhum script cadastrado ainda.</p>
         </section>
 
         <!-- VIEW 3B: PEDIDOS GERADOS -->
@@ -1801,6 +1832,28 @@
               <div class="form-actions">
                 <button type="button" class="secondary" id="cancel-opportunity-modal">Cancelar</button>
                 <button id="save-opportunity" type="submit">Criar oportunidade</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: ADD / EDIT SALES SCRIPT -->
+        <dialog id="script-modal" aria-labelledby="script-form-title">
+          <div class="modal-head">
+            <h2 id="script-form-title">Novo script</h2>
+            <button type="button" class="modal-close" id="close-script-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="script-form" class="modal-form">
+              <div class="grid-two">
+                <label>Título<input name="title" required maxlength="160" placeholder="Ex.: WHATSAPP FIRST CONTACT"></label>
+                <label>Categoria<input name="category" maxlength="60" placeholder="Ex.: WhatsApp, Email, Follow-up, General" value="General"></label>
+              </div>
+              <label>Mensagem / Script<textarea name="body" required rows="8" maxlength="8000" placeholder="Texto pronto para copiar e enviar ao cliente..."></textarea></label>
+              <p id="script-form-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button id="cancel-script-edit" class="secondary" type="button">Cancelar</button>
+                <button id="save-script-btn" type="submit">Salvar script</button>
               </div>
             </form>
           </div>
@@ -2882,6 +2935,7 @@
       document.querySelector('#clients-tab').hidden = !salesAccess;
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#orders-tab').hidden = !salesAccess;
+      document.querySelector('#scripts-tab').hidden = !salesAccess;
       document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
       document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
@@ -4524,6 +4578,7 @@
       const showGamification = view === 'gamification';
       const showCatalog = view === 'catalog';
       const showOrders = view === 'orders';
+      const showScripts = view === 'scripts';
       const showFinance = view === 'finance';
       const showLogistics = view === 'logistics';
       const showWhatsApp = view === 'whatsapp';
@@ -4536,6 +4591,7 @@
       document.querySelector('#gamification-workspace').hidden = !showGamification;
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
       document.querySelector('#orders-workspace').hidden = !showOrders;
+      document.querySelector('#scripts-workspace').hidden = !showScripts;
       document.querySelector('#finance-workspace').hidden = !showFinance;
       document.querySelector('#logistics-workspace').hidden = !showLogistics;
       document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
@@ -4548,6 +4604,7 @@
       document.querySelector('#gamification-tab').setAttribute('aria-selected', String(showGamification));
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
+      document.querySelector('#scripts-tab').setAttribute('aria-selected', String(showScripts));
       document.querySelector('#finance-tab').setAttribute('aria-selected', String(showFinance));
       document.querySelector('#logistics-tab').setAttribute('aria-selected', String(showLogistics));
       document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
@@ -4560,6 +4617,7 @@
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
       if (showOrders) await loadOrders();
+      if (showScripts) await loadScripts();
       if (showFinance) await loadFinanceWorkspace();
       if (showLogistics) await loadLogisticsWorkspace();
       if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
@@ -5531,6 +5589,181 @@
     });
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
+    document.querySelector('#scripts-tab').addEventListener('click', () => selectSalesView('scripts'));
+    document.querySelector('#refresh-scripts').addEventListener('click', loadScripts);
+
+    let salesScripts = [];
+    let editingScriptId = null;
+
+    async function loadScripts() {
+      const notice = document.querySelector('#scripts-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const resp = await fetch('/api/scripts');
+        if (!resp.ok) throw new Error('Não foi possível carregar os scripts.');
+        salesScripts = await resp.json();
+        document.querySelector('#nav-scripts-count').textContent = String(salesScripts.length);
+        const catSelect = document.querySelector('#scripts-category-filter');
+        const currentCat = catSelect.value;
+        const cats = [...new Set(salesScripts.map(s => s.category || 'General'))].sort();
+        catSelect.replaceChildren();
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = 'Todas as categorias';
+        catSelect.append(allOpt);
+        for (const c of cats) {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          catSelect.append(opt);
+        }
+        catSelect.value = cats.includes(currentCat) ? currentCat : '';
+        renderScripts();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao carregar scripts.';
+      }
+    }
+
+    function renderScripts() {
+      const grid = document.querySelector('#scripts-grid');
+      const empty = document.querySelector('#scripts-empty');
+      const term = (document.querySelector('#scripts-search').value || '').trim().toLowerCase();
+      const cat = document.querySelector('#scripts-category-filter').value;
+      const filtered = salesScripts.filter(s => {
+        if (cat && (s.category || 'General') !== cat) return false;
+        if (!term) return true;
+        return [s.title, s.body, s.category].some(v => String(v || '').toLowerCase().includes(term));
+      });
+      grid.replaceChildren();
+      for (const script of filtered) {
+        const card = document.createElement('article');
+        card.className = 'panel';
+        card.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:16px;';
+
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;';
+        const titleWrap = document.createElement('div');
+        const h3 = document.createElement('h3');
+        h3.style.margin = '0 0 4px 0';
+        h3.textContent = script.title;
+        const meta = document.createElement('span');
+        meta.className = 'muted';
+        meta.style.fontSize = '12px';
+        meta.textContent = `${script.category || 'General'} · ${script.usageCount} usos`;
+        titleWrap.append(h3, meta);
+        head.append(titleWrap);
+
+        const bodyPre = document.createElement('pre');
+        bodyPre.style.cssText = 'white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0;padding:10px;background:var(--surface-soft,#f7f5f0);border-radius:8px;max-height:180px;overflow:auto;';
+        bodyPre.textContent = script.body;
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn-sm';
+        copyBtn.textContent = 'Copiar';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(script.body);
+          } catch {}
+          const resp = await fetch(`/api/scripts/${script.id}/use`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken }
+          });
+          if (resp.ok) {
+            const updated = await resp.json();
+            salesScripts = salesScripts.map(x => x.id === updated.id ? updated : x);
+            renderScripts();
+          }
+          const notice = document.querySelector('#scripts-notice');
+          notice.textContent = `Script "${script.title}" copiado!`;
+          notice.classList.add('ok');
+        });
+        actions.append(copyBtn);
+
+        const canEdit = canManageCatalog() || (currentUser && script.ownerUserId === currentUser.id);
+        if (canEdit) {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'secondary btn-sm';
+          editBtn.textContent = 'Editar';
+          editBtn.addEventListener('click', () => {
+            editingScriptId = script.id;
+            const form = document.querySelector('#script-form');
+            document.querySelector('#script-form-title').textContent = 'Editar script';
+            form.elements.namedItem('title').value = script.title;
+            form.elements.namedItem('category').value = script.category || 'General';
+            form.elements.namedItem('body').value = script.body;
+            document.querySelector('#script-form-notice').textContent = '';
+            document.querySelector('#script-modal').showModal();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary btn-sm';
+          delBtn.textContent = 'Excluir';
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`Excluir o script "${script.title}"?`)) return;
+            const resp = await fetch(`/api/scripts/${script.id}`, {
+              method: 'DELETE',
+              headers: { 'X-CSRF-TOKEN': csrfToken }
+            });
+            if (resp.ok) await loadScripts();
+          });
+          actions.append(editBtn, delBtn);
+        }
+
+        card.append(head, bodyPre, actions);
+        grid.append(card);
+      }
+      empty.hidden = filtered.length > 0;
+    }
+
+    document.querySelector('#scripts-search').addEventListener('input', renderScripts);
+    document.querySelector('#scripts-category-filter').addEventListener('change', renderScripts);
+    document.querySelector('#open-script-modal').addEventListener('click', () => {
+      editingScriptId = null;
+      const form = document.querySelector('#script-form');
+      form.reset();
+      form.elements.namedItem('category').value = 'General';
+      document.querySelector('#script-form-title').textContent = 'Novo script';
+      document.querySelector('#script-form-notice').textContent = '';
+      document.querySelector('#script-modal').showModal();
+    });
+    document.querySelector('#close-script-modal').addEventListener('click', () => document.querySelector('#script-modal').close());
+    document.querySelector('#cancel-script-edit').addEventListener('click', () => document.querySelector('#script-modal').close());
+    document.querySelector('#script-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#script-form-notice');
+      const btn = document.querySelector('#save-script-btn');
+      notice.textContent = '';
+      btn.disabled = true;
+      const data = new FormData(event.target);
+      const payload = {
+        title: String(data.get('title') ?? ''),
+        category: String(data.get('category') ?? 'General'),
+        body: String(data.get('body') ?? '')
+      };
+      try {
+        const resp = await fetch(editingScriptId ? `/api/scripts/${editingScriptId}` : '/api/scripts', {
+          method: editingScriptId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(result?.error || 'Não foi possível salvar o script.');
+        document.querySelector('#script-modal').close();
+        editingScriptId = null;
+        await loadScripts();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao salvar script.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.querySelector('#finance-tab').addEventListener('click', () => selectSalesView('finance'));
     document.querySelector('#logistics-tab').addEventListener('click', () => selectSalesView('logistics'));
     document.querySelector('#whatsapp-tab').addEventListener('click', () => selectSalesView('whatsapp'));

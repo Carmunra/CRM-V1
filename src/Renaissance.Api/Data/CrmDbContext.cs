@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Proposals;
+using Renaissance.Api.Scripts;
 
 namespace Renaissance.Api.Data;
 
@@ -31,6 +32,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<LogisticsOrder> LogisticsOrders => Set<LogisticsOrder>();
     public DbSet<LogisticsOrderReservation> LogisticsOrderReservations => Set<LogisticsOrderReservation>();
     public DbSet<LogisticsIncident> LogisticsIncidents => Set<LogisticsIncident>();
+    public DbSet<SalesScript> SalesScripts => Set<SalesScript>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -810,6 +812,25 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.HasOne(i => i.CreatedByUser).WithMany().HasForeignKey(i => i.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(i => i.ResolvedByUser).WithMany().HasForeignKey(i => i.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(i => new { i.LogisticsOrderId, i.IsResolved, i.CreatedAt });
+        });
+
+        modelBuilder.Entity<SalesScript>(entity =>
+        {
+            entity.ToTable("scripts_vendas", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_scripts_vendas_uso_nonnegative", "contador_uso >= 0");
+            });
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).HasColumnName("id");
+            entity.Property(s => s.OwnerUserId).HasColumnName("usuario_id");
+            entity.Property(s => s.Title).HasColumnName("titulo").HasMaxLength(160).IsRequired();
+            entity.Property(s => s.Body).HasColumnName("conteudo").HasMaxLength(8000).IsRequired();
+            entity.Property(s => s.Category).HasColumnName("categoria").HasMaxLength(60).IsRequired().HasDefaultValue("General");
+            entity.Property(s => s.UsageCount).HasColumnName("contador_uso").HasDefaultValue(0);
+            entity.Property(s => s.CreatedAt).HasColumnName("criado_em");
+            entity.Property(s => s.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(s => s.OwnerUser).WithMany().HasForeignKey(s => s.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(s => new { s.Category, s.UsageCount });
         });
     }
 }
