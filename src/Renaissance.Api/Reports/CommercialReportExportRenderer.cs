@@ -122,68 +122,7 @@ public static class CommercialReportExportRenderer
             {
                 var root = doc.RootElement;
 
-                // Country sections (Daily / Weekly)
-                if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var sec in secs.EnumerateArray())
-                    {
-                        var country = GetStr(sec, "country");
-                        if (!string.IsNullOrWhiteSpace(country))
-                            lines.Add(new PdfLine(country, Size: 12, Bold: true, SpaceBefore: 10));
-
-                        if (sec.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
-                        {
-                            foreach (var entry in entries.EnumerateArray())
-                            {
-                                var company = GetStr(entry, "company");
-                                var label = GetStr(entry, "label");
-                                var body = GetStr(entry, "body");
-                                var situation = GetStr(entry, "situation");
-                                var plan = GetStr(entry, "plan");
-                                var text = !string.IsNullOrWhiteSpace(body)
-                                    ? body
-                                    : string.Join(" | ", new[] { situation, plan }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                                var header = string.IsNullOrWhiteSpace(label) ? company : $"{company} ({label})";
-                                if (!string.IsNullOrWhiteSpace(header))
-                                    lines.Add(new PdfLine($"* {header}", Size: 10, Bold: true, Indent: 8, SpaceBefore: 4));
-                                foreach (var wrapped in WrapLines(text, 82))
-                                    lines.Add(new PdfLine(wrapped, Size: 9, Indent: 18));
-                            }
-                        }
-                    }
-                }
-
-                // Tasks
-                if (root.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array && tasks.GetArrayLength() > 0)
-                {
-                    lines.Add(new PdfLine("Tasks", Size: 12, Bold: true, SpaceBefore: 10));
-                    foreach (var t in tasks.EnumerateArray())
-                    {
-                        var lineText = $"* {GetStr(t, "due")} - {GetStr(t, "company")} ({GetStr(t, "country")}): {GetStr(t, "action")}";
-                        foreach (var wrapped in WrapLines(lineText, 84))
-                            lines.Add(new PdfLine(wrapped, Size: 9, Indent: 10, SpaceBefore: 2));
-                    }
-                }
-
-                // Visit rows
-                if (root.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array && rows.GetArrayLength() > 0)
-                {
-                    var visitCountry = GetStr(root, "country");
-                    if (!string.IsNullOrWhiteSpace(visitCountry))
-                        lines.Add(new PdfLine($"{visitCountry} Shortlist", Size: 12, Bold: true, SpaceBefore: 10));
-                    foreach (var r in rows.EnumerateArray())
-                    {
-                        lines.Add(new PdfLine($"* {GetStr(r, "company")} ({GetStr(r, "category")}) - {GetStr(r, "phone")}", Size: 10, Bold: true, Indent: 8, SpaceBefore: 5));
-                        var last = GetStr(r, "lastContact");
-                        var obs = GetStr(r, "observations");
-                        if (!string.IsNullOrWhiteSpace(last))
-                            foreach (var w in WrapLines($"Last contact: {last}", 82)) lines.Add(new PdfLine(w, Size: 9, Indent: 18));
-                        if (!string.IsNullOrWhiteSpace(obs))
-                            foreach (var w in WrapLines($"Observations: {obs}", 82)) lines.Add(new PdfLine(w, Size: 9, Indent: 18));
-                    }
-                }
-
-                // Daily standing sections (exact order from reference PDF)
+                // 1. General Activities Completed & Scheduled Meetings FIRST (exact match to Image 5)
                 var genAct = GetStr(root, "generalActivities");
                 if (string.IsNullOrWhiteSpace(genAct)) genAct = GetStr(root, "activitiesAndMeetings");
                 if (report.Kind == "Daily" || !string.IsNullOrWhiteSpace(genAct))
@@ -215,8 +154,93 @@ public static class CommercialReportExportRenderer
                     }
                 }
 
+                // 2. Country sections (exact match to Image 5: Country -> Company - Category - @social -> Their products -> Body -> Next: labelText)
+                if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var sec in secs.EnumerateArray())
+                    {
+                        var country = GetStr(sec, "country");
+                        if (!string.IsNullOrWhiteSpace(country))
+                            lines.Add(new PdfLine(country, Size: 13, Bold: true, SpaceBefore: 12));
+
+                        if (sec.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var entry in entries.EnumerateArray())
+                            {
+                                var company = GetStr(entry, "company");
+                                var category = GetStr(entry, "category");
+                                var social = GetStr(entry, "social");
+                                var theirProducts = GetStr(entry, "theirProducts");
+                                var label = GetStr(entry, "label");
+                                var labelText = GetStr(entry, "labelText");
+                                var body = GetStr(entry, "body");
+                                var situation = GetStr(entry, "situation");
+                                var plan = GetStr(entry, "plan");
+                                var text = !string.IsNullOrWhiteSpace(body)
+                                    ? body
+                                    : string.Join("\n", new[] { situation, plan }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                                var headerParts = new[] { company, category, social }.Where(x => !string.IsNullOrWhiteSpace(x));
+                                var header = string.Join(" - ", headerParts);
+                                if (!string.IsNullOrWhiteSpace(header))
+                                    lines.Add(new PdfLine(header, Size: 10, Bold: true, SpaceBefore: 8));
+
+                                if (!string.IsNullOrWhiteSpace(theirProducts))
+                                {
+                                    foreach (var wrapped in WrapLines($"Their products: {theirProducts}", 90))
+                                        lines.Add(new PdfLine(wrapped, Size: 8, Muted: true, SpaceBefore: 2));
+                                }
+
+                                if (!string.IsNullOrWhiteSpace(text))
+                                {
+                                    foreach (var wrapped in WrapLines(text, 88))
+                                        lines.Add(new PdfLine(wrapped, Size: 9, SpaceBefore: 2));
+                                }
+
+                                if (!string.IsNullOrWhiteSpace(labelText))
+                                {
+                                    var prefix = string.IsNullOrWhiteSpace(label) ? "Next:" : (label.EndsWith(':') ? label : $"{label}:");
+                                    foreach (var wrapped in WrapLines($"{prefix} {labelText}", 88))
+                                        lines.Add(new PdfLine(wrapped, Size: 9, SpaceBefore: 3));
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Tasks
+                if (root.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array && tasks.GetArrayLength() > 0)
+                {
+                    lines.Add(new PdfLine("Tasks", Size: 12, Bold: true, SpaceBefore: 10));
+                    foreach (var t in tasks.EnumerateArray())
+                    {
+                        var lineText = $"* {GetStr(t, "due")} - {GetStr(t, "company")} ({GetStr(t, "country")}): {GetStr(t, "action")}";
+                        foreach (var wrapped in WrapLines(lineText, 84))
+                            lines.Add(new PdfLine(wrapped, Size: 9, Indent: 10, SpaceBefore: 2));
+                    }
+                }
+
+                // 4. Visit rows
+                if (root.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array && rows.GetArrayLength() > 0)
+                {
+                    var visitCountry = GetStr(root, "country");
+                    if (!string.IsNullOrWhiteSpace(visitCountry))
+                        lines.Add(new PdfLine($"{visitCountry} Shortlist", Size: 12, Bold: true, SpaceBefore: 10));
+                    foreach (var r in rows.EnumerateArray())
+                    {
+                        lines.Add(new PdfLine($"* {GetStr(r, "company")} ({GetStr(r, "category")}) - {GetStr(r, "phone")}", Size: 10, Bold: true, Indent: 8, SpaceBefore: 5));
+                        var last = GetStr(r, "lastContact");
+                        var obs = GetStr(r, "observations");
+                        if (!string.IsNullOrWhiteSpace(last))
+                            foreach (var w in WrapLines($"Last contact: {last}", 82)) lines.Add(new PdfLine(w, Size: 9, Indent: 18));
+                        if (!string.IsNullOrWhiteSpace(obs))
+                            foreach (var w in WrapLines($"Observations: {obs}", 82)) lines.Add(new PdfLine(w, Size: 9, Indent: 18));
+                    }
+                }
+
+                // 5. Closing sections (Improvement Points & Assistance Needed)
                 var imp = GetStr(root, "improvementPoints");
-                if (report.Kind == "Daily" || !string.IsNullOrWhiteSpace(imp))
+                if (!string.IsNullOrWhiteSpace(imp))
                 {
                     lines.Add(new PdfLine("Improvement Points", Size: 12, Bold: true, SpaceBefore: 10));
                     foreach (var raw in SplitNonEmptyLines(imp))
@@ -224,7 +248,7 @@ public static class CommercialReportExportRenderer
                 }
 
                 var assist = GetStr(root, "assistanceNeeded");
-                if (report.Kind == "Daily" || !string.IsNullOrWhiteSpace(assist))
+                if (!string.IsNullOrWhiteSpace(assist))
                 {
                     lines.Add(new PdfLine("Assistance Needed", Size: 12, Bold: true, SpaceBefore: 10));
                     foreach (var raw in SplitNonEmptyLines(assist))

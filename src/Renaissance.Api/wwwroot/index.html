@@ -2206,25 +2206,26 @@
           </div>
         </dialog>
 
-        <!-- MODAL: UNIFIED CLIENT WORKSPACE (Contact History, Follow-up, Proposals, Priority & Transfer) -->
-        <dialog id="client-details-dialog" class="wide" aria-labelledby="client-details-title">
-          <div class="modal-head">
+        <!-- PAGE VIEW: UNIFIED CLIENT WORKSPACE (Full page inside main area, sidebar stays visible) -->
+        <section id="client-details-dialog" aria-labelledby="client-details-title" hidden>
+          <div style="margin-bottom:14px;">
+            <button type="button" class="secondary btn-sm" id="close-client-details">← VOLTAR</button>
+          </div>
+          <div class="page-head" style="border-bottom:1px solid #e6e4de;padding-bottom:16px;margin-bottom:18px;">
             <div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <span id="client-details-priority" class="priority-square prio-C">C</span>
-                <h2 id="client-details-title">Cliente</h2>
+                <h1 id="client-details-title" style="margin:0;">Cliente</h1>
                 <span id="client-details-status" class="badge lead">Lead</span>
                 <span id="client-details-country" class="country-cell muted"></span>
               </div>
-              <p id="client-details-subtitle" class="muted" style="margin:4px 0 0;"></p>
+              <p id="client-details-subtitle" class="muted" style="margin:6px 0 0;"></p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <a id="client-details-open-tab" class="secondary btn-sm" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">↗ Nova aba</a>
               <button type="button" class="secondary btn-sm" id="client-details-edit">Editar cadastro</button>
-              <button type="button" class="modal-close" id="close-client-details" aria-label="Fechar">×</button>
             </div>
           </div>
-          <div class="modal-body">
+          <div class="modal-body" style="padding:0;overflow:visible;">
             <div id="client-stage-bar" class="detail-section" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="key-row-label">Etapa no funil:</span>
@@ -2334,7 +2335,7 @@
               </aside>
             </div>
           </div>
-        </dialog>
+        </section>
 
         <datalist id="country-options">
           <option value="Brazil"></option>
@@ -2903,7 +2904,25 @@
     const clientModal = document.querySelector('#client-modal');
     const clientForm = document.querySelector('#client-form');
     const formNotice = document.querySelector('#form-notice');
-    const clientDetailsDialog = document.querySelector('#client-details-dialog');
+    let lastSalesViewBeforeClient = 'pipeline';
+    const clientDetailsEl = document.querySelector('#client-details-dialog');
+    const clientDetailsDialog = {
+      querySelector: s => clientDetailsEl.querySelector(s),
+      showModal() {
+        for (const id of ['#workspace', '#opportunity-workspace', '#followups-workspace', '#gamification-workspace', '#catalog-workspace', '#orders-workspace', '#scripts-workspace', '#reports-workspace', '#documents-workspace', '#finance-workspace', '#logistics-workspace', '#whatsapp-workspace', '#company-workspace', '#users-workspace']) {
+          const el = document.querySelector(id);
+          if (el) el.hidden = true;
+        }
+        clientDetailsEl.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      },
+      close() {
+        if (!clientDetailsEl.hidden) {
+          clientDetailsEl.hidden = true;
+          selectSalesView(lastSalesViewBeforeClient || 'pipeline');
+        }
+      }
+    };
     const clientInteractionForm = document.querySelector('#client-interaction-form');
     let activeClientDetail = null;
     const opportunityModal = document.querySelector('#opportunity-modal');
@@ -4993,6 +5012,8 @@
     }
 
     async function selectSalesView(view) {
+      lastSalesViewBeforeClient = view;
+      clientDetailsEl.hidden = true;
       const showClients = view === 'clients';
       const showPipeline = view === 'pipeline';
       const showFollowUps = view === 'followups';
@@ -5318,8 +5339,6 @@
       prioEl.textContent = priority;
 
       document.querySelector('#client-details-title').textContent = client.companyName;
-      const openTabLink = document.querySelector('#client-details-open-tab');
-      if (openTabLink) openTabLink.href = `/?client=${encodeURIComponent(client.id)}`;
       const statusBadge = document.querySelector('#client-details-status');
       statusBadge.className = client.status === 'Customer' ? 'badge customer' : 'badge lead';
       statusBadge.textContent = client.status === 'Customer' ? 'Customer' : 'Lead';
@@ -6378,55 +6397,103 @@
       topCard.append(genWrap, meetWrap);
       body.append(topCard);
 
-      // Country sections
+      // Country sections (exact match to Images 3 & 4)
       (d.sections || []).forEach((sec, sIdx) => {
         const card = document.createElement('div');
         card.className = 'rep-card';
         const head = document.createElement('div');
-        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;';
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;';
+        const leftHead = document.createElement('div');
+        leftHead.style.cssText = 'display:flex;align-items:center;gap:12px;';
         const cInput = document.createElement('input');
         cInput.value = sec.country || '';
         cInput.placeholder = 'Country name...';
-        cInput.style.maxWidth = '240px';
+        cInput.style.cssText = 'max-width:240px;font-weight:600;';
         cInput.addEventListener('input', () => { sec.country = cInput.value; renderReportPreviewSheet(); });
+        const countBadge = document.createElement('span');
+        countBadge.className = 'muted';
+        countBadge.style.fontSize = '12px';
+        countBadge.textContent = `${(sec.entries || []).length} companies`;
+        leftHead.append(cInput, countBadge);
+
         const rmCountry = document.createElement('button');
         rmCountry.type = 'button';
         rmCountry.className = 'secondary btn-sm';
         rmCountry.textContent = '× Remove country';
         rmCountry.addEventListener('click', () => { d.sections.splice(sIdx, 1); renderReportEditor(); });
-        head.append(cInput, rmCountry);
+        head.append(leftHead, rmCountry);
         card.append(head);
 
         (sec.entries || []).forEach((entry, eIdx) => {
           const row = document.createElement('div');
           row.className = 'rep-company-card';
-          const rowTop = document.createElement('div');
-          rowTop.className = 'rep-grid-2';
+          row.style.cssText = 'display:grid;gap:8px;';
+
+          // Line 1: Company Name + X button
+          const line1 = document.createElement('div');
+          line1.style.cssText = 'display:flex;gap:8px;align-items:center;';
           const compIn = document.createElement('input');
           compIn.value = entry.company || '';
-          compIn.placeholder = 'Company name';
+          compIn.placeholder = 'COMPANY NAME';
+          compIn.style.cssText = 'flex:1;font-weight:700;';
           compIn.addEventListener('input', () => { entry.company = compIn.value; renderReportPreviewSheet(); });
-          const lblIn = document.createElement('input');
-          lblIn.value = entry.label || '';
-          lblIn.placeholder = 'Status (e.g. Pending, Replied)';
-          lblIn.addEventListener('input', () => { entry.label = lblIn.value; renderReportPreviewSheet(); });
-          rowTop.append(compIn, lblIn);
-
-          const bodyTa = document.createElement('textarea');
-          bodyTa.rows = 3;
-          bodyTa.style.marginTop = '8px';
-          bodyTa.value = entry.body || '';
-          bodyTa.placeholder = 'Contact notes...';
-          bodyTa.addEventListener('input', () => { entry.body = bodyTa.value; renderReportPreviewSheet(); });
-
           const rmRow = document.createElement('button');
           rmRow.type = 'button';
           rmRow.className = 'secondary btn-sm';
-          rmRow.style.marginTop = '8px';
-          rmRow.textContent = '× Remove row';
+          rmRow.textContent = '×';
+          rmRow.title = 'Remove company';
           rmRow.addEventListener('click', () => { sec.entries.splice(eIdx, 1); renderReportEditor(); });
+          line1.append(compIn, rmRow);
 
-          row.append(rowTop, bodyTa, rmRow);
+          // Line 2: Category | @handle · followers
+          const line2 = document.createElement('div');
+          line2.className = 'rep-grid-2';
+          const catIn = document.createElement('input');
+          catIn.value = entry.category || '';
+          catIn.placeholder = 'Wholesaler / Distributor';
+          catIn.addEventListener('input', () => { entry.category = catIn.value; renderReportPreviewSheet(); });
+          const socIn = document.createElement('input');
+          socIn.value = entry.social || '';
+          socIn.placeholder = '@handle · 12k followers';
+          socIn.addEventListener('input', () => { entry.social = socIn.value; renderReportPreviewSheet(); });
+          line2.append(catIn, socIn);
+
+          // Line 3: Their products
+          const prodIn = document.createElement('input');
+          prodIn.value = entry.theirProducts || '';
+          prodIn.placeholder = 'Products they work with (e.g. Nabota 100U ($70.00); Botulax 100U...)';
+          prodIn.addEventListener('input', () => { entry.theirProducts = prodIn.value; renderReportPreviewSheet(); });
+
+          // Line 4: Contact notes body
+          const bodyTa = document.createElement('textarea');
+          bodyTa.rows = 4;
+          bodyTa.value = entry.body || '';
+          bodyTa.placeholder = 'MM/DD - Contact summary...';
+          bodyTa.addEventListener('input', () => { entry.body = bodyTa.value; renderReportPreviewSheet(); });
+
+          // Line 5: Next: dropdown + next action text
+          const line5 = document.createElement('div');
+          line5.style.cssText = 'display:flex;gap:8px;align-items:center;';
+          const lblSel = document.createElement('select');
+          lblSel.style.width = '115px';
+          for (const optVal of ['Next:', 'Pending:', 'Status:']) {
+            const o = document.createElement('option');
+            o.value = optVal;
+            o.textContent = optVal;
+            lblSel.append(o);
+          }
+          const curLbl = (entry.label || 'Next:').endsWith(':') ? (entry.label || 'Next:') : `${entry.label}:`;
+          lblSel.value = ['Next:', 'Pending:', 'Status:'].includes(curLbl) ? curLbl : 'Next:';
+          lblSel.addEventListener('change', () => { entry.label = lblSel.value; renderReportPreviewSheet(); });
+
+          const lblTextIn = document.createElement('input');
+          lblTextIn.style.flex = '1';
+          lblTextIn.value = entry.labelText || '';
+          lblTextIn.placeholder = 'MM/DD - Follow up next step...';
+          lblTextIn.addEventListener('input', () => { entry.labelText = lblTextIn.value; renderReportPreviewSheet(); });
+          line5.append(lblSel, lblTextIn);
+
+          row.append(line1, line2, prodIn, bodyTa, line5);
           card.append(row);
         });
 
@@ -6437,7 +6504,7 @@
         addEntryBtn.textContent = '+ Add company';
         addEntryBtn.addEventListener('click', () => {
           sec.entries = sec.entries || [];
-          sec.entries.push({ company: '', label: 'Contacted', labelText: '', body: '' });
+          sec.entries.push({ company: '', category: '', social: '', theirProducts: '', label: 'Next:', labelText: '', body: '' });
           renderReportEditor();
         });
         card.append(addEntryBtn);
@@ -6831,35 +6898,56 @@
         }
       };
 
-      for (const sec of (d.sections || [])) {
-        if (sec.country) {
-          const h3 = document.createElement('h3');
-          h3.textContent = sec.country;
-          sheet.append(h3);
-        }
-        if ((sec.entries || []).length) {
-          const ul = document.createElement('ul');
-          for (const e of sec.entries) {
-            const li = document.createElement('li');
-            const b = document.createElement('strong');
-            b.textContent = e.label ? `${e.company} (${e.label}): ` : `${e.company}: `;
-            li.append(b, document.createTextNode(e.body || ''));
-            ul.append(li);
-          }
-          sheet.append(ul);
-        }
-      }
-
       if (activeReport.kind === 'Tasks') {
         appendListSection('Scheduled Follow-ups', (d.tasks || []).map(t => `${t.due} - ${t.company} (${t.country}): ${t.action}`).join('\n'));
         appendListSection('Activities and Meetings', d.activitiesAndMeetings);
       } else if (activeReport.kind === 'Visit') {
         appendListSection(`${d.country || 'Visit'} Shortlist`, (d.rows || []).map(r => `${r.company} (${r.phone}) — ${r.observations || r.lastContact || ''}`).join('\n'));
       } else {
+        // Exact Image 5 order: General Activities -> Scheduled Meetings -> Countries -> Improvement / Assistance
         appendListSection('General Activities Completed', d.generalActivities);
         appendListSection('Scheduled Meetings', d.scheduledMeetings);
-        appendListSection('Improvement Points', d.improvementPoints);
-        appendListSection('Assistance Needed', d.assistanceNeeded);
+
+        for (const sec of (d.sections || [])) {
+          if (sec.country) {
+            const h3 = document.createElement('h3');
+            h3.style.fontSize = '16px';
+            h3.textContent = sec.country;
+            sheet.append(h3);
+          }
+          for (const e of (sec.entries || [])) {
+            const headerParts = [e.company, e.category, e.social].filter(x => x && String(x).trim());
+            if (headerParts.length) {
+              const titleP = document.createElement('p');
+              titleP.style.cssText = 'font-weight:700;margin:10px 0 2px 0;color:#111827;';
+              titleP.textContent = headerParts.join(' - ');
+              sheet.append(titleP);
+            }
+            if (e.theirProducts && e.theirProducts.trim()) {
+              const tp = document.createElement('p');
+              tp.className = 'meta';
+              tp.style.margin = '0 0 6px 0';
+              tp.textContent = `Their products: ${e.theirProducts.trim()}`;
+              sheet.append(tp);
+            }
+            if (e.body && e.body.trim()) {
+              const bp = document.createElement('p');
+              bp.style.cssText = 'margin:0 0 6px 0;white-space:pre-wrap;';
+              bp.textContent = e.body.trim();
+              sheet.append(bp);
+            }
+            if (e.labelText && e.labelText.trim()) {
+              const np = document.createElement('p');
+              np.style.cssText = 'margin:0 0 8px 0;';
+              const pref = (e.label || 'Next:').endsWith(':') ? (e.label || 'Next:') : `${e.label}:`;
+              np.textContent = `${pref} ${e.labelText.trim()}`;
+              sheet.append(np);
+            }
+          }
+        }
+
+        if (d.improvementPoints && d.improvementPoints.trim()) appendListSection('Improvement Points', d.improvementPoints);
+        if (d.assistanceNeeded && d.assistanceNeeded.trim()) appendListSection('Assistance Needed', d.assistanceNeeded);
       }
     }
 

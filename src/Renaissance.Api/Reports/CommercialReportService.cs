@@ -203,14 +203,28 @@ public sealed class CommercialReportService(CrmDbContext db)
             {
                 country = countryGroup.Key,
                 entries = countryGroup
-                    .GroupBy(i => i.Client!.CompanyName)
-                    .OrderBy(cg => cg.Key)
-                    .Select(cg => new
+                    .GroupBy(i => i.ClientId)
+                    .OrderBy(cg => cg.First().Client!.CompanyName)
+                    .Select(cg =>
                     {
-                        company = cg.Key,
-                        label = "Contacted",
-                        labelText = string.Empty,
-                        body = string.Join("\n\n", cg.Select(x => x.Notes))
+                        var c = cg.First().Client!;
+                        var handle = ExtractHandle(c.Instagram);
+                        var followersStr = c.InstagramFollowers > 0 ? FormatFollowers(c.InstagramFollowers) : string.Empty;
+                        var social = string.Join(" · ", new[] { handle, followersStr }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                        var nextText = c.NextContactDate.HasValue
+                            ? $"{c.NextContactDate.Value.ToString("MM/dd", CultureInfo.InvariantCulture)} - {c.NextAction ?? "Follow up"}"
+                            : (c.NextAction ?? string.Empty);
+
+                        return new
+                        {
+                            company = c.CompanyName,
+                            category = c.SupplierType?.ToString() ?? string.Empty,
+                            social,
+                            theirProducts = c.ProductsWorked ?? string.Empty,
+                            label = "Next:",
+                            labelText = nextText,
+                            body = string.Join("\n\n", cg.Select(x => $"{x.ContactDate.ToString("MM/dd", CultureInfo.InvariantCulture)} - {x.Notes}"))
+                        };
                     }).ToArray()
             }).ToArray();
 
@@ -672,6 +686,20 @@ public sealed class CommercialReportService(CrmDbContext db)
 
     private static string FormatFollowers(long count) =>
         count >= 1000 ? $"{(count / 1000.0).ToString("0.#", CultureInfo.InvariantCulture)}k followers" : $"{count} followers";
+
+    private static string ExtractHandle(string? instagram)
+    {
+        if (string.IsNullOrWhiteSpace(instagram)) return string.Empty;
+        var s = instagram.Trim();
+        if (s.StartsWith('@')) return s;
+        var idx = s.IndexOf("instagram.com/", StringComparison.OrdinalIgnoreCase);
+        if (idx >= 0)
+        {
+            var rest = s[(idx + "instagram.com/".Length)..].Trim('/');
+            return string.IsNullOrWhiteSpace(rest) ? string.Empty : $"@{rest}";
+        }
+        return s;
+    }
 
     private static CommercialReportDetailView ToDetail(CommercialReport report) => new(
         report.Id,
