@@ -1996,6 +1996,52 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Tasks.SellerSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("DailyNewContactsTarget")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("meta_novos_contatos_dia");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("departamento_exibicao");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome_exibicao");
+
+                    b.Property<int>("FollowUpHorizonDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(7)
+                        .HasColumnName("horizonte_followup_dias");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("metas_vendedor", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_metas_vendedor_contatos_dia", "meta_novos_contatos_dia > 0");
+
+                            t.HasCheckConstraint("ck_metas_vendedor_horizonte", "horizonte_followup_dias >= 1 AND horizonte_followup_dias <= 90");
+                        });
+                });
+
             modelBuilder.Entity("Renaissance.Api.Data.AuditLog", b =>
                 {
                     b.HasOne("Renaissance.Api.Data.User", "User")
@@ -2373,6 +2419,17 @@ namespace Renaissance.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("OwnerUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Tasks.SellerSettings", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", "User")
+                        .WithOne()
+                        .HasForeignKey("Renaissance.Api.Tasks.SellerSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Renaissance.Api.Logistics.LogisticsOrder", b =>

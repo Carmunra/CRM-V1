@@ -921,9 +921,18 @@
               <p class="subtitle">Veja exatamente quando precisa voltar a fazer contato com cada cliente, ordenado por urgência.</p>
             </div>
             <div class="page-actions">
+              <button id="open-seller-settings-modal" class="secondary" type="button">Metas do vendedor</button>
               <button id="refresh-followups" class="secondary" type="button">Atualizar</button>
               <button id="followups-new-client" type="button">+ Novo cliente</button>
             </div>
+          </div>
+
+          <div id="seller-daily-goal-bar" class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;margin-bottom:14px;">
+            <div>
+              <strong id="seller-goal-label">Meta diária de contatos: 0 / 10</strong>
+              <span class="muted" id="seller-goal-horizon" style="margin-left:10px;font-size:12px;">Horizonte de follow-up: 7 dias</span>
+            </div>
+            <span class="muted" id="seller-goal-pct" style="font-size:13px;font-weight:600;">0%</span>
           </div>
 
           <div class="kpi-grid">
@@ -1836,6 +1845,31 @@
               <div class="form-actions">
                 <button type="button" class="secondary" id="cancel-opportunity-modal">Cancelar</button>
                 <button id="save-opportunity" type="submit">Criar oportunidade</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: SELLER PROFILE & DAILY TARGETS -->
+        <dialog id="seller-settings-modal" aria-labelledby="seller-settings-title">
+          <div class="modal-head">
+            <h2 id="seller-settings-title">Perfil e Metas do Vendedor</h2>
+            <button type="button" class="modal-close" id="close-seller-settings" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="seller-settings-form" class="modal-form">
+              <div class="grid-two">
+                <label>Nome de exibição<input name="displayName" maxlength="120" placeholder="Seu nome nos relatórios"></label>
+                <label>Departamento<input name="department" maxlength="80" placeholder="Ex.: Exportação LATAM"></label>
+              </div>
+              <div class="grid-two">
+                <label>Meta diária de contatos<input name="dailyNewContactsTarget" type="number" min="1" max="500" required value="10"></label>
+                <label>Horizonte de follow-up (dias)<input name="followUpHorizonDays" type="number" min="1" max="90" required value="7"></label>
+              </div>
+              <p id="seller-settings-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="cancel-seller-settings">Cancelar</button>
+                <button type="submit" id="save-seller-settings">Salvar metas</button>
               </div>
             </form>
           </div>
@@ -4650,7 +4684,7 @@
       document.querySelector('#users-tab').setAttribute('aria-selected', String(showUsers));
 
       if (showPipeline) await loadOpportunities();
-      if (showFollowUps) { await loadClients(); await loadOpportunities(); }
+      if (showFollowUps) { await Promise.all([loadClients(), loadOpportunities(), loadSellerTasksSummary()]); }
       if (showGamification) await loadGamificationSummary();
       if (showClients) await loadClients();
       if (showCatalog) await loadCatalog();
@@ -5938,7 +5972,70 @@
     document.querySelector('#refresh-orders').addEventListener('click', loadOrders);
     document.querySelector('#refresh-users').addEventListener('click', loadAdminUsers);
     document.querySelector('#refresh-opportunities').addEventListener('click', loadOpportunities);
-    document.querySelector('#refresh-followups').addEventListener('click', async () => { await loadClients(); await loadOpportunities(); });
+    document.querySelector('#refresh-followups').addEventListener('click', async () => { await Promise.all([loadClients(), loadOpportunities(), loadSellerTasksSummary()]); });
+
+    async function loadSellerTasksSummary() {
+      try {
+        const resp = await fetch('/api/tasks');
+        if (!resp.ok) return;
+        const summary = await resp.json();
+        const target = summary.dailyNewContactsTarget || 10;
+        const done = summary.newContactsToday || 0;
+        const pct = Math.min(100, Math.round((done / target) * 100));
+        document.querySelector('#seller-goal-label').textContent = `Meta diária de contatos: ${done} / ${target}`;
+        document.querySelector('#seller-goal-horizon').textContent = `Horizonte de follow-up: ${summary.followUpHorizonDays} dias`;
+        document.querySelector('#seller-goal-pct').textContent = `${pct}%`;
+      } catch {}
+    }
+
+    const sellerSettingsModal = document.querySelector('#seller-settings-modal');
+    const sellerSettingsForm = document.querySelector('#seller-settings-form');
+    document.querySelector('#open-seller-settings-modal').addEventListener('click', async () => {
+      const notice = document.querySelector('#seller-settings-notice');
+      notice.textContent = '';
+      try {
+        const resp = await fetch('/api/profile/settings');
+        if (resp.ok) {
+          const s = await resp.json();
+          sellerSettingsForm.elements.namedItem('displayName').value = s.displayName || '';
+          sellerSettingsForm.elements.namedItem('department').value = s.department || '';
+          sellerSettingsForm.elements.namedItem('dailyNewContactsTarget').value = s.dailyNewContactsTarget || 10;
+          sellerSettingsForm.elements.namedItem('followUpHorizonDays').value = s.followUpHorizonDays || 7;
+        }
+      } catch {}
+      sellerSettingsModal.showModal();
+    });
+    document.querySelector('#close-seller-settings').addEventListener('click', () => sellerSettingsModal.close());
+    document.querySelector('#cancel-seller-settings').addEventListener('click', () => sellerSettingsModal.close());
+    sellerSettingsForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#seller-settings-notice');
+      const btn = document.querySelector('#save-seller-settings');
+      notice.textContent = '';
+      btn.disabled = true;
+      const data = new FormData(sellerSettingsForm);
+      const payload = {
+        displayName: String(data.get('displayName') || '').trim() || null,
+        department: String(data.get('department') || '').trim() || null,
+        dailyNewContactsTarget: Number(data.get('dailyNewContactsTarget') || 10),
+        followUpHorizonDays: Number(data.get('followUpHorizonDays') || 7)
+      };
+      try {
+        const resp = await fetch('/api/profile/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(result?.error || 'Não foi possível salvar as metas.');
+        sellerSettingsModal.close();
+        await loadSellerTasksSummary();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao salvar metas.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.querySelector('#refresh-gamification').addEventListener('click', loadGamificationSummary);
 
     document.querySelector('#wa-refresh-status').addEventListener('click', loadWhatsAppStatus);

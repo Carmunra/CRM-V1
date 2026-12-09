@@ -4,6 +4,7 @@ using Renaissance.Api.Catalog;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Proposals;
 using Renaissance.Api.Scripts;
+using Renaissance.Api.Tasks;
 
 namespace Renaissance.Api.Data;
 
@@ -33,6 +34,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<LogisticsOrderReservation> LogisticsOrderReservations => Set<LogisticsOrderReservation>();
     public DbSet<LogisticsIncident> LogisticsIncidents => Set<LogisticsIncident>();
     public DbSet<SalesScript> SalesScripts => Set<SalesScript>();
+    public DbSet<SellerSettings> SellerSettings => Set<SellerSettings>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -831,6 +833,24 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(s => s.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne(s => s.OwnerUser).WithMany().HasForeignKey(s => s.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(s => new { s.Category, s.UsageCount });
+        });
+
+        modelBuilder.Entity<SellerSettings>(entity =>
+        {
+            entity.ToTable("metas_vendedor", "core", table =>
+            {
+                table.HasCheckConstraint("ck_metas_vendedor_contatos_dia", "meta_novos_contatos_dia > 0");
+                table.HasCheckConstraint("ck_metas_vendedor_horizonte", "horizonte_followup_dias >= 1 AND horizonte_followup_dias <= 90");
+            });
+            entity.HasKey(s => s.UserId);
+            entity.Property(s => s.UserId).HasColumnName("usuario_id");
+            entity.Property(s => s.DisplayName).HasColumnName("nome_exibicao").HasMaxLength(120);
+            entity.Property(s => s.Department).HasColumnName("departamento_exibicao").HasMaxLength(80);
+            entity.Property(s => s.DailyNewContactsTarget).HasColumnName("meta_novos_contatos_dia").HasDefaultValue(10);
+            entity.Property(s => s.FollowUpHorizonDays).HasColumnName("horizonte_followup_dias").HasDefaultValue(7);
+            entity.Property(s => s.CreatedAt).HasColumnName("criado_em");
+            entity.Property(s => s.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(s => s.User).WithOne().HasForeignKey<SellerSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
