@@ -682,6 +682,9 @@
     .prod-tier-3 { color:#b91c1c; }
     .prod-icon-btn { width:32px; height:32px; padding:0 !important; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1px solid #e2e0d9; background:#fff; color:#374151; cursor:pointer; text-decoration:none; }
     .prod-icon-btn:hover { background:#f3f2ee; }
+    .ask-ai-fab { position:fixed; right:24px; bottom:24px; z-index:900; background:#1a432b !important; color:#fff !important; border:none !important; border-radius:12px !important; padding:10px 16px !important; font-size:13px !important; font-weight:600; box-shadow:0 8px 24px rgba(20,45,30,.28); display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+    .ask-ai-fab:hover { background:#143522 !important; }
+    .ask-ai-fab[hidden] { display:none !important; }
     @media (max-width: 900px) { .rep-grid-3, .rep-grid-2 { grid-template-columns:1fr; } .rep-preview-sheet { padding:24px; } }
   </style>
 </head>
@@ -2072,6 +2075,31 @@
           </div>
         </dialog>
 
+        <!-- MODAL: ASK AI ASSISTANT -->
+        <dialog id="ask-ai-modal" aria-labelledby="ask-ai-title">
+          <div class="modal-head">
+            <h2 id="ask-ai-title">Ask AI — Renaissance Bio CRM</h2>
+            <button type="button" class="modal-close" id="close-ask-ai" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body" style="display:grid;gap:12px;">
+            <p class="muted" style="margin:0;font-size:12px;">Consulte seus clientes, preços do catálogo ou peça sugestões de mensagens e planos comerciais.</p>
+            <div id="ask-ai-history" style="display:grid;gap:10px;max-height:320px;overflow:auto;"></div>
+            <form id="ask-ai-form" class="modal-form" style="gap:10px;">
+              <textarea id="ask-ai-input" rows="3" maxlength="2000" required placeholder="Ex.: Qual o preço especial de Botulax 100U e quais clientes do Paraguai têm follow-up esta semana?"></textarea>
+              <p id="ask-ai-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button type="button" class="secondary" id="clear-ask-ai">Limpar</button>
+                <button type="submit" class="rep-btn-dark" id="send-ask-ai">Enviar pergunta</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <button id="ask-ai-fab" type="button" class="ask-ai-fab" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16.01"/><line x1="16" y1="16" x2="16" y2="16.01"/></svg>
+          <span>Ask AI</span>
+        </button>
+
         <!-- MODAL: REPORT SAVED VERSIONS -->
         <dialog id="report-versions-modal" class="wide" aria-labelledby="report-versions-title">
           <div class="modal-head">
@@ -3216,6 +3244,7 @@
       document.querySelector('#scripts-tab').hidden = !salesAccess;
       document.querySelector('#reports-tab').hidden = !salesAccess;
       document.querySelector('#documents-tab').hidden = !salesAccess;
+      document.querySelector('#ask-ai-fab').hidden = !salesAccess;
       document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
       document.querySelector('#whatsapp-tab').hidden = !canManageCatalog();
@@ -6422,10 +6451,19 @@
       });
       body.append(addCountryBtn);
 
-      // Closing sections
+      // AI Closing sections
       const closingCard = document.createElement('div');
       closingCard.className = 'rep-card';
-      closingCard.innerHTML = '<span class="rep-eyebrow">CLOSING SECTIONS</span><p class="muted" style="font-size:12px;margin:0 0 12px 0;">Improvement points and assistance needed for this daily report.</p>';
+      const closingHead = document.createElement('div');
+      closingHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;';
+      closingHead.innerHTML = '<div><span class="rep-eyebrow" style="margin-bottom:2px;">AI CLOSING SECTIONS</span><p class="muted" style="font-size:12px;margin:0;">Reads each account history and drafts the two standing daily-report sections.</p></div>';
+      const draftAiBtn = document.createElement('button');
+      draftAiBtn.type = 'button';
+      draftAiBtn.className = 'rep-btn-dark btn-sm';
+      draftAiBtn.textContent = '✨ Draft with AI';
+      closingHead.append(draftAiBtn);
+      closingCard.append(closingHead);
+
       const closingGrid = document.createElement('div');
       closingGrid.className = 'rep-grid-2';
 
@@ -6433,7 +6471,7 @@
       impWrap.innerHTML = '<span class="rep-eyebrow">IMPROVEMENT POINTS</span>';
       const impTa = document.createElement('textarea');
       impTa.rows = 3;
-      impTa.placeholder = 'Write the improvement points before sending.';
+      impTa.placeholder = 'Use Draft with AI, or write the improvement point before sending.';
       impTa.value = d.improvementPoints || '';
       impTa.addEventListener('input', () => { d.improvementPoints = impTa.value; renderReportPreviewSheet(); });
       impWrap.append(impTa);
@@ -6447,6 +6485,41 @@
       assTa.addEventListener('input', () => { d.assistanceNeeded = assTa.value; renderReportPreviewSheet(); });
       assWrap.append(assTa);
 
+      draftAiBtn.addEventListener('click', async () => {
+        const notice = document.querySelector('#rep-editor-notice');
+        notice.textContent = '';
+        notice.classList.remove('ok');
+        draftAiBtn.disabled = true;
+        draftAiBtn.textContent = 'Drafting...';
+        try {
+          const summary = (d.sections || []).map(s => `${s.country}: ${(s.entries || []).map(e => `${e.company} - ${e.body}`).join('; ')}`).join('\n');
+          const resp = await fetch('/api/ai/daily-closing', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+            body: JSON.stringify({
+              reportDate: activeReport.reportDate,
+              generalActivities: d.generalActivities || '',
+              scheduledMeetings: d.scheduledMeetings || '',
+              countryEntriesSummary: summary
+            })
+          });
+          const res = await resp.json().catch(() => null);
+          if (!resp.ok) throw new Error(res?.error || 'Não foi possível gerar com IA.');
+          d.improvementPoints = res.improvementPoints || '';
+          d.assistanceNeeded = res.assistanceNeeded || '';
+          impTa.value = d.improvementPoints;
+          assTa.value = d.assistanceNeeded;
+          renderReportPreviewSheet();
+          notice.textContent = 'Seções de fechamento geradas pela IA!';
+          notice.classList.add('ok');
+        } catch (err) {
+          notice.textContent = err.message || 'Erro ao chamar IA.';
+        } finally {
+          draftAiBtn.disabled = false;
+          draftAiBtn.textContent = '✨ Draft with AI';
+        }
+      });
+
       closingGrid.append(impWrap, assWrap);
       closingCard.append(closingGrid);
       body.append(closingCard);
@@ -6454,6 +6527,59 @@
 
     function renderWeeklyEditorBody(body) {
       const d = activeReport.data;
+
+      // PLAN COLUMN banner with Fill empty plans button (exact match to screenshot 6)
+      const allEntries = (d.sections || []).flatMap(s => s.entries || []);
+      const emptyPlansCount = allEntries.filter(e => !(e.plan || '').trim()).length;
+      const planBanner = document.createElement('div');
+      planBanner.className = 'rep-card';
+      planBanner.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;';
+      planBanner.innerHTML = `<div><span class="rep-eyebrow" style="margin-bottom:2px;">PLAN COLUMN</span><p class="muted" style="font-size:12px;margin:0;">${emptyPlansCount === 0 ? 'Every company on this sheet has a plan.' : `${emptyPlansCount} company(ies) without a plan yet.`}</p></div>`;
+      const fillBtn = document.createElement('button');
+      fillBtn.type = 'button';
+      fillBtn.className = emptyPlansCount > 0 ? 'rep-btn-dark btn-sm' : 'secondary btn-sm';
+      fillBtn.disabled = emptyPlansCount === 0;
+      fillBtn.textContent = '✨ Fill empty plans';
+      fillBtn.addEventListener('click', async () => {
+        const notice = document.querySelector('#rep-editor-notice');
+        notice.textContent = '';
+        notice.classList.remove('ok');
+        fillBtn.disabled = true;
+        let filled = 0;
+        try {
+          for (const sec of (d.sections || [])) {
+            for (const entry of (sec.entries || [])) {
+              if ((entry.plan || '').trim()) continue;
+              fillBtn.textContent = `Generating (${filled + 1}/${emptyPlansCount})...`;
+              const resp = await fetch('/api/ai/weekly-plan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({
+                  company: entry.company,
+                  category: entry.category,
+                  item: entry.item,
+                  situation: entry.situation,
+                  referenceDate: activeReport.periodEnd || activeReport.reportDate
+                })
+              });
+              const res = await resp.json().catch(() => null);
+              if (!resp.ok) throw new Error(res?.error || 'Erro ao gerar plano com IA.');
+              entry.plan = res.plan || '';
+              filled++;
+            }
+          }
+          renderReportEditor();
+          notice.textContent = `${filled} plano(s) preenchido(s) automaticamente pela IA!`;
+          notice.classList.add('ok');
+        } catch (err) {
+          notice.textContent = err.message || 'Erro ao preencher planos.';
+          fillBtn.disabled = false;
+          fillBtn.textContent = '✨ Fill empty plans';
+        }
+      });
+      planBanner.append(fillBtn);
+      body.append(planBanner);
+
       (d.sections || []).forEach((sec, sIdx) => {
         const card = document.createElement('div');
         card.className = 'rep-card';
@@ -6505,10 +6631,54 @@
           const row2 = document.createElement('div');
           row2.className = 'rep-grid-3';
           row2.style.marginTop = '12px';
+          const planWrap = document.createElement('div');
+          const planHead = document.createElement('div');
+          planHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;';
+          planHead.innerHTML = '<span class="rep-eyebrow" style="margin:0;">PLAN — MM/DD + NEXT ACTION</span>';
+          const suggestBtn = document.createElement('button');
+          suggestBtn.type = 'button';
+          suggestBtn.className = 'secondary btn-sm';
+          suggestBtn.style.cssText = 'padding:3px 9px;font-size:11px;';
+          suggestBtn.textContent = '✨ Suggest';
+          planHead.append(suggestBtn);
+          const planTa = document.createElement('textarea');
+          planTa.rows = 6;
+          planTa.value = entry.plan || '';
+          planTa.addEventListener('input', () => { entry.plan = planTa.value; });
+          suggestBtn.addEventListener('click', async () => {
+            const notice = document.querySelector('#rep-editor-notice');
+            notice.textContent = '';
+            suggestBtn.disabled = true;
+            suggestBtn.textContent = '...';
+            try {
+              const resp = await fetch('/api/ai/weekly-plan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({
+                  company: entry.company,
+                  category: entry.category,
+                  item: entry.item,
+                  situation: entry.situation,
+                  referenceDate: activeReport.periodEnd || activeReport.reportDate
+                })
+              });
+              const res = await resp.json().catch(() => null);
+              if (!resp.ok) throw new Error(res?.error || 'Não foi possível sugerir o plano.');
+              entry.plan = res.plan || '';
+              planTa.value = entry.plan;
+            } catch (err) {
+              notice.textContent = err.message || 'Erro ao chamar IA.';
+            } finally {
+              suggestBtn.disabled = false;
+              suggestBtn.textContent = '✨ Suggest';
+            }
+          });
+          planWrap.append(planHead, planTa);
+
           row2.append(
             mkField('ITEM — OFFER · PHONE · E-MAIL · THEIR PRODUCTS WITH PRICE', entry.item, 6, v => { entry.item = v; }),
             mkField('SITUATION — MM/DD, ONE ENTRY PER CONTACT', entry.situation, 6, v => { entry.situation = v; }),
-            mkField('PLAN — MM/DD + NEXT ACTION', entry.plan, 6, v => { entry.plan = v; })
+            planWrap
           );
 
           const rmRow = document.createElement('button');
@@ -6796,6 +6966,66 @@
       document.querySelector('#report-versions-modal').showModal();
     });
     document.querySelector('#close-report-versions').addEventListener('click', () => document.querySelector('#report-versions-modal').close());
+
+    // Ask AI floating assistant
+    const askAiModal = document.querySelector('#ask-ai-modal');
+    const askAiHistory = document.querySelector('#ask-ai-history');
+    document.querySelector('#ask-ai-fab').addEventListener('click', () => {
+      document.querySelector('#ask-ai-notice').textContent = '';
+      askAiModal.showModal();
+    });
+    document.querySelector('#close-ask-ai').addEventListener('click', () => askAiModal.close());
+    document.querySelector('#clear-ask-ai').addEventListener('click', () => {
+      askAiHistory.replaceChildren();
+      document.querySelector('#ask-ai-notice').textContent = '';
+    });
+    document.querySelector('#ask-ai-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = document.querySelector('#ask-ai-input');
+      const notice = document.querySelector('#ask-ai-notice');
+      const btn = document.querySelector('#send-ask-ai');
+      const question = input.value.trim();
+      if (!question) return;
+      notice.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Pensando...';
+
+      const qCard = document.createElement('div');
+      qCard.className = 'rep-company-card';
+      qCard.style.margin = '0';
+      qCard.innerHTML = `<span class="rep-eyebrow">VOCÊ</span>`;
+      const qP = document.createElement('p');
+      qP.style.cssText = 'margin:0;white-space:pre-wrap;font-size:13px;';
+      qP.textContent = question;
+      qCard.append(qP);
+      askAiHistory.append(qCard);
+      input.value = '';
+
+      try {
+        const resp = await fetch('/api/ai/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({ question })
+        });
+        const res = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(res?.error || 'Não foi possível consultar a IA.');
+        const aCard = document.createElement('div');
+        aCard.className = 'rep-card';
+        aCard.style.cssText = 'margin:0;background:#f4f8f5;border-color:#cfe0d4;';
+        aCard.innerHTML = `<span class="rep-eyebrow" style="color:#1a432b;">RENAISSANCE AI</span>`;
+        const aP = document.createElement('p');
+        aP.style.cssText = 'margin:0;white-space:pre-wrap;font-size:13px;';
+        aP.textContent = res.answer || '';
+        aCard.append(aP);
+        askAiHistory.append(aCard);
+        askAiHistory.scrollTop = askAiHistory.scrollHeight;
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao consultar IA.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Enviar pergunta';
+      }
+    });
     document.querySelector('#refresh-scripts').addEventListener('click', loadScripts);
 
     let salesScripts = [];

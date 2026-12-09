@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Renaissance.Api.Ai;
 using Renaissance.Api.Auth;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Clients;
@@ -56,6 +57,9 @@ builder.Services.AddScoped<SellerTasksService>();
 builder.Services.AddScoped<CommercialReportService>();
 builder.Services.AddScoped<CommercialDocumentService>();
 builder.Services.AddHttpClient("EvolutionApi");
+builder.Services.AddHttpClient("GeminiApi", client => client.Timeout = TimeSpan.FromSeconds(45));
+builder.Services.AddSingleton<IGeminiClient, GeminiHttpClient>();
+builder.Services.AddScoped<CrmAiService>();
 builder.Services.AddSingleton<IWhatsAppGateway, EvolutionWhatsAppClient>();
 builder.Services.AddScoped<WhatsAppAutomationService>();
 builder.Services.AddHostedService<DailyProspectDigestWorker>();
@@ -294,6 +298,7 @@ app.MapSalesScriptEndpoints();
 app.MapSellerTasksEndpoints();
 app.MapCommercialReportEndpoints();
 app.MapCommercialDocumentEndpoints();
+app.MapCrmAiEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {
