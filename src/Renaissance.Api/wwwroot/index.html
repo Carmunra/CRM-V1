@@ -708,6 +708,11 @@
           <span class="nav-label">Relatórios</span>
           <span id="nav-reports-count" class="nav-pill">0</span>
         </button>
+        <button id="documents-tab" type="button" aria-controls="documents-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-label">Documentos</span>
+          <span id="nav-documents-count" class="nav-pill">0</span>
+        </button>
         <button id="open-pricing-calc" type="button" hidden>
           <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16" y2="18.01"/></svg>
           <span class="nav-label">Calculadora</span>
@@ -1183,6 +1188,40 @@
                 <tbody id="catalog-rows"></tbody>
               </table>
               <p id="catalog-empty" class="empty-state" hidden>Nenhum produto cadastrado no catálogo.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3E: ARQUIVO DE DOCUMENTOS -->
+        <section id="documents-workspace" aria-label="Arquivo de documentos" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">DOCUMENT ARCHIVE</div>
+              <h1>Documentos</h1>
+              <p class="subtitle">Repositório seguro de catálogos, certificados, tabelas e arquivos comerciais (PDF, PNG, JPG, DOCX, XLSX até 5 MB).</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-documents" class="secondary" type="button">Atualizar</button>
+              <button id="open-document-modal" type="button">+ Enviar documento</button>
+            </div>
+          </div>
+          <p id="documents-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Título</th>
+                    <th>Categoria</th>
+                    <th>Arquivo</th>
+                    <th>Tamanho</th>
+                    <th>Enviado por</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="documents-rows"></tbody>
+              </table>
+              <p id="documents-empty" class="empty-state" hidden>Nenhum documento enviado ainda.</p>
             </div>
           </div>
         </section>
@@ -1885,6 +1924,29 @@
               <div class="form-actions">
                 <button type="button" class="secondary" id="cancel-opportunity-modal">Cancelar</button>
                 <button id="save-opportunity" type="submit">Criar oportunidade</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: UPLOAD COMMERCIAL DOCUMENT -->
+        <dialog id="document-modal" aria-labelledby="document-form-title">
+          <div class="modal-head">
+            <h2 id="document-form-title">Enviar documento</h2>
+            <button type="button" class="modal-close" id="close-document-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="document-form" class="modal-form">
+              <div class="grid-two">
+                <label>Título<input name="title" required maxlength="200" placeholder="Ex.: Catálogo Toxinas 2026"></label>
+                <label>Categoria<input name="category" maxlength="60" placeholder="Ex.: Catalog, Certificate, General" value="General"></label>
+              </div>
+              <label>Descrição (opcional)<input name="description" maxlength="1000" placeholder="Resumo do documento"></label>
+              <label>Arquivo (PDF, PNG, JPG, DOCX ou XLSX · máx. 5 MB)<input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"></label>
+              <p id="document-form-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button id="cancel-document-upload" class="secondary" type="button">Cancelar</button>
+                <button id="save-document-btn" type="submit">Enviar arquivo</button>
               </div>
             </form>
           </div>
@@ -3086,6 +3148,7 @@
       document.querySelector('#orders-tab').hidden = !salesAccess;
       document.querySelector('#scripts-tab').hidden = !salesAccess;
       document.querySelector('#reports-tab').hidden = !salesAccess;
+      document.querySelector('#documents-tab').hidden = !salesAccess;
       document.querySelector('#open-pricing-calc').hidden = !salesAccess;
       document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
@@ -4731,6 +4794,7 @@
       const showOrders = view === 'orders';
       const showScripts = view === 'scripts';
       const showReports = view === 'reports';
+      const showDocuments = view === 'documents';
       const showFinance = view === 'finance';
       const showLogistics = view === 'logistics';
       const showWhatsApp = view === 'whatsapp';
@@ -4745,6 +4809,7 @@
       document.querySelector('#orders-workspace').hidden = !showOrders;
       document.querySelector('#scripts-workspace').hidden = !showScripts;
       document.querySelector('#reports-workspace').hidden = !showReports;
+      document.querySelector('#documents-workspace').hidden = !showDocuments;
       document.querySelector('#finance-workspace').hidden = !showFinance;
       document.querySelector('#logistics-workspace').hidden = !showLogistics;
       document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
@@ -4759,6 +4824,7 @@
       document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
       document.querySelector('#scripts-tab').setAttribute('aria-selected', String(showScripts));
       document.querySelector('#reports-tab').setAttribute('aria-selected', String(showReports));
+      document.querySelector('#documents-tab').setAttribute('aria-selected', String(showDocuments));
       document.querySelector('#finance-tab').setAttribute('aria-selected', String(showFinance));
       document.querySelector('#logistics-tab').setAttribute('aria-selected', String(showLogistics));
       document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
@@ -4773,6 +4839,7 @@
       if (showOrders) await loadOrders();
       if (showScripts) await loadScripts();
       if (showReports) await loadReports();
+      if (showDocuments) await loadDocuments();
       if (showFinance) await loadFinanceWorkspace();
       if (showLogistics) await loadLogisticsWorkspace();
       if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
@@ -5746,6 +5813,104 @@
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
     document.querySelector('#scripts-tab').addEventListener('click', () => selectSalesView('scripts'));
     document.querySelector('#reports-tab').addEventListener('click', () => selectSalesView('reports'));
+    document.querySelector('#documents-tab').addEventListener('click', () => selectSalesView('documents'));
+    document.querySelector('#refresh-documents').addEventListener('click', loadDocuments);
+
+    let commercialDocuments = [];
+
+    async function loadDocuments() {
+      const notice = document.querySelector('#documents-notice');
+      notice.textContent = '';
+      try {
+        const resp = await fetch('/api/documents');
+        if (!resp.ok) throw new Error('Não foi possível carregar os documentos.');
+        commercialDocuments = await resp.json();
+        document.querySelector('#nav-documents-count').textContent = String(commercialDocuments.length);
+        renderDocuments();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao carregar documentos.';
+      }
+    }
+
+    function renderDocuments() {
+      const tbody = document.querySelector('#documents-rows');
+      const empty = document.querySelector('#documents-empty');
+      tbody.replaceChildren();
+      for (const doc of commercialDocuments) {
+        const tr = document.createElement('tr');
+        const tdTitle = document.createElement('td');
+        tdTitle.textContent = doc.title;
+        const tdCat = document.createElement('td');
+        tdCat.textContent = doc.category || 'General';
+        const tdFile = document.createElement('td');
+        tdFile.textContent = doc.fileName;
+        const tdSize = document.createElement('td');
+        tdSize.textContent = `${(doc.sizeBytes / 1024).toFixed(1)} KB`;
+        const tdOwner = document.createElement('td');
+        tdOwner.textContent = doc.ownerName || '—';
+        const tdAct = document.createElement('td');
+        tdAct.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+        const dl = document.createElement('a');
+        dl.href = `/api/documents/${doc.id}/download`;
+        dl.className = 'secondary btn-sm';
+        dl.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;';
+        dl.textContent = 'Baixar';
+        tdAct.append(dl);
+
+        if (canManageCatalog() || (currentUser && doc.ownerUserId === currentUser.id)) {
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'secondary btn-sm';
+          rm.textContent = 'Remover';
+          rm.addEventListener('click', async () => {
+            if (!confirm(`Remover o documento "${doc.title}"?`)) return;
+            const resp = await fetch(`/api/documents/${doc.id}`, {
+              method: 'DELETE',
+              headers: { 'X-CSRF-TOKEN': csrfToken }
+            });
+            if (resp.ok) await loadDocuments();
+          });
+          tdAct.append(rm);
+        }
+
+        tr.append(tdTitle, tdCat, tdFile, tdSize, tdOwner, tdAct);
+        tbody.append(tr);
+      }
+      empty.hidden = commercialDocuments.length > 0;
+    }
+
+    document.querySelector('#open-document-modal').addEventListener('click', () => {
+      const form = document.querySelector('#document-form');
+      form.reset();
+      form.elements.namedItem('category').value = 'General';
+      document.querySelector('#document-form-notice').textContent = '';
+      document.querySelector('#document-modal').showModal();
+    });
+    document.querySelector('#close-document-modal').addEventListener('click', () => document.querySelector('#document-modal').close());
+    document.querySelector('#cancel-document-upload').addEventListener('click', () => document.querySelector('#document-modal').close());
+    document.querySelector('#document-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#document-form-notice');
+      const btn = document.querySelector('#save-document-btn');
+      notice.textContent = '';
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/documents', {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': csrfToken },
+          body: new FormData(event.target)
+        });
+        const result = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(result?.error || 'Não foi possível enviar o documento.');
+        document.querySelector('#document-modal').close();
+        await loadDocuments();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao enviar documento.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.querySelector('#refresh-reports').addEventListener('click', loadReports);
 
     let commercialReports = [];

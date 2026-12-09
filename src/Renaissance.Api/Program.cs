@@ -18,6 +18,7 @@ using Renaissance.Api.Catalog;
 using Renaissance.Api.Clients;
 using Renaissance.Api.Company;
 using Renaissance.Api.Data;
+using Renaissance.Api.Documents;
 using Renaissance.Api.Gamification;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Opportunities;
@@ -53,6 +54,7 @@ builder.Services.AddScoped<LogisticsOrderService>();
 builder.Services.AddScoped<SalesScriptService>();
 builder.Services.AddScoped<SellerTasksService>();
 builder.Services.AddScoped<CommercialReportService>();
+builder.Services.AddScoped<CommercialDocumentService>();
 builder.Services.AddHttpClient("EvolutionApi");
 builder.Services.AddSingleton<IWhatsAppGateway, EvolutionWhatsAppClient>();
 builder.Services.AddScoped<WhatsAppAutomationService>();
@@ -291,6 +293,7 @@ app.MapLogisticsEndpoints();
 app.MapSalesScriptEndpoints();
 app.MapSellerTasksEndpoints();
 app.MapCommercialReportEndpoints();
+app.MapCommercialDocumentEndpoints();
 
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {

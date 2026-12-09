@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
+using Renaissance.Api.Documents;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Proposals;
 using Renaissance.Api.Reports;
@@ -38,6 +39,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<SellerSettings> SellerSettings => Set<SellerSettings>();
     public DbSet<CommercialReport> CommercialReports => Set<CommercialReport>();
     public DbSet<CommercialReportRevision> CommercialReportRevisions => Set<CommercialReportRevision>();
+    public DbSet<CommercialDocument> CommercialDocuments => Set<CommercialDocument>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -895,6 +897,30 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(rev => rev.Snapshot).HasColumnName("snapshot").IsRequired();
             entity.HasOne(rev => rev.OwnerUser).WithMany().HasForeignKey(rev => rev.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(rev => new { rev.ReportId, rev.SavedAt });
+        });
+
+        modelBuilder.Entity<CommercialDocument>(entity =>
+        {
+            entity.ToTable("documentos", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_documentos_tamanho", "tamanho_bytes > 0 AND tamanho_bytes <= 5242880");
+            });
+            entity.HasKey(d => d.Id);
+            entity.Property(d => d.Id).HasColumnName("id");
+            entity.Property(d => d.OwnerUserId).HasColumnName("usuario_id");
+            entity.Property(d => d.Title).HasColumnName("titulo").HasMaxLength(200).IsRequired();
+            entity.Property(d => d.Description).HasColumnName("descricao").HasMaxLength(1000);
+            entity.Property(d => d.Category).HasColumnName("categoria").HasMaxLength(60).IsRequired().HasDefaultValue("General");
+            entity.Property(d => d.FileName).HasColumnName("nome_arquivo").HasMaxLength(200).IsRequired();
+            entity.Property(d => d.MimeType).HasColumnName("mime_type").HasMaxLength(120).IsRequired();
+            entity.Property(d => d.SizeBytes).HasColumnName("tamanho_bytes");
+            entity.Property(d => d.Sha256).HasColumnName("sha256").HasMaxLength(64).IsRequired();
+            entity.Property(d => d.ContentBytes).HasColumnName("conteudo_binario").IsRequired();
+            entity.Property(d => d.ArchivedAt).HasColumnName("arquivado_em");
+            entity.Property(d => d.CreatedAt).HasColumnName("criado_em");
+            entity.Property(d => d.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(d => d.OwnerUser).WithMany().HasForeignKey(d => d.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(d => new { d.Category, d.CreatedAt });
         });
     }
 }
