@@ -2207,6 +2207,23 @@
             <p id="client-details-notice" class="notice" role="status" aria-live="polite"></p>
             <div class="contact-split">
               <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+                <section class="action-card" aria-labelledby="client-followup-title">
+                  <h3 id="client-followup-title" class="action-card-kicker">Próxima ação &amp; data de retorno</h3>
+                  <form id="client-followup-form" class="modal-form">
+                    <div class="grid-two">
+                      <label>Próxima ação
+                        <input name="nextAction" maxlength="500" placeholder="Ex.: Retornar ligação para confirmar pedido inicial">
+                      </label>
+                      <label>Data do próximo contato
+                        <input name="nextContactDate" type="date">
+                      </label>
+                    </div>
+                    <div class="form-actions" style="margin-top:0;">
+                      <button id="save-client-followup" type="submit" class="btn-sm">Salvar próximo contato</button>
+                    </div>
+                  </form>
+                </section>
+
                 <section class="contact-history-card" aria-labelledby="client-contact-history-title">
                   <h3 id="client-contact-history-title" class="contact-history-kicker">Histórico de contatos &amp; conversa</h3>
                   <form id="client-interaction-form" class="contact-log-box">
@@ -2235,23 +2252,6 @@
                   </form>
                   <ol id="client-contact-feed" class="contact-feed"></ol>
                   <p id="client-contact-empty" class="muted" hidden>Nenhum contato registrado ainda para esta conta.</p>
-                </section>
-
-                <section class="action-card" aria-labelledby="client-followup-title">
-                  <h3 id="client-followup-title" class="action-card-kicker">Próxima ação &amp; data de retorno</h3>
-                  <form id="client-followup-form" class="modal-form">
-                    <div class="grid-two">
-                      <label>Próxima ação
-                        <input name="nextAction" maxlength="500" placeholder="Ex.: Retornar ligação para confirmar pedido inicial">
-                      </label>
-                      <label>Data do próximo contato
-                        <input name="nextContactDate" type="date">
-                      </label>
-                    </div>
-                    <div class="form-actions" style="margin-top:0;">
-                      <button id="save-client-followup" type="submit" class="btn-sm">Salvar próximo contato</button>
-                    </div>
-                  </form>
                 </section>
 
                 <section class="detail-section" aria-labelledby="client-proposals-title">
