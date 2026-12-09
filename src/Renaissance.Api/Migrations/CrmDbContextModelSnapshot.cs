@@ -69,6 +69,11 @@ namespace Renaissance.Api.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("primeira_oferta");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("imagem_url");
+
                     b.Property<string>("InternationalDescription")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)")

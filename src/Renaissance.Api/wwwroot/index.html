@@ -660,6 +660,28 @@
     .rep-preview-sheet .meta { color:#6b7280; font-size:12px; margin:2px 0; }
     .rep-preview-sheet ul { margin:4px 0 8px 18px; padding:0; }
     .rep-preview-sheet li { margin-bottom:4px; }
+    .prod-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:18px; }
+    .prod-card { background:#fff; border:1px solid #e6e4de; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; transition:box-shadow .15s ease; }
+    .prod-card:hover { box-shadow:0 6px 20px rgba(20,30,24,.06); }
+    .prod-card.discontinued { opacity:.65; }
+    .prod-photo { aspect-ratio:4/3; background:#f2f3f0; display:flex; align-items:center; justify-content:center; color:#6b7280; overflow:hidden; position:relative; }
+    .prod-photo img { width:100%; height:100%; object-fit:cover; }
+    .prod-body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; flex:1; }
+    .prod-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .prod-cat { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#6b7280; font-weight:700; }
+    .prod-name { font-size:16px; color:#111827; margin:2px 0 0 0; font-weight:700; }
+    .prod-name span { font-weight:400; color:#4b5563; margin-left:4px; }
+    .prod-desc { font-size:13px; color:#6b7280; margin:0; min-height:20px; line-height:1.45; }
+    .prod-unit-pill { display:inline-block; align-self:flex-start; border:1px solid #d7d5ce; border-radius:999px; padding:3px 10px; font-size:11px; font-weight:600; color:#4b5563; letter-spacing:.04em; text-transform:uppercase; }
+    .prod-tiers { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:auto; padding-top:4px; }
+    .prod-tier-box { border:1px solid #e6e4de; border-radius:10px; padding:8px 6px; text-align:center; background:#fafaf8; }
+    .prod-tier-lbl { display:block; font-size:10px; letter-spacing:.06em; color:#6b7280; font-weight:700; margin-bottom:2px; }
+    .prod-tier-val { font-size:14px; font-weight:700; }
+    .prod-tier-1 { color:#1a432b; }
+    .prod-tier-2 { color:#c26a19; }
+    .prod-tier-3 { color:#b91c1c; }
+    .prod-icon-btn { width:32px; height:32px; padding:0 !important; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1px solid #e2e0d9; background:#fff; color:#374151; cursor:pointer; text-decoration:none; }
+    .prod-icon-btn:hover { background:#f3f2ee; }
     @media (max-width: 900px) { .rep-grid-3, .rep-grid-2 { grid-template-columns:1fr; } .rep-preview-sheet { padding:24px; } }
   </style>
 </head>
@@ -1158,9 +1180,9 @@
         <section id="catalog-workspace" aria-label="Catálogo comercial" hidden>
           <div class="page-head">
             <div>
-              <div class="eyebrow">COMMERCIAL CATALOG</div>
-              <h1 id="catalog-title">Produtos</h1>
-              <p class="subtitle">Preços de referência e piso mínimo em USD para composição de propostas comerciais.</p>
+              <div class="eyebrow">TECHNICAL PRODUCT CATALOG</div>
+              <h1 id="catalog-title">Produtos &amp; Ficha Técnica</h1>
+              <p class="subtitle">Catálogo comercial com fotos, características técnicas e 3 faixas de preço em USD (separado do controle físico de Estoque/Logística).</p>
             </div>
             <div class="page-actions">
               <button id="refresh-catalog" class="secondary" type="button">Atualizar</button>
@@ -1168,44 +1190,38 @@
             </div>
           </div>
 
-          <div class="kpi-grid">
+          <div class="kpi-grid" style="margin-bottom:16px;">
             <div class="kpi-card">
-              <span class="kpi-label">Produtos no catálogo</span>
+              <span class="kpi-label">PRODUCTS</span>
               <span class="kpi-value" id="kpi-catalog-total">0</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Moeda oficial</span>
-              <span class="kpi-value">USD</span>
+              <span class="kpi-label">ACTIVE</span>
+              <span class="kpi-value" id="kpi-catalog-active">0</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Permissão de edição</span>
-              <span class="kpi-value" id="kpi-catalog-role" style="font-size:15px;padding-top:6px;">Consulta</span>
+              <span class="kpi-label">WITH PHOTO</span>
+              <span class="kpi-value" id="kpi-catalog-photos">0</span>
+              <span class="muted" id="kpi-catalog-photos-pct" style="font-size:12px;">0%</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Política de piso</span>
-              <span class="kpi-value" style="font-size:15px;padding-top:6px;">Aprovação Gerencial</span>
+              <span class="kpi-label">CATEGORIES</span>
+              <span class="kpi-value" id="kpi-catalog-categories">0</span>
             </div>
+          </div>
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+            <div class="rep-pills" id="catalog-category-pills"></div>
+            <input id="catalog-search" type="search" placeholder="Search product, presentation or characteristics..." style="flex:1;min-width:240px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#374151;margin:0;cursor:pointer;">
+              <input id="catalog-show-discontinued" type="checkbox" style="width:auto;margin:0;">
+              <span>Show discontinued</span>
+            </label>
           </div>
 
           <p id="catalog-notice" class="notice" role="status" aria-live="polite"></p>
-
-          <div class="table-card">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Produto</th>
-                    <th>Categoria</th>
-                    <th>1ª / 2ª / Especial (USD)</th>
-                    <th>Ref. / Mínimo (USD)</th>
-                    <th id="catalog-actions-head" hidden></th>
-                  </tr>
-                </thead>
-                <tbody id="catalog-rows"></tbody>
-              </table>
-              <p id="catalog-empty" class="empty-state" hidden>Nenhum produto cadastrado no catálogo.</p>
-            </div>
-          </div>
+          <div id="catalog-cards-grid" class="prod-grid"></div>
+          <p id="catalog-empty" class="empty-state" hidden>Nenhum produto encontrado no catálogo.</p>
         </section>
 
         <!-- VIEW 3E: ARQUIVO DE DOCUMENTOS -->
@@ -2145,10 +2161,16 @@
                 <label>Preço de referência (USD)<input name="referencePrice" type="number" min="0.01" step="0.01" required></label>
                 <label>Preço mínimo (USD)<input name="minimumPrice" type="number" min="0.01" step="0.01" required></label>
               </div>
+              <label>URL da foto do produto (opcional)<input name="imageUrl" maxlength="1000" placeholder="https://.../foto-produto.jpg"></label>
               <label>Observação de tabela<input name="note" maxlength="500" placeholder="Ex.: Special price from at least 100 vials"></label>
-              <label>Descrição<textarea name="description" rows="2" maxlength="1000" placeholder="Detalhes comerciais do produto"></textarea></label>
+              <label>Características / Ficha Técnica<textarea name="description" rows="4" maxlength="1000" placeholder="Composição, indicações, concentração, modo de uso..."></textarea></label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="isActive" checked>
+                <span>Produto ativo no catálogo (desmarque para descontinuar)</span>
+              </label>
               <p id="catalog-form-notice" class="notice" role="status" aria-live="polite"></p>
               <div class="form-actions">
+                <a id="catalog-download-datasheet" class="secondary btn-sm" href="#" style="text-decoration:none;display:inline-flex;align-items:center;margin-right:auto;" hidden>Ficha Técnica (PDF)</a>
                 <button id="cancel-catalog-edit" class="secondary" type="button">Cancelar</button>
                 <button id="save-catalog-product" type="submit">Cadastrar produto</button>
               </div>
@@ -4593,56 +4615,158 @@
       renderCatalog();
     }
 
+    let catalogFilterCategory = '';
+    const usdFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
+
     function renderCatalog() {
       const manager = canManageCatalog();
       document.querySelector('#open-catalog-modal').hidden = !manager;
-      document.querySelector('#catalog-actions-head').hidden = !manager;
-      document.querySelector('#kpi-catalog-total').textContent = String(catalogProducts.length);
-      document.querySelector('#kpi-catalog-role').textContent = manager ? 'Gestão Completa' : 'Somente Consulta';
-      catalogRows.replaceChildren();
-      for (const product of catalogProducts) {
-        const row = document.createElement('tr');
-        const name = document.createElement('td');
-        const strong = document.createElement('span');
-        strong.className = 'cell-title';
-        strong.textContent = product.presentation ? `${product.name} · ${product.presentation}` : product.name;
-        name.append(strong);
-        if (product.note) {
-          const noteSub = document.createElement('span');
-          noteSub.className = 'cell-sub';
-          noteSub.textContent = product.note;
-          name.append(noteSub);
-        }
-        const category = document.createElement('td');
-        category.textContent = product.category || '—';
-        const tiers = document.createElement('td');
-        const tierParts = [
-          product.firstOffer ? `1ª ${proposalMoney.format(product.firstOffer)}` : null,
-          product.secondOffer ? `2ª ${proposalMoney.format(product.secondOffer)}` : null,
-          product.specialOffer ? `Esp. ${proposalMoney.format(product.specialOffer)}` : null
-        ].filter(Boolean);
-        tiers.textContent = tierParts.length ? tierParts.join(' · ') : '—';
-        const refMin = document.createElement('td');
-        refMin.textContent = `${proposalMoney.format(product.referencePrice)} / ${proposalMoney.format(product.minimumPrice)}`;
-        row.append(name, category, tiers, refMin);
-        if (manager) {
-          const actions = document.createElement('td');
-          const edit = document.createElement('button');
-          edit.type = 'button';
-          edit.className = 'secondary btn-sm';
-          edit.textContent = 'Editar';
-          edit.addEventListener('click', () => beginCatalogEdit(product));
-          actions.append(edit);
-          row.append(actions);
-        }
-        catalogRows.append(row);
+
+      const totalCount = catalogProducts.length;
+      const activeList = catalogProducts.filter(p => p.isActive !== false);
+      const photoCount = catalogProducts.filter(p => p.imageUrl && p.imageUrl.trim()).length;
+      const cats = [...new Set(catalogProducts.map(p => (p.category || 'Other').trim() || 'Other'))].sort();
+
+      document.querySelector('#kpi-catalog-total').textContent = String(totalCount);
+      document.querySelector('#kpi-catalog-active').textContent = String(activeList.length);
+      document.querySelector('#kpi-catalog-photos').textContent = String(photoCount);
+      document.querySelector('#kpi-catalog-photos-pct').textContent = totalCount ? `${Math.round((photoCount / totalCount) * 100)}%` : '0%';
+      document.querySelector('#kpi-catalog-categories').textContent = String(cats.length);
+
+      const showDiscontinued = Boolean(document.querySelector('#catalog-show-discontinued')?.checked);
+      const baseList = showDiscontinued ? catalogProducts : activeList;
+
+      // Render category pills
+      const pillsWrap = document.querySelector('#catalog-category-pills');
+      pillsWrap.replaceChildren();
+      const addPill = (label, catVal, count) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rep-pill' + (catalogFilterCategory === catVal ? ' active' : '');
+        btn.innerHTML = `${label} <span class="rep-pill-count">${count}</span>`;
+        btn.addEventListener('click', () => { catalogFilterCategory = catVal; renderCatalog(); });
+        pillsWrap.append(btn);
+      };
+      addPill('All', '', baseList.length);
+      for (const c of cats) {
+        const count = baseList.filter(p => ((p.category || 'Other').trim() || 'Other') === c).length;
+        addPill(c, c, count);
       }
-      catalogEmpty.hidden = catalogProducts.length > 0;
+
+      const term = (document.querySelector('#catalog-search')?.value || '').trim().toLowerCase();
+      const filtered = baseList.filter(p => {
+        const pCat = (p.category || 'Other').trim() || 'Other';
+        if (catalogFilterCategory && pCat !== catalogFilterCategory) return false;
+        if (!term) return true;
+        return [p.name, p.presentation, p.category, p.description, p.note, p.sku]
+          .some(v => String(v || '').toLowerCase().includes(term));
+      });
+
+      const grid = document.querySelector('#catalog-cards-grid');
+      grid.replaceChildren();
+      for (const product of filtered) {
+        const card = document.createElement('article');
+        card.className = 'prod-card' + (product.isActive === false ? ' discontinued' : '');
+
+        const photo = document.createElement('div');
+        photo.className = 'prod-photo';
+        if (product.imageUrl && product.imageUrl.trim()) {
+          const img = document.createElement('img');
+          img.src = product.imageUrl.trim();
+          img.alt = product.name;
+          img.loading = 'lazy';
+          photo.append(img);
+        } else {
+          photo.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="2" y1="2" x2="22" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" y1="13.5" x2="6" y2="21"/><path d="M18 12l3 3v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h14a2 2 0 0 1 2 2v7"/></svg>';
+        }
+
+        const body = document.createElement('div');
+        body.className = 'prod-body';
+
+        const head = document.createElement('div');
+        head.className = 'prod-head';
+        const titleBox = document.createElement('div');
+        const catEl = document.createElement('div');
+        catEl.className = 'prod-cat';
+        catEl.textContent = (product.category || 'OTHER').toUpperCase();
+        const nameEl = document.createElement('div');
+        nameEl.className = 'prod-name';
+        nameEl.textContent = product.name;
+        if (product.presentation) {
+          const pres = document.createElement('span');
+          pres.textContent = product.presentation;
+          nameEl.append(pres);
+        }
+        titleBox.append(catEl, nameEl);
+
+        const icons = document.createElement('div');
+        icons.style.cssText = 'display:flex;gap:6px;';
+        const pdfA = document.createElement('a');
+        pdfA.href = `/api/catalog/products/${product.id}/datasheet.pdf`;
+        pdfA.className = 'prod-icon-btn';
+        pdfA.title = 'Baixar Ficha Técnica (PDF)';
+        pdfA.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>';
+        icons.append(pdfA);
+
+        if (manager) {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'prod-icon-btn';
+          editBtn.title = 'Editar Ficha Técnica';
+          editBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+          editBtn.addEventListener('click', () => beginCatalogEdit(product));
+          icons.append(editBtn);
+        }
+        head.append(titleBox, icons);
+
+        const desc = document.createElement('p');
+        desc.className = 'prod-desc';
+        desc.textContent = product.description && product.description.trim()
+          ? product.description.trim()
+          : 'No characteristics filled in yet.';
+
+        const unitPill = document.createElement('span');
+        unitPill.className = 'prod-unit-pill';
+        const uQty = product.unitsPerBox || 1;
+        const uLbl = (product.unitLabel || 'VIAL').toUpperCase();
+        unitPill.textContent = `${uQty} ${uLbl}`;
+
+        const tiers = document.createElement('div');
+        tiers.className = 'prod-tiers';
+        const p1 = product.firstOffer ?? product.referencePrice;
+        const p2 = product.secondOffer ?? null;
+        const p3 = product.specialOffer ?? product.minimumPrice;
+        const mkTier = (lbl, val, cls) => {
+          const box = document.createElement('div');
+          box.className = 'prod-tier-box';
+          const l = document.createElement('span');
+          l.className = 'prod-tier-lbl';
+          l.textContent = lbl;
+          const v = document.createElement('span');
+          v.className = `prod-tier-val ${cls}`;
+          v.textContent = val != null ? usdFmt.format(val).replace('US$', '$').trim() : '—';
+          box.append(l, v);
+          return box;
+        };
+        tiers.append(
+          mkTier('1ST', p1, 'prod-tier-1'),
+          mkTier('2ND', p2, 'prod-tier-2'),
+          mkTier('3RD', p3, 'prod-tier-3')
+        );
+
+        body.append(head, desc, unitPill, tiers);
+        card.append(photo, body);
+        grid.append(card);
+      }
+      catalogEmpty.hidden = filtered.length > 0;
     }
+
+    document.querySelector('#catalog-search').addEventListener('input', renderCatalog);
+    document.querySelector('#catalog-show-discontinued').addEventListener('change', renderCatalog);
 
     function beginCatalogEdit(product) {
       editingCatalogId = product.id;
-      document.querySelector('#catalog-form-title').textContent = 'Editar produto';
+      document.querySelector('#catalog-form-title').textContent = 'Editar Ficha Técnica';
       document.querySelector('#save-catalog-product').textContent = 'Salvar alterações';
       catalogForm.elements.namedItem('name').value = product.name;
       catalogForm.elements.namedItem('presentation').value = product.presentation ?? '';
@@ -4654,8 +4778,13 @@
       catalogForm.elements.namedItem('specialOffer').value = product.specialOffer ?? '';
       catalogForm.elements.namedItem('referencePrice').value = product.referencePrice;
       catalogForm.elements.namedItem('minimumPrice').value = product.minimumPrice;
+      catalogForm.elements.namedItem('imageUrl').value = product.imageUrl ?? '';
       catalogForm.elements.namedItem('note').value = product.note ?? '';
       catalogForm.elements.namedItem('description').value = product.description ?? '';
+      catalogForm.elements.namedItem('isActive').checked = product.isActive !== false;
+      const dsLink = document.querySelector('#catalog-download-datasheet');
+      dsLink.href = `/api/catalog/products/${product.id}/datasheet.pdf`;
+      dsLink.hidden = false;
       catalogFormNotice.textContent = '';
       catalogModal.showModal();
     }
@@ -4663,6 +4792,8 @@
     function resetCatalogForm() {
       editingCatalogId = null;
       catalogForm.reset();
+      catalogForm.elements.namedItem('isActive').checked = true;
+      document.querySelector('#catalog-download-datasheet').hidden = true;
       document.querySelector('#catalog-form-title').textContent = 'Novo produto';
       document.querySelector('#save-catalog-product').textContent = 'Cadastrar produto';
       catalogFormNotice.textContent = '';
@@ -5590,6 +5721,8 @@
         specialOffer: parseOptionalNum('specialOffer'),
         referencePrice: Number(data.get('referencePrice')),
         minimumPrice: Number(data.get('minimumPrice')),
+        imageUrl: parseOptionalStr('imageUrl'),
+        isActive: Boolean(catalogForm.elements.namedItem('isActive')?.checked),
         note: parseOptionalStr('note'),
         description: parseOptionalStr('description')
       };

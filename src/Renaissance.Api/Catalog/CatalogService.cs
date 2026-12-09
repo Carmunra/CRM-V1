@@ -17,7 +17,8 @@ public sealed record SaveCatalogProductRequest(
     string? Note = null,
     string? Description = null,
     int? SortOrder = null,
-    bool? IsActive = null);
+    bool? IsActive = null,
+    string? ImageUrl = null);
 
 public sealed record CatalogProductView(
     Guid Id,
@@ -44,7 +45,8 @@ public sealed record CatalogProductView(
     string? UnitLabel = null,
     string? Note = null,
     string? Description = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? ImageUrl = null);
 
 public sealed class CatalogValidationException(string message) : Exception(message);
 
@@ -85,6 +87,7 @@ public sealed class CatalogService(CrmDbContext db)
             SpecialOffer = validated.SpecialOffer,
             UnitsPerBox = validated.UnitsPerBox,
             UnitLabel = validated.UnitLabel,
+            ImageUrl = validated.ImageUrl,
             Note = validated.Note,
             Description = validated.Description,
             SortOrder = validated.SortOrder ?? 0,
@@ -116,6 +119,7 @@ public sealed class CatalogService(CrmDbContext db)
         if (request.SpecialOffer is not null) product.SpecialOffer = validated.SpecialOffer;
         if (request.UnitsPerBox is not null) product.UnitsPerBox = validated.UnitsPerBox;
         if (request.UnitLabel is not null) product.UnitLabel = validated.UnitLabel;
+        if (request.ImageUrl is not null) product.ImageUrl = validated.ImageUrl;
         if (request.Note is not null) product.Note = validated.Note;
         if (request.Description is not null) product.Description = validated.Description;
         if (validated.SortOrder.HasValue) product.SortOrder = validated.SortOrder.Value;
@@ -165,13 +169,14 @@ public sealed class CatalogService(CrmDbContext db)
         var presentation = OptionalText(request.Presentation, 100, "Apresentação");
         var category = OptionalText(request.Category, 100, "Categoria");
         var unitLabel = OptionalText(request.UnitLabel, 40, "Rótulo da unidade");
+        var imageUrl = OptionalText(request.ImageUrl, 1000, "URL da foto");
         var note = OptionalText(request.Note, 500, "Observação");
         var description = OptionalText(request.Description, 1000, "Descrição");
 
         return new ValidatedCatalogProduct(
             name, referencePrice, minimumPrice, presentation, category,
             request.FirstOffer, request.SecondOffer, request.SpecialOffer,
-            request.UnitsPerBox, unitLabel, note, description,
+            request.UnitsPerBox, unitLabel, imageUrl, note, description,
             request.SortOrder, request.IsActive);
     }
 
@@ -211,7 +216,8 @@ public sealed class CatalogService(CrmDbContext db)
         product.UnitLabel,
         product.Note,
         product.Description,
-        product.SortOrder);
+        product.SortOrder,
+        product.ImageUrl);
 
     private sealed record ValidatedCatalogProduct(
         string Name,
@@ -224,6 +230,7 @@ public sealed class CatalogService(CrmDbContext db)
         decimal? SpecialOffer,
         int? UnitsPerBox,
         string? UnitLabel,
+        string? ImageUrl,
         string? Note,
         string? Description,
         int? SortOrder,

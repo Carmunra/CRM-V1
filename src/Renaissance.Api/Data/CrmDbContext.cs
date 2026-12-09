@@ -388,6 +388,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(product => product.NetWeightGrams).HasColumnName("peso_liquido_unit_g").HasPrecision(12, 3);
             entity.Property(product => product.UnitsPerBox).HasColumnName("unidades_por_caixa");
             entity.Property(product => product.UnitLabel).HasColumnName("unidade_rotulo").HasMaxLength(40);
+            entity.Property(product => product.ImageUrl).HasColumnName("imagem_url").HasMaxLength(1000);
             entity.Property(product => product.BoxLengthCm).HasColumnName("caixa_comprimento_cm").HasPrecision(10, 2);
             entity.Property(product => product.BoxWidthCm).HasColumnName("caixa_largura_cm").HasPrecision(10, 2);
             entity.Property(product => product.BoxHeightCm).HasColumnName("caixa_altura_cm").HasPrecision(10, 2);

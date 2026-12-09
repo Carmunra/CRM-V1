@@ -19,6 +19,7 @@ public sealed class CatalogProduct
     public decimal? NetWeightGrams { get; set; }
     public int? UnitsPerBox { get; set; }
     public string? UnitLabel { get; set; }
+    public string? ImageUrl { get; set; }
     public decimal? BoxLengthCm { get; set; }
     public decimal? BoxWidthCm { get; set; }
     public decimal? BoxHeightCm { get; set; }

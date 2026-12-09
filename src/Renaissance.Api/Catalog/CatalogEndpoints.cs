@@ -18,6 +18,20 @@ public static class CatalogEndpoints
             return product is null ? Results.NotFound() : Results.Ok(product);
         }).RequireAuthorization(AuthorizationPolicies.CatalogRead);
 
+        catalog.MapGet("/{id:guid}/datasheet.pdf", async (
+            Guid id,
+            HttpResponse response,
+            CatalogService service,
+            CancellationToken cancellationToken) =>
+        {
+            var product = await service.GetAsync(id, cancellationToken);
+            if (product is null) return Results.NotFound();
+            var bytes = CatalogDatasheetPdfRenderer.Render(product);
+            response.Headers.CacheControl = "no-store";
+            var safeName = string.Concat(product.Name.ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-')).Trim('-');
+            return Results.File(bytes, "application/pdf", $"datasheet-{safeName}.pdf");
+        }).RequireAuthorization(AuthorizationPolicies.CatalogRead);
+
         catalog.MapPost("", async (
             SaveCatalogProductRequest request,
             CatalogService service,

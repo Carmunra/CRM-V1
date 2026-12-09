@@ -203,6 +203,13 @@ public sealed class CatalogApiTests
         Assert.Equal(50, product.GetProperty("unitsPerBox").GetInt32());
         Assert.Equal("vial", product.GetProperty("unitLabel").GetString());
         Assert.Equal("Special price from at least 100 vials", product.GetProperty("note").GetString());
+
+        var productId = product.GetProperty("id").GetGuid();
+        using var pdfResp = await managerClient.GetAsync($"/api/catalog/products/{productId}/datasheet.pdf");
+        Assert.Equal(HttpStatusCode.OK, pdfResp.StatusCode);
+        Assert.Equal("application/pdf", pdfResp.Content.Headers.ContentType?.MediaType);
+        var pdfBytes = await pdfResp.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(pdfBytes, 0, 8));
     }
 
     private static async Task LoginAsync(HttpClient client, string email)
