@@ -1939,6 +1939,107 @@ namespace Renaissance.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Reports.CommercialReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arquivado_em");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("conteudo");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("departamento");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateOnly?>("PeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("periodo_fim");
+
+                    b.Property<string>("PreparedBy")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("preparado_por");
+
+                    b.Property<DateOnly>("ReportDate")
+                        .HasColumnType("date")
+                        .HasColumnName("data_relatorio");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "ReportDate");
+
+                    b.ToTable("relatorios", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Executive', 'Salesperson', 'Visit')");
+                        });
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Reports.CommercialReportRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("relatorio_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("salvo_em");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ReportId", "SavedAt");
+
+                    b.ToTable("relatorio_revisoes", "comercial");
+                });
+
             modelBuilder.Entity("Renaissance.Api.Scripts.SalesScript", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2410,6 +2511,34 @@ namespace Renaissance.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Renaissance.Api.Reports.CommercialReport", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Reports.CommercialReportRevision", b =>
+                {
+                    b.HasOne("Renaissance.Api.Data.User", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Renaissance.Api.Reports.CommercialReport", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+                });
+
             modelBuilder.Entity("Renaissance.Api.Scripts.SalesScript", b =>
                 {
                     b.HasOne("Renaissance.Api.Data.User", "OwnerUser")
@@ -2442,6 +2571,11 @@ namespace Renaissance.Api.Migrations
             modelBuilder.Entity("Renaissance.Api.Proposals.Proposal", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Renaissance.Api.Reports.CommercialReport", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 #pragma warning restore 612, 618
         }

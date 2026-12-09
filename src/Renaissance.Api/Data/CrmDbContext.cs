@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Catalog;
 using Renaissance.Api.Logistics;
 using Renaissance.Api.Proposals;
+using Renaissance.Api.Reports;
 using Renaissance.Api.Scripts;
 using Renaissance.Api.Tasks;
 
@@ -35,6 +36,8 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
     public DbSet<LogisticsIncident> LogisticsIncidents => Set<LogisticsIncident>();
     public DbSet<SalesScript> SalesScripts => Set<SalesScript>();
     public DbSet<SellerSettings> SellerSettings => Set<SellerSettings>();
+    public DbSet<CommercialReport> CommercialReports => Set<CommercialReport>();
+    public DbSet<CommercialReportRevision> CommercialReportRevisions => Set<CommercialReportRevision>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -79,6 +82,10 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
         if (ChangeTracker.Entries<StockMovement>().Any(entry =>
                 entry.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Stock movements are append-only and cannot be changed or deleted.");
+
+        if (ChangeTracker.Entries<CommercialReportRevision>().Any(entry =>
+                entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Report revisions are append-only and cannot be changed or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -851,6 +858,43 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options) : DbCon
             entity.Property(s => s.CreatedAt).HasColumnName("criado_em");
             entity.Property(s => s.UpdatedAt).HasColumnName("atualizado_em");
             entity.HasOne(s => s.User).WithOne().HasForeignKey<SellerSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CommercialReport>(entity =>
+        {
+            entity.ToTable("relatorios", "comercial", table =>
+            {
+                table.HasCheckConstraint("ck_relatorios_tipo", "tipo IN ('Daily', 'Weekly', 'Executive', 'Salesperson', 'Visit')");
+            });
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.OwnerUserId).HasColumnName("usuario_id");
+            entity.Property(r => r.Kind).HasColumnName("tipo").HasMaxLength(30).IsRequired();
+            entity.Property(r => r.Title).HasColumnName("titulo").HasMaxLength(200).IsRequired();
+            entity.Property(r => r.PreparedBy).HasColumnName("preparado_por").HasMaxLength(160);
+            entity.Property(r => r.Department).HasColumnName("departamento").HasMaxLength(80);
+            entity.Property(r => r.ReportDate).HasColumnName("data_relatorio");
+            entity.Property(r => r.PeriodEnd).HasColumnName("periodo_fim");
+            entity.Property(r => r.Content).HasColumnName("conteudo").IsRequired();
+            entity.Property(r => r.ArchivedAt).HasColumnName("arquivado_em");
+            entity.Property(r => r.CreatedAt).HasColumnName("criado_em");
+            entity.Property(r => r.UpdatedAt).HasColumnName("atualizado_em");
+            entity.HasOne(r => r.OwnerUser).WithMany().HasForeignKey(r => r.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(r => r.Revisions).WithOne().HasForeignKey(rev => rev.ReportId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => new { r.OwnerUserId, r.ReportDate });
+        });
+
+        modelBuilder.Entity<CommercialReportRevision>(entity =>
+        {
+            entity.ToTable("relatorio_revisoes", "comercial");
+            entity.HasKey(rev => rev.Id);
+            entity.Property(rev => rev.Id).HasColumnName("id");
+            entity.Property(rev => rev.ReportId).HasColumnName("relatorio_id");
+            entity.Property(rev => rev.OwnerUserId).HasColumnName("usuario_id");
+            entity.Property(rev => rev.SavedAt).HasColumnName("salvo_em");
+            entity.Property(rev => rev.Snapshot).HasColumnName("snapshot").IsRequired();
+            entity.HasOne(rev => rev.OwnerUser).WithMany().HasForeignKey(rev => rev.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(rev => new { rev.ReportId, rev.SavedAt });
         });
     }
 }

@@ -703,6 +703,11 @@
           <span class="nav-label">Scripts</span>
           <span id="nav-scripts-count" class="nav-pill">0</span>
         </button>
+        <button id="reports-tab" type="button" aria-controls="reports-workspace" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+          <span class="nav-label">Relatórios</span>
+          <span id="nav-reports-count" class="nav-pill">0</span>
+        </button>
         <button id="open-pricing-calc" type="button" hidden>
           <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16" y2="18.01"/></svg>
           <span class="nav-label">Calculadora</span>
@@ -1178,6 +1183,41 @@
                 <tbody id="catalog-rows"></tbody>
               </table>
               <p id="catalog-empty" class="empty-state" hidden>Nenhum produto cadastrado no catálogo.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3D: RELATÓRIOS COMERCIAIS -->
+        <section id="reports-workspace" aria-label="Relatórios comerciais" hidden>
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">COMMERCIAL REPORTS</div>
+              <h1>Relatórios</h1>
+              <p class="subtitle">Gere relatórios Diários, Semanais, Executivos ou de Visita diretamente do banco, com histórico de revisões e exportação em PDF/DOCX.</p>
+            </div>
+            <div class="page-actions">
+              <button id="refresh-reports" class="secondary" type="button">Atualizar</button>
+              <button id="open-report-modal" type="button">+ Novo relatório</button>
+            </div>
+          </div>
+
+          <p id="reports-notice" class="notice" role="status" aria-live="polite"></p>
+          <div class="table-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Título</th>
+                    <th>Período</th>
+                    <th>Autor</th>
+                    <th>Revisões</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-rows"></tbody>
+              </table>
+              <p id="reports-empty" class="empty-state" hidden>Nenhum relatório salvo ainda. Clique em "+ Novo relatório" para gerar a partir dos dados reais.</p>
             </div>
           </div>
         </section>
@@ -1845,6 +1885,44 @@
               <div class="form-actions">
                 <button type="button" class="secondary" id="cancel-opportunity-modal">Cancelar</button>
                 <button id="save-opportunity" type="submit">Criar oportunidade</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+
+        <!-- MODAL: ADD / EDIT COMMERCIAL REPORT -->
+        <dialog id="report-modal" class="wide" aria-labelledby="report-form-title">
+          <div class="modal-head">
+            <h2 id="report-form-title">Novo relatório</h2>
+            <button type="button" class="modal-close" id="close-report-modal" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <form id="report-form" class="modal-form">
+              <div class="grid-two">
+                <label>Tipo de relatório
+                  <select name="kind">
+                    <option value="Daily">Diário (Daily)</option>
+                    <option value="Weekly">Semanal (Weekly)</option>
+                    <option value="Executive">Executivo (Executive)</option>
+                    <option value="Salesperson">Vendedor (Salesperson)</option>
+                    <option value="Visit">Visita (Visit)</option>
+                  </select>
+                </label>
+                <label>Título<input name="title" required maxlength="200" placeholder="Ex.: Daily Report — 2026-12-09"></label>
+              </div>
+              <div class="grid-two">
+                <label>Data inicial<input name="reportDate" type="date" required></label>
+                <label>Data final (opcional)<input name="periodEnd" type="date"></label>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="secondary btn-sm" id="report-generate-draft">Gerar / Reconstruir rascunho do banco</button>
+              </div>
+              <label>Conteúdo do relatório<textarea name="content" required rows="12" placeholder="Clique em 'Gerar rascunho' ou redija manualmente..."></textarea></label>
+              <p id="report-revisions-info" class="muted" style="margin:0;font-size:12px;"></p>
+              <p id="report-form-notice" class="notice" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button id="cancel-report-edit" class="secondary" type="button">Cancelar</button>
+                <button id="save-report-btn" type="submit">Salvar relatório</button>
               </div>
             </form>
           </div>
@@ -3007,6 +3085,7 @@
       document.querySelector('#catalog-tab').hidden = !salesAccess;
       document.querySelector('#orders-tab').hidden = !salesAccess;
       document.querySelector('#scripts-tab').hidden = !salesAccess;
+      document.querySelector('#reports-tab').hidden = !salesAccess;
       document.querySelector('#open-pricing-calc').hidden = !salesAccess;
       document.querySelector('#finance-tab').hidden = !financeAccess;
       document.querySelector('#logistics-tab').hidden = !logisticsReadAccess;
@@ -4651,6 +4730,7 @@
       const showCatalog = view === 'catalog';
       const showOrders = view === 'orders';
       const showScripts = view === 'scripts';
+      const showReports = view === 'reports';
       const showFinance = view === 'finance';
       const showLogistics = view === 'logistics';
       const showWhatsApp = view === 'whatsapp';
@@ -4664,6 +4744,7 @@
       document.querySelector('#catalog-workspace').hidden = !showCatalog;
       document.querySelector('#orders-workspace').hidden = !showOrders;
       document.querySelector('#scripts-workspace').hidden = !showScripts;
+      document.querySelector('#reports-workspace').hidden = !showReports;
       document.querySelector('#finance-workspace').hidden = !showFinance;
       document.querySelector('#logistics-workspace').hidden = !showLogistics;
       document.querySelector('#whatsapp-workspace').hidden = !showWhatsApp;
@@ -4677,6 +4758,7 @@
       document.querySelector('#catalog-tab').setAttribute('aria-selected', String(showCatalog));
       document.querySelector('#orders-tab').setAttribute('aria-selected', String(showOrders));
       document.querySelector('#scripts-tab').setAttribute('aria-selected', String(showScripts));
+      document.querySelector('#reports-tab').setAttribute('aria-selected', String(showReports));
       document.querySelector('#finance-tab').setAttribute('aria-selected', String(showFinance));
       document.querySelector('#logistics-tab').setAttribute('aria-selected', String(showLogistics));
       document.querySelector('#whatsapp-tab').setAttribute('aria-selected', String(showWhatsApp));
@@ -4690,6 +4772,7 @@
       if (showCatalog) await loadCatalog();
       if (showOrders) await loadOrders();
       if (showScripts) await loadScripts();
+      if (showReports) await loadReports();
       if (showFinance) await loadFinanceWorkspace();
       if (showLogistics) await loadLogisticsWorkspace();
       if (showWhatsApp) { await Promise.all([loadWhatsAppSettings(), loadWhatsAppStatus()]); }
@@ -5662,6 +5745,151 @@
     document.querySelector('#catalog-tab').addEventListener('click', () => selectSalesView('catalog'));
     document.querySelector('#orders-tab').addEventListener('click', () => selectSalesView('orders'));
     document.querySelector('#scripts-tab').addEventListener('click', () => selectSalesView('scripts'));
+    document.querySelector('#reports-tab').addEventListener('click', () => selectSalesView('reports'));
+    document.querySelector('#refresh-reports').addEventListener('click', loadReports);
+
+    let commercialReports = [];
+    let editingReportId = null;
+
+    async function loadReports() {
+      const notice = document.querySelector('#reports-notice');
+      notice.textContent = '';
+      notice.classList.remove('ok');
+      try {
+        const resp = await fetch('/api/reports');
+        if (!resp.ok) throw new Error('Não foi possível carregar os relatórios.');
+        commercialReports = await resp.json();
+        document.querySelector('#nav-reports-count').textContent = String(commercialReports.length);
+        renderReports();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao carregar relatórios.';
+      }
+    }
+
+    function renderReports() {
+      const tbody = document.querySelector('#reports-rows');
+      const empty = document.querySelector('#reports-empty');
+      tbody.replaceChildren();
+      for (const rep of commercialReports) {
+        const tr = document.createElement('tr');
+        const tdKind = document.createElement('td');
+        tdKind.textContent = rep.kind;
+        const tdTitle = document.createElement('td');
+        tdTitle.textContent = rep.title;
+        const tdPeriod = document.createElement('td');
+        tdPeriod.textContent = rep.periodEnd ? `${rep.reportDate} → ${rep.periodEnd}` : rep.reportDate;
+        const tdAuthor = document.createElement('td');
+        tdAuthor.textContent = rep.preparedBy || rep.ownerName || '—';
+        const tdRev = document.createElement('td');
+        tdRev.textContent = `v${rep.revisionCount}`;
+        const tdAct = document.createElement('td');
+        tdAct.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'secondary btn-sm';
+        openBtn.textContent = 'Abrir / Editar';
+        openBtn.addEventListener('click', async () => {
+          const resp = await fetch(`/api/reports/${rep.id}`);
+          if (!resp.ok) return;
+          const detail = await resp.json();
+          editingReportId = detail.id;
+          const form = document.querySelector('#report-form');
+          document.querySelector('#report-form-title').textContent = 'Editar relatório';
+          form.elements.namedItem('kind').value = detail.kind;
+          form.elements.namedItem('title').value = detail.title;
+          form.elements.namedItem('reportDate').value = detail.reportDate;
+          form.elements.namedItem('periodEnd').value = detail.periodEnd || '';
+          form.elements.namedItem('content').value = detail.content;
+          document.querySelector('#report-revisions-info').textContent = `Histórico: ${detail.revisions.length} revisão(ões) salva(s).`;
+          document.querySelector('#report-form-notice').textContent = '';
+          document.querySelector('#report-modal').showModal();
+        });
+
+        const pdfLink = document.createElement('a');
+        pdfLink.href = `/api/reports/${rep.id}/pdf`;
+        pdfLink.className = 'secondary btn-sm';
+        pdfLink.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;';
+        pdfLink.textContent = 'PDF';
+
+        const docxLink = document.createElement('a');
+        docxLink.href = `/api/reports/${rep.id}/docx`;
+        docxLink.className = 'secondary btn-sm';
+        docxLink.style.cssText = 'text-decoration:none;display:inline-flex;align-items:center;';
+        docxLink.textContent = 'DOCX';
+
+        tdAct.append(openBtn, pdfLink, docxLink);
+        tr.append(tdKind, tdTitle, tdPeriod, tdAuthor, tdRev, tdAct);
+        tbody.append(tr);
+      }
+      empty.hidden = commercialReports.length > 0;
+    }
+
+    document.querySelector('#open-report-modal').addEventListener('click', () => {
+      editingReportId = null;
+      const form = document.querySelector('#report-form');
+      form.reset();
+      form.elements.namedItem('reportDate').value = new Date().toISOString().slice(0, 10);
+      document.querySelector('#report-form-title').textContent = 'Novo relatório';
+      document.querySelector('#report-revisions-info').textContent = 'Nova revisão inicial será registrada ao salvar.';
+      document.querySelector('#report-form-notice').textContent = '';
+      document.querySelector('#report-modal').showModal();
+    });
+    document.querySelector('#close-report-modal').addEventListener('click', () => document.querySelector('#report-modal').close());
+    document.querySelector('#cancel-report-edit').addEventListener('click', () => document.querySelector('#report-modal').close());
+    document.querySelector('#report-generate-draft').addEventListener('click', async () => {
+      const form = document.querySelector('#report-form');
+      const notice = document.querySelector('#report-form-notice');
+      notice.textContent = '';
+      try {
+        const resp = await fetch('/api/reports/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify({
+            kind: form.elements.namedItem('kind').value,
+            reportDate: form.elements.namedItem('reportDate').value || null,
+            periodEnd: form.elements.namedItem('periodEnd').value || null
+          })
+        });
+        const draft = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(draft?.error || 'Não foi possível gerar o rascunho.');
+        if (!form.elements.namedItem('title').value.trim()) form.elements.namedItem('title').value = draft.title;
+        form.elements.namedItem('content').value = draft.content;
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao gerar rascunho.';
+      }
+    });
+    document.querySelector('#report-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const notice = document.querySelector('#report-form-notice');
+      const btn = document.querySelector('#save-report-btn');
+      notice.textContent = '';
+      btn.disabled = true;
+      const data = new FormData(event.target);
+      const payload = {
+        kind: String(data.get('kind') || 'Daily'),
+        title: String(data.get('title') || ''),
+        reportDate: String(data.get('reportDate') || ''),
+        periodEnd: String(data.get('periodEnd') || '').trim() || null,
+        content: String(data.get('content') || '')
+      };
+      try {
+        const resp = await fetch(editingReportId ? `/api/reports/${editingReportId}` : '/api/reports', {
+          method: editingReportId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        const result = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(result?.error || 'Não foi possível salvar o relatório.');
+        document.querySelector('#report-modal').close();
+        editingReportId = null;
+        await loadReports();
+      } catch (err) {
+        notice.textContent = err.message || 'Erro ao salvar relatório.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.querySelector('#refresh-scripts').addEventListener('click', loadScripts);
 
     // Pricing Calculator widget
