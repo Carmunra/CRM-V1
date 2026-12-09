@@ -2219,6 +2219,7 @@
               <p id="client-details-subtitle" class="muted" style="margin:4px 0 0;"></p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <a id="client-details-open-tab" class="secondary btn-sm" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">↗ Nova aba</a>
               <button type="button" class="secondary btn-sm" id="client-details-edit">Editar cadastro</button>
               <button type="button" class="modal-close" id="close-client-details" aria-label="Fechar">×</button>
             </div>
@@ -2238,15 +2239,13 @@
                 <section class="action-card" aria-labelledby="client-followup-title">
                   <h3 id="client-followup-title" class="action-card-kicker">Próxima ação &amp; data de retorno</h3>
                   <form id="client-followup-form" class="modal-form">
-                    <div class="grid-two">
-                      <label>Próxima ação
-                        <input name="nextAction" maxlength="500" placeholder="Ex.: Retornar ligação para confirmar pedido inicial">
-                      </label>
-                      <label>Data do próximo contato
+                    <label>Próxima ação
+                      <textarea name="nextAction" rows="3" maxlength="500" style="width:100%;resize:vertical;" placeholder="Ex.: Retornar ligação para confirmar pedido inicial"></textarea>
+                    </label>
+                    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                      <label style="flex:1;min-width:180px;">Data do próximo contato
                         <input name="nextContactDate" type="date">
                       </label>
-                    </div>
-                    <div class="form-actions" style="margin-top:0;">
                       <button id="save-client-followup" type="submit" class="btn-sm">Salvar próximo contato</button>
                     </div>
                   </form>
@@ -3281,6 +3280,10 @@
         await loadOrders();
         await loadGamificationSummary();
         await selectSalesView('pipeline');
+        const urlClientId = new URLSearchParams(window.location.search).get('client');
+        if (urlClientId) {
+          await openClientDetailsById(urlClientId);
+        }
       } else if (logisticsAccess) {
         selectLogisticsSubtab('expedition');
         await selectSalesView('logistics');
@@ -5315,6 +5318,8 @@
       prioEl.textContent = priority;
 
       document.querySelector('#client-details-title').textContent = client.companyName;
+      const openTabLink = document.querySelector('#client-details-open-tab');
+      if (openTabLink) openTabLink.href = `/?client=${encodeURIComponent(client.id)}`;
       const statusBadge = document.querySelector('#client-details-status');
       statusBadge.className = client.status === 'Customer' ? 'badge customer' : 'badge lead';
       statusBadge.textContent = client.status === 'Customer' ? 'Customer' : 'Lead';
