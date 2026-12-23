@@ -185,6 +185,27 @@ public sealed class BrandingApiTests
         Assert.DoesNotContain("Renaissance Bio Global LTDA", html);
     }
 
+    [Fact]
+    public async Task Branding_theme_returns_valid_hex_colors_and_ignores_invalid_css_values()
+    {
+        await using var factory = new BrandingApiFactory(new Dictionary<string, string?>
+        {
+            ["Branding:BrandName"] = "Prime Beauty",
+            ["Branding:LogoUrl"] = "https://primebeauty.store/assets/prime-beauty-lotus.png",
+            ["Branding:Theme:Primary"] = "#1749B5",
+            ["Branding:Theme:SidebarBg"] = "#102743",
+            ["Branding:Theme:Accent"] = "red; background:url(evil)"
+        });
+        using var client = factory.CreateClient();
+
+        var branding = await client.GetFromJsonAsync<JsonElement>("/api/branding");
+        Assert.Equal("https://primebeauty.store/assets/prime-beauty-lotus.png", branding.GetProperty("logoUrl").GetString());
+        var theme = branding.GetProperty("theme");
+        Assert.Equal("#1749b5", theme.GetProperty("primary").GetString());
+        Assert.Equal("#102743", theme.GetProperty("sidebarBg").GetString());
+        Assert.Equal(JsonValueKind.Null, theme.GetProperty("accent").ValueKind);
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         var csrfPayload = await client.GetFromJsonAsync<JsonElement>("/api/auth/login-csrf");

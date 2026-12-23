@@ -1,14 +1,33 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Company;
+
+public sealed record BrandThemeView(
+    string? SidebarBg,
+    string? SidebarActive,
+    string? SidebarHover,
+    string? SidebarText,
+    string? SidebarMuted,
+    string? Primary,
+    string? PrimaryHover,
+    string? Banner,
+    string? Accent,
+    string? Ink,
+    string? Muted,
+    string? Line,
+    string? LineStrong,
+    string? Background,
+    string? SurfaceSoft);
 
 public sealed record PublicBrandView(
     string BrandName,
     string ShortName,
     string Tagline,
     string EmailPlaceholder,
-    string? LogoUrl);
+    string? LogoUrl,
+    BrandThemeView? Theme = null);
 
 public sealed record ResolvedBrand(
     string BrandName,
@@ -18,14 +37,16 @@ public sealed record ResolvedBrand(
     string AiBusinessContext,
     string LegendTitle,
     string WhatsAppInstanceName,
-    string? LogoUrl)
+    string? LogoUrl,
+    BrandThemeView? Theme = null)
 {
     public PublicBrandView ToPublicView() => new(
         BrandName,
         ShortName,
         Tagline,
         EmailPlaceholder,
-        LogoUrl);
+        LogoUrl,
+        Theme);
 }
 
 public sealed class BrandResolver(IConfiguration configuration, CrmDbContext db)
@@ -95,6 +116,7 @@ public sealed class BrandResolver(IConfiguration configuration, CrmDbContext db)
 
         var whatsAppInstance = ResolveWhatsAppInstanceName(configuration);
         var logoUrl = Normalize(company?.LogoUrl) ?? Normalize(configuration["Branding:LogoUrl"]);
+        var theme = ResolveTheme();
 
         return new ResolvedBrand(
             brandName,
@@ -104,7 +126,46 @@ public sealed class BrandResolver(IConfiguration configuration, CrmDbContext db)
             aiBusinessContext,
             legendTitle,
             whatsAppInstance,
-            logoUrl);
+            logoUrl,
+            theme);
+    }
+
+    private BrandThemeView? ResolveTheme()
+    {
+        var sidebarBg = HexColor(configuration["Branding:Theme:SidebarBg"]);
+        var sidebarActive = HexColor(configuration["Branding:Theme:SidebarActive"]);
+        var sidebarHover = HexColor(configuration["Branding:Theme:SidebarHover"]);
+        var sidebarText = HexColor(configuration["Branding:Theme:SidebarText"]);
+        var sidebarMuted = HexColor(configuration["Branding:Theme:SidebarMuted"]);
+        var primary = HexColor(configuration["Branding:Theme:Primary"]);
+        var primaryHover = HexColor(configuration["Branding:Theme:PrimaryHover"]);
+        var banner = HexColor(configuration["Branding:Theme:Banner"]);
+        var accent = HexColor(configuration["Branding:Theme:Accent"]);
+        var ink = HexColor(configuration["Branding:Theme:Ink"]);
+        var muted = HexColor(configuration["Branding:Theme:Muted"]);
+        var line = HexColor(configuration["Branding:Theme:Line"]);
+        var lineStrong = HexColor(configuration["Branding:Theme:LineStrong"]);
+        var background = HexColor(configuration["Branding:Theme:Background"]);
+        var surfaceSoft = HexColor(configuration["Branding:Theme:SurfaceSoft"]);
+
+        if (sidebarBg is null && sidebarActive is null && sidebarHover is null &&
+            sidebarText is null && sidebarMuted is null && primary is null &&
+            primaryHover is null && banner is null && accent is null &&
+            ink is null && muted is null && line is null &&
+            lineStrong is null && background is null && surfaceSoft is null)
+            return null;
+
+        return new BrandThemeView(
+            sidebarBg, sidebarActive, sidebarHover, sidebarText, sidebarMuted,
+            primary, primaryHover, banner, accent, ink, muted, line, lineStrong, background, surfaceSoft);
+    }
+
+    private static readonly Regex HexColorRegex = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
+
+    private static string? HexColor(string? value)
+    {
+        var normalized = Normalize(value);
+        return normalized is not null && HexColorRegex.IsMatch(normalized) ? normalized.ToLowerInvariant() : null;
     }
 
     private static string? Normalize(string? value) =>

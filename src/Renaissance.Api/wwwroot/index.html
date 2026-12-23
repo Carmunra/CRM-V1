@@ -690,9 +690,12 @@
 </head>
 <body>
   <section id="login" aria-labelledby="title">
-    <div class="login-banner">
-      <div class="brand-wordmark" data-brand-wordmark>CRM</div>
-      <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
+    <div class="login-banner" style="display:flex;align-items:center;gap:14px;">
+      <img data-brand-logo alt="" hidden style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff;padding:2px;flex-shrink:0;">
+      <div>
+        <div class="brand-wordmark" data-brand-wordmark>CRM</div>
+        <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
+      </div>
     </div>
     <div class="login-body">
       <div class="eyebrow">GLOBAL OPERATIONS CRM</div>
@@ -709,9 +712,12 @@
 
   <div id="dashboard" class="app-shell" hidden>
     <aside class="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-wordmark" data-brand-wordmark>CRM</div>
-        <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
+      <div class="sidebar-brand" style="display:flex;align-items:center;gap:10px;">
+        <img data-brand-logo alt="" hidden style="width:34px;height:34px;border-radius:50%;object-fit:cover;background:#fff;padding:2px;flex-shrink:0;">
+        <div>
+          <div class="brand-wordmark" data-brand-wordmark>CRM</div>
+          <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
+        </div>
       </div>
       <nav id="sales-tabs" class="sales-tabs" aria-label="Navegação principal" hidden>
         <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">
@@ -3129,6 +3135,42 @@
         document.querySelectorAll('[data-brand-email-placeholder]').forEach(el => {
           el.placeholder = currentBrand.emailPlaceholder;
         });
+      }
+      document.querySelectorAll('[data-brand-logo]').forEach(img => {
+        if (currentBrand.logoUrl) {
+          img.src = currentBrand.logoUrl;
+          img.alt = brandName;
+          img.hidden = false;
+        } else {
+          img.removeAttribute('src');
+          img.hidden = true;
+        }
+      });
+      if (currentBrand.theme && typeof currentBrand.theme === 'object') {
+        const root = document.documentElement.style;
+        const map = {
+          sidebarBg: '--sidebar-bg',
+          sidebarActive: '--sidebar-active',
+          sidebarHover: '--sidebar-hover',
+          sidebarText: '--sidebar-text',
+          sidebarMuted: '--sidebar-muted',
+          primary: '--forest',
+          primaryHover: '--forest-hover',
+          banner: '--forest-banner',
+          accent: '--accent-mint',
+          ink: '--ink',
+          muted: '--muted',
+          line: '--line',
+          lineStrong: '--line-strong',
+          background: '--bg',
+          surfaceSoft: '--surface-soft'
+        };
+        for (const [key, cssVar] of Object.entries(map)) {
+          const val = currentBrand.theme[key];
+          if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val)) {
+            root.setProperty(cssVar, val);
+          }
+        }
       }
     }
 
