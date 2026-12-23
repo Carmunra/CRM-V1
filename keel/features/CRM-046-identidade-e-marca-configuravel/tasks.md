@@ -1,7 +1,7 @@
 # Tarefas — CRM-046
 
 Requisitos: `requirements.md` · Design: `design.md`
-Status: rascunho
+Status: concluída
 
 ## T1 — Serviço de marca configurável, GET /api/branding e /api/health
 
@@ -48,10 +48,10 @@ Review: verificado com busca global que nenhum artefato backend (PDFs, IA, Whats
 
 ### T3
 
-Status: pendente
-RED: não executado
-GREEN: não executado
-Review: pendente
+Status: concluída
+RED: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter Static_ui_loads_dynamic_branding_without_hardcoded_renaissance_labels` — 1 falha (`/api/branding` ausente em `index.html`)
+GREEN: `dotnet build Renaissance.Crm.sln --no-restore -m:1` (0 avisos, 0 erros) e `dotnet test Renaissance.Crm.sln --no-restore --no-build -m:1` — 109 aprovados, 0 falhas; `node --test keel/tests/*.test.mjs` — 1 aprovado, 0 falhas
+Review: busca global em `wwwroot/index.html` confirmou 0 ocorrências fixas de `"Renaissance"`
 
 ## Convergência
 
@@ -60,4 +60,4 @@ Review: pendente
 | R1 | `BrandingApiTests` (default, env config, CompanySettings override) | aprovado |
 | R2 | `BrandingApiTests` (`/api/branding` público sem dados sensíveis, `/api/health`) | aprovado |
 | R3 | `BrandingApiTests` (datasheet PDF, report PDF, WhatsApp digest/instance, AI prompt, Gamification) | aprovado |
-| R4 | pendente | pendente |
+| R4 | `BrandingApiTests` (`Static_ui_loads_dynamic_branding_without_hardcoded_renaissance_labels`) + suíte completa (109 testes) | aprovado |

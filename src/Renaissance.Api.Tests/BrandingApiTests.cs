@@ -169,6 +169,22 @@ public sealed class BrandingApiTests
         }
     }
 
+    [Fact]
+    public async Task Static_ui_loads_dynamic_branding_without_hardcoded_renaissance_labels()
+    {
+        await using var factory = new BrandingApiFactory();
+        using var client = factory.CreateClient();
+
+        var html = await client.GetStringAsync("/");
+        Assert.Contains("/api/branding", html);
+        Assert.Contains("data-brand-wordmark", html);
+        Assert.Contains("data-brand-tagline", html);
+        Assert.DoesNotContain("Ask AI — Renaissance Bio CRM", html);
+        Assert.DoesNotContain("RENAISSANCE AI", html);
+        Assert.DoesNotContain("ana@renaissancebio.com", html);
+        Assert.DoesNotContain("Renaissance Bio Global LTDA", html);
+    }
+
     private static async Task LoginAsync(HttpClient client, string email)
     {
         var csrfPayload = await client.GetFromJsonAsync<JsonElement>("/api/auth/login-csrf");

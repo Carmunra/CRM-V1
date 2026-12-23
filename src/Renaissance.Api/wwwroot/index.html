@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Renaissance Bio · LATAM Wholesale CRM</title>
+  <title>CRM · Wholesale Operations</title>
   <style>
     :root {
       color-scheme: light;
@@ -691,8 +691,8 @@
 <body>
   <section id="login" aria-labelledby="title">
     <div class="login-banner">
-      <div class="brand-wordmark">RENAISSANCE BIO</div>
-      <div class="brand-sub">LATAM WHOLESALE</div>
+      <div class="brand-wordmark" data-brand-wordmark>CRM</div>
+      <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
     </div>
     <div class="login-body">
       <div class="eyebrow">GLOBAL OPERATIONS CRM</div>
@@ -710,8 +710,8 @@
   <div id="dashboard" class="app-shell" hidden>
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-wordmark">RENAISSANCE BIO</div>
-        <div class="brand-sub">LATAM WHOLESALE</div>
+        <div class="brand-wordmark" data-brand-wordmark>CRM</div>
+        <div class="brand-sub" data-brand-tagline>WHOLESALE CRM</div>
       </div>
       <nav id="sales-tabs" class="sales-tabs" aria-label="Navegação principal" hidden>
         <button id="pipeline-tab" type="button" aria-controls="opportunity-workspace" aria-selected="true">
@@ -1555,8 +1555,8 @@
           <div class="panel" style="max-width: 820px;">
             <form id="company-form" class="modal-form">
               <div class="grid-two">
-                <label>Razão social<input name="legalName" required maxlength="200" placeholder="Renaissance Bio Global LTDA"></label>
-                <label>Nome fantasia (opcional)<input name="tradeName" maxlength="200" placeholder="Renaissance Bio"></label>
+                <label>Razão social<input name="legalName" required maxlength="200" placeholder="Razão social da empresa LTDA"></label>
+                <label>Nome fantasia (opcional)<input name="tradeName" maxlength="200" placeholder="Nome fantasia da marca"></label>
               </div>
               <div class="grid-two">
                 <label>CNPJ / Tax ID (opcional)<input name="taxId" maxlength="40"></label>
@@ -2078,7 +2078,7 @@
         <!-- MODAL: ASK AI ASSISTANT -->
         <dialog id="ask-ai-modal" aria-labelledby="ask-ai-title">
           <div class="modal-head">
-            <h2 id="ask-ai-title">Ask AI — Renaissance Bio CRM</h2>
+            <h2 id="ask-ai-title" data-brand-ai-title>Ask AI — CRM</h2>
             <button type="button" class="modal-close" id="close-ask-ai" aria-label="Fechar">×</button>
           </div>
           <div class="modal-body" style="display:grid;gap:12px;">
@@ -2376,7 +2376,7 @@
           <div class="modal-body">
             <form id="user-form" class="modal-form">
               <label>Nome completo<input name="name" required maxlength="160" placeholder="Ex.: Ana Silva"></label>
-              <label>E-mail corporativo<input name="email" type="email" required maxlength="254" placeholder="ana@renaissancebio.com"></label>
+              <label>E-mail corporativo<input name="email" type="email" required maxlength="254" placeholder="usuario@empresa.com" data-brand-email-placeholder></label>
               <label>Perfil de acesso &amp; permissões
                 <select name="roleKey" required>
                   <option value="VENDAS|COMERCIAL">Comercial (VENDAS · COMERCIAL)</option>
@@ -2575,7 +2575,7 @@
         </dialog>
 
         <div class="footer-legal">
-          <span><strong>RENAISSANCE BIO</strong> · LATAM Wholesale CRM</span>
+          <span><strong data-brand-wordmark>CRM</strong> · <span data-brand-tagline>Wholesale CRM</span></span>
           <span><strong>KRIOS TECH</strong> · Arquitetura Corporativa</span>
         </div>
 
@@ -3102,6 +3102,44 @@
     const clientClassificationForm = document.querySelector('#client-classification-form');
 
     let csrfToken = '';
+    let currentBrand = {
+      brandName: 'CRM',
+      shortName: 'CRM',
+      tagline: 'Wholesale CRM',
+      emailPlaceholder: 'usuario@empresa.com',
+      logoUrl: null
+    };
+
+    function applyBranding(brand) {
+      if (!brand || typeof brand !== 'object') return;
+      currentBrand = { ...currentBrand, ...brand };
+      const brandName = currentBrand.brandName || 'CRM';
+      const tagline = currentBrand.tagline || 'Wholesale CRM';
+      document.title = `${brandName} · ${tagline}`;
+      document.querySelectorAll('[data-brand-wordmark]').forEach(el => {
+        el.textContent = brandName.toUpperCase();
+      });
+      document.querySelectorAll('[data-brand-tagline]').forEach(el => {
+        el.textContent = el.classList.contains('brand-sub') ? tagline.toUpperCase() : tagline;
+      });
+      document.querySelectorAll('[data-brand-ai-title]').forEach(el => {
+        el.textContent = `Ask AI — ${brandName} CRM`;
+      });
+      if (currentBrand.emailPlaceholder) {
+        document.querySelectorAll('[data-brand-email-placeholder]').forEach(el => {
+          el.placeholder = currentBrand.emailPlaceholder;
+        });
+      }
+    }
+
+    async function loadBranding() {
+      try {
+        const response = await fetch('/api/branding');
+        if (response.ok) applyBranding(await response.json());
+      } catch {
+        // Keep fallback labels if branding endpoint is temporarily unreachable.
+      }
+    }
     let currentUser = null;
     let editingId = null;
     let editingResponsibleUserId = null;
@@ -5742,6 +5780,7 @@
         if (!response.ok) throw new Error(result?.error || 'Não foi possível salvar os dados do emitente.');
         companyFormNotice.textContent = 'Dados da empresa emitente salvos com sucesso.';
         companyFormNotice.classList.add('ok');
+        await loadBranding();
       } catch (error) {
         companyFormNotice.textContent = error.message || 'Não foi possível salvar os dados do emitente.';
       } finally {
@@ -7105,7 +7144,11 @@
         const aCard = document.createElement('div');
         aCard.className = 'rep-card';
         aCard.style.cssText = 'margin:0;background:#f4f8f5;border-color:#cfe0d4;';
-        aCard.innerHTML = `<span class="rep-eyebrow" style="color:#1a432b;">RENAISSANCE AI</span>`;
+        const aEyebrow = document.createElement('span');
+        aEyebrow.className = 'rep-eyebrow';
+        aEyebrow.style.color = '#1a432b';
+        aEyebrow.textContent = `${(currentBrand.shortName || currentBrand.brandName || 'CRM').toUpperCase()} AI`;
+        aCard.append(aEyebrow);
         const aP = document.createElement('p');
         aP.style.cssText = 'margin:0;white-space:pre-wrap;font-size:13px;';
         aP.textContent = res.answer || '';
@@ -9090,6 +9133,7 @@
       await loadLogisticsOrders();
     });
 
+    loadBranding();
     fetch('/api/auth/me').then(async response => {
       if (response.ok) await showAccount(await response.json());
       else {
