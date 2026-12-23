@@ -8,6 +8,12 @@ public static class CompanySettingsEndpoints
 {
     public static void MapCompanySettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/branding", async (BrandResolver brandResolver, CancellationToken cancellationToken) =>
+        {
+            var brand = await brandResolver.ResolveAsync(cancellationToken);
+            return Results.Ok(brand.ToPublicView());
+        }).AllowAnonymous();
+
         var group = endpoints.MapGroup("/api/company-settings");
 
         group.MapGet("", async (CompanySettingsService service, CancellationToken cancellationToken) =>

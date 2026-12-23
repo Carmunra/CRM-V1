@@ -47,6 +47,7 @@ builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<OpportunityService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CompanySettingsService>();
+builder.Services.AddScoped<BrandResolver>();
 builder.Services.AddScoped<ProposalService>();
 builder.Services.AddScoped<GamificationService>();
 builder.Services.AddScoped<LogisticsService>();
@@ -273,11 +274,15 @@ app.Use(async (context, next) =>
 });
 app.UseAuthorization();
 
-app.MapGet("/api/health", () => Results.Ok(new
+app.MapGet("/api/health", async (BrandResolver brandResolver, CancellationToken cancellationToken) =>
 {
-    status = "ok",
-    application = "Renaissance CRM"
-}));
+    var brand = await brandResolver.ResolveAsync(cancellationToken);
+    return Results.Ok(new
+    {
+        status = "ok",
+        application = $"{brand.BrandName} CRM"
+    });
+});
 
 app.MapGet("/api/ready", async (IDatabaseReadiness database, CancellationToken cancellationToken) =>
 {

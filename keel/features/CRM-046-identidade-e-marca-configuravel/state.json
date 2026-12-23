@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "CRM-046",
+  "level": "with-design",
+  "approvals": {
+    "requirements": {
+      "by": "usuario",
+      "at": "2026-12-23T14:49:08.371Z",
+      "hash": "e725771aa2b8befdf7bf4024164c4413dee629ce584b89050c6d950981018bd1"
+    },
+    "design": {
+      "by": "usuario",
+      "at": "2026-12-23T14:49:08.489Z",
+      "hash": "04394835d8c8e7b1470feddc09e4c702363d155809b62d8566178d5ceed7d626"
+    },
+    "tasks": {
+      "by": "usuario",
+      "at": "2026-12-23T14:49:08.591Z",
+      "hash": "03a3b57d4fb8a07daed50888ce13d2e3215e6657e791c13dcdad744f910ff949"
+    }
+  },
+  "createdAt": "2026-12-23T14:44:51.877Z"
+}
