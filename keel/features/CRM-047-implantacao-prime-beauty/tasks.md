@@ -1,7 +1,7 @@
 # Tarefas — CRM-047
 
 Requisitos: `requirements.md` · Design: nenhum
-Status: rascunho
+Status: concluída
 
 ## T1 — Documentar guia de implantação de instância separada (Prime Beauty)
 
@@ -32,15 +32,15 @@ Review: revisadas todas as variáveis obrigatórias (`DATABASE_URL`, `Database__
 
 ### T2
 
-Status: pendente
-RED: não executado
-GREEN: não executado
-Review: pendente
+Status: concluída
+RED: `create-project` bloqueado pelo limite do plano gratuito; autorizado pelo usuário reaproveitar o projeto não utilizado `0f8c9d0e-a1b3-4d16-a72a-77b811b2bd0f` (serviço antigo removido)
+GREEN: `Postgres` (`3757b62f-6bc8-4148-bfd6-16393fb80d2e`) deploy `3030bcc0-005b-491f-a524-20e6486365c8` `[SUCCESS]`; `prime-beauty-crm-api` (`78db6e1f-453e-4666-a4a0-873f825d2960`) deploy `69b5eaa4-1fa5-49a4-9e7f-7e335b0f9547` `[SUCCESS]`; `GET /api/health` -> `{"status":"ok","application":"Prime Beauty CRM"}`; `GET /api/ready` -> `{"status":"ready","database":"available"}`; `GET /api/branding` -> `{"brandName":"Prime Beauty","shortName":"PRIME BEAUTY","tagline":"Wholesale CRM","emailPlaceholder":"contato@primebeauty.com","logoUrl":null}`
+Review: nenhuma credencial ou senha versionada; isolamento total em relação ao projeto `renaissance-crm`
 
 ## Convergência
 
 | Regra | Teste ou evidência | Resultado |
 | --- | --- | --- |
-| R1 | pendente | pendente |
-| R2 | pendente | pendente |
+| R1 | Railway projeto `0f8c9d0e-a1b3-4d16-a72a-77b811b2bd0f` com `Postgres` e `prime-beauty-crm-api` dedicados | aprovado |
+| R2 | Deploy `69b5eaa4-1fa5-49a4-9e7f-7e335b0f9547` `[SUCCESS]` + `/api/health`, `/api/ready`, `/api/branding` OK | aprovado |
 | R3 | `docs/Implantacao - Instancia Separada (Prime Beauty).md` revisado sem segredos | aprovado |
