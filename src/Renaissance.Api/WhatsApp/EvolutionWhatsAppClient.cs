@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Renaissance.Api.Company;
 
 namespace Renaissance.Api.WhatsApp;
 
@@ -37,9 +38,7 @@ public sealed class EvolutionWhatsAppClient(
 {
     private readonly string _baseUrl = (configuration["WhatsApp:BaseUrl"] ?? string.Empty).Trim().TrimEnd('/');
     private readonly string _apiKey = (configuration["WhatsApp:ApiKey"] ?? string.Empty).Trim();
-    private readonly string _instanceName = string.IsNullOrWhiteSpace(configuration["WhatsApp:InstanceName"])
-        ? "renaissance-crm"
-        : configuration["WhatsApp:InstanceName"]!.Trim();
+    private readonly string _instanceName = BrandResolver.ResolveWhatsAppInstanceName(configuration);
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_baseUrl) && !string.IsNullOrWhiteSpace(_apiKey);
     public string InstanceName => _instanceName;

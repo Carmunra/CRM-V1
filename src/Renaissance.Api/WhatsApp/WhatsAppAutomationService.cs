@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Company;
 using Renaissance.Api.Data;
 using Renaissance.Api.Proposals;
 
@@ -59,7 +60,7 @@ public sealed record DigestDispatchResult(
 
 public sealed class WhatsAppValidationException(string message) : Exception(message);
 
-public sealed class WhatsAppAutomationService(CrmDbContext db, IWhatsAppGateway gateway)
+public sealed class WhatsAppAutomationService(CrmDbContext db, IWhatsAppGateway gateway, BrandResolver brandResolver)
 {
     private static readonly JsonSerializerOptions SnapshotJsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly CultureInfo UsdCulture = CultureInfo.GetCultureInfo("en-US");
@@ -266,8 +267,9 @@ public sealed class WhatsAppAutomationService(CrmDbContext db, IWhatsAppGateway 
         if (cfg is null || string.IsNullOrWhiteSpace(cfg.TargetPhone))
             throw new WhatsAppValidationException("Salve um número de WhatsApp de destino antes de enviar o teste.");
 
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
         var localNow = GetLocalNow(cfg.TimeZoneId);
-        var text = $"✅ *Teste de conexão — Renaissance Bio CRM*\n\n" +
+        var text = $"✅ *Teste de conexão — {brand.BrandName} CRM*\n\n" +
                    $"WhatsApp integrado com sucesso em {localNow:dd/MM/yyyy HH:mm}!\n" +
                    $"• Pedidos automáticos (descrição + PDF): {(cfg.SendOnOrderCreated ? "Ativo" : "Desativado")}\n" +
                    $"• Resumo diário de prospects ({cfg.DailyDigestHour:D2}:{cfg.DailyDigestMinute:D2}): {(cfg.SendDailyDigest ? "Ativo" : "Desativado")}";
@@ -351,8 +353,9 @@ public sealed class WhatsAppAutomationService(CrmDbContext db, IWhatsAppGateway 
             .ThenBy(x => x.Company, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
         var sb = new StringBuilder();
-        sb.AppendLine($"☀️ *RENAISSANCE BIO CRM — Prospects do Dia ({today:dd/MM/yyyy})*");
+        sb.AppendLine($"☀️ *{brand.BrandName.ToUpperInvariant()} CRM — Prospects do Dia ({today:dd/MM/yyyy})*");
         sb.AppendLine();
 
         if (overdue.Count == 0 && dueToday.Count == 0)

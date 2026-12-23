@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Renaissance.Api.Auth;
+using Renaissance.Api.Company;
 using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Gamification;
@@ -52,7 +53,7 @@ public sealed record GamificationSummaryView(
 
 public sealed class GamificationValidationException(string message) : Exception(message);
 
-public sealed class GamificationService(CrmDbContext db)
+public sealed class GamificationService(CrmDbContext db, BrandResolver brandResolver)
 {
     public const int XpPerContact = 10;
     public const int XpPerClient = 25;
@@ -74,9 +75,16 @@ public sealed class GamificationService(CrmDbContext db)
         (10, 10000, "Renaissance Legend")
     ];
 
+    public async Task<string> GetLegendTitleAsync(CancellationToken cancellationToken)
+    {
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
+        return brand.LegendTitle;
+    }
+
     public async Task<GamificationSummaryView> GetSummaryAsync(Guid actorId, CancellationToken cancellationToken)
     {
         var todayStart = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var legendTitle = await GetLegendTitleAsync(cancellationToken);
 
         var activeCommercialUsers = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && (user.Department == UserDepartments.Sales || user.IsGlobalMaster))
@@ -134,7 +142,7 @@ public sealed class GamificationService(CrmDbContext db)
         }
 
         var me = Compute(actorId);
-        var (level, title, floorXp, nextXp, xpToNext, progressPct) = ResolveLevel(me.TotalXp);
+        var (level, title, floorXp, nextXp, xpToNext, progressPct) = ResolveLevel(me.TotalXp, legendTitle);
 
         var badges = new GamificationBadgeView[]
         {
@@ -164,7 +172,7 @@ public sealed class GamificationService(CrmDbContext db)
             .Select(user =>
             {
                 var stats = Compute(user.Id);
-                var lvl = ResolveLevel(stats.TotalXp);
+                var lvl = ResolveLevel(stats.TotalXp, legendTitle);
                 return new LeaderboardEntryView(
                     user.Id,
                     user.Name,
@@ -235,7 +243,9 @@ public sealed class GamificationService(CrmDbContext db)
         return true;
     }
 
-    private static (int Level, string Title, int FloorXp, int NextXp, int XpToNext, int ProgressPct) ResolveLevel(int totalXp)
+    private static (int Level, string Title, int FloorXp, int NextXp, int XpToNext, int ProgressPct) ResolveLevel(
+        int totalXp,
+        string? legendTitle = null)
     {
         var current = Levels[0];
         var next = Levels[1];
@@ -248,15 +258,19 @@ public sealed class GamificationService(CrmDbContext db)
             }
         }
 
+        var currentTitle = current.Level == 10 && !string.IsNullOrWhiteSpace(legendTitle)
+            ? legendTitle
+            : current.Title;
+
         if (current.Level == next.Level)
         {
-            return (current.Level, current.Title, current.MinXp, current.MinXp, 0, 100);
+            return (current.Level, currentTitle, current.MinXp, current.MinXp, 0, 100);
         }
 
         var span = Math.Max(1, next.MinXp - current.MinXp);
         var gained = Math.Max(0, totalXp - current.MinXp);
         var pct = Math.Clamp((int)Math.Round(gained * 100.0 / span), 0, 100);
-        return (current.Level, current.Title, current.MinXp, next.MinXp, Math.Max(0, next.MinXp - totalXp), pct);
+        return (current.Level, currentTitle, current.MinXp, next.MinXp, Math.Max(0, next.MinXp - totalXp), pct);
     }
 
     private sealed record UserXpStats(int TotalXp, int TodayXp, int Contacts, int Clients, int Moves, int Proposals, int Won);

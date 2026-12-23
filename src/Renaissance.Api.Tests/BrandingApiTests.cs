@@ -1,15 +1,21 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Renaissance.Api.Ai;
+using Renaissance.Api.Auth;
 using Renaissance.Api.Data;
+using Renaissance.Api.Gamification;
+using Renaissance.Api.WhatsApp;
 
 namespace Renaissance.Api.Tests;
 
@@ -85,9 +91,114 @@ public sealed class BrandingApiTests
         Assert.False(branding.TryGetProperty("contactEmail", out _));
     }
 
-    private sealed class BrandingApiFactory(Dictionary<string, string?>? extraConfig = null)
+    [Fact]
+    public async Task Pdfs_whatsapp_ai_and_gamification_use_configured_brand_without_renaissance_hardcode()
+    {
+        var fakeGemini = new CapturingGeminiClient();
+        await using var factory = new BrandingApiFactory(
+            new Dictionary<string, string?>
+            {
+                ["Branding:BrandName"] = "Prime Beauty",
+                ["Branding:AiBusinessContext"] = "Brazilian hair care and skincare distribution",
+                ["Branding:LegendTitle"] = "Prime Beauty Legend"
+            },
+            fakeGemini);
+
+        var manager = await factory.AddUserAsync("pb.manager@primebeauty.test", UserDepartments.Sales, UserProfiles.CommercialManager);
+        using var client = factory.CreateClient();
+        await LoginAsync(client, manager.Email);
+
+        // 1. Catalog datasheet PDF
+        using var createdProduct = await client.PostAsJsonAsync("/api/catalog/products", new
+        {
+            name = "Prime Serum",
+            presentation = "50ml",
+            category = "Skincare",
+            referencePrice = 45.00m,
+            minimumPrice = 30.00m,
+            isActive = true
+        });
+        Assert.Equal(HttpStatusCode.Created, createdProduct.StatusCode);
+        var productId = (await createdProduct.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var datasheetBytes = await client.GetByteArrayAsync($"/api/catalog/products/{productId}/datasheet.pdf");
+        var datasheetText = Encoding.ASCII.GetString(datasheetBytes);
+        Assert.Contains("PRIME BEAUTY", datasheetText);
+        Assert.Contains("Prime Beauty | Technical Datasheet", datasheetText);
+        Assert.DoesNotContain("RENAISSANCE BIO", datasheetText, StringComparison.OrdinalIgnoreCase);
+
+        // 2. Commercial report PDF
+        using var createdReport = await client.PostAsJsonAsync("/api/reports", new
+        {
+            kind = "Daily",
+            reportDate = "2026-12-23",
+            title = "Daily Report",
+            content = "Prospecting Prime Beauty leads"
+        });
+        Assert.Equal(HttpStatusCode.Created, createdReport.StatusCode);
+        var reportId = (await createdReport.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var reportBytes = await client.GetByteArrayAsync($"/api/reports/{reportId}/pdf");
+        var reportText = Encoding.ASCII.GetString(reportBytes);
+        Assert.Contains("Prime Beauty | Daily Prospect Contact Report", reportText);
+        Assert.DoesNotContain("Renaissance Bio", reportText, StringComparison.OrdinalIgnoreCase);
+
+        // 3. WhatsApp digest & Evolution instance name
+        using (var scope = factory.Services.CreateScope())
+        {
+            var wa = scope.ServiceProvider.GetRequiredService<WhatsAppAutomationService>();
+            var (digestText, _, _) = await wa.BuildDailyProspectsDigestAsync(new DateOnly(2026, 12, 23), CancellationToken.None);
+            Assert.Contains("PRIME BEAUTY CRM", digestText);
+            Assert.DoesNotContain("RENAISSANCE BIO", digestText, StringComparison.OrdinalIgnoreCase);
+
+            var gateway = scope.ServiceProvider.GetRequiredService<IWhatsAppGateway>();
+            Assert.Equal("primebeauty-crm", gateway.InstanceName);
+
+            // 4. AI system prompt
+            var ai = scope.ServiceProvider.GetRequiredService<CrmAiService>();
+            await ai.SuggestWeeklyPlanAsync(
+                new WeeklyPlanAiRequest("Salon Prime", "Skincare", "Prime Serum", "Requested quote"),
+                CancellationToken.None);
+            Assert.Contains("Prime Beauty", fakeGemini.LastSystemPrompt);
+            Assert.Contains("Brazilian hair care and skincare distribution", fakeGemini.LastSystemPrompt);
+            Assert.DoesNotContain("Renaissance Bio", fakeGemini.LastSystemPrompt, StringComparison.OrdinalIgnoreCase);
+
+            // 5. Gamification level 10 title
+            var gamification = scope.ServiceProvider.GetRequiredService<GamificationService>();
+            Assert.Equal("Prime Beauty Legend", await gamification.GetLegendTitleAsync(CancellationToken.None));
+        }
+    }
+
+    private static async Task LoginAsync(HttpClient client, string email)
+    {
+        var csrfPayload = await client.GetFromJsonAsync<JsonElement>("/api/auth/login-csrf");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrfPayload.GetProperty("csrfToken").GetString()!);
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = BrandingApiFactory.Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        var authedCsrf = await client.GetFromJsonAsync<JsonElement>("/api/auth/csrf");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", authedCsrf.GetProperty("csrfToken").GetString()!);
+    }
+
+    private sealed class CapturingGeminiClient : IGeminiClient
+    {
+        public bool IsConfigured => true;
+        public string Model => "fake-model";
+        public string LastSystemPrompt { get; private set; } = string.Empty;
+
+        public Task<string> GenerateTextAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
+        {
+            LastSystemPrompt = systemPrompt;
+            return Task.FromResult("12/25 - Follow up with Salon Prime.");
+        }
+    }
+
+    private sealed class BrandingApiFactory(
+        Dictionary<string, string?>? extraConfig = null,
+        IGeminiClient? geminiOverride = null)
         : WebApplicationFactory<Program>
     {
+        public const string Password = "Branding-test-password-2026";
         private readonly string databaseName = Guid.NewGuid().ToString("N");
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -115,7 +226,31 @@ public sealed class BrandingApiTests
                 services.RemoveAll<DbContextOptions<CrmDbContext>>();
                 services.RemoveAll<CrmDbContext>();
                 services.AddDbContext<CrmDbContext>(options => options.UseInMemoryDatabase(databaseName));
+                if (geminiOverride is not null)
+                {
+                    services.RemoveAll<IGeminiClient>();
+                    services.AddSingleton(geminiOverride);
+                }
             });
+        }
+
+        public async Task<User> AddUserAsync(string email, string department, string profile)
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CrmDbContext>();
+            var user = new User
+            {
+                Name = $"User {profile}",
+                Email = email,
+                PasswordHash = string.Empty,
+                Department = department,
+                Profile = profile,
+                IsActive = true
+            };
+            user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(user, Password);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user;
         }
 
         public async Task SeedCompanySettingsAsync(CompanySettings settings)

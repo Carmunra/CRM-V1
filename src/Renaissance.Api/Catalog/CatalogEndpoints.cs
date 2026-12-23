@@ -1,4 +1,5 @@
 using Renaissance.Api.Auth;
+using Renaissance.Api.Company;
 
 namespace Renaissance.Api.Catalog;
 
@@ -22,11 +23,13 @@ public static class CatalogEndpoints
             Guid id,
             HttpResponse response,
             CatalogService service,
+            BrandResolver brandResolver,
             CancellationToken cancellationToken) =>
         {
             var product = await service.GetAsync(id, cancellationToken);
             if (product is null) return Results.NotFound();
-            var bytes = CatalogDatasheetPdfRenderer.Render(product);
+            var brand = await brandResolver.ResolveAsync(cancellationToken);
+            var bytes = CatalogDatasheetPdfRenderer.Render(product, brand.BrandName);
             response.Headers.CacheControl = "no-store";
             var safeName = string.Concat(product.Name.ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-')).Trim('-');
             return Results.File(bytes, "application/pdf", $"datasheet-{safeName}.pdf");

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Company;
 using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Reports;
@@ -70,7 +71,7 @@ public sealed record CommercialReportDraftView(
 
 public sealed class CommercialReportValidationException(string message) : Exception(message);
 
-public sealed class CommercialReportService(CrmDbContext db)
+public sealed class CommercialReportService(CrmDbContext db, BrandResolver? brandResolver = null)
 {
     private static readonly string[] ValidKinds = ["Daily", "Weekly", "Tasks", "Executive", "Salesperson", "Visit"];
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
@@ -611,10 +612,14 @@ public sealed class CommercialReportService(CrmDbContext db)
         if (!canViewAll && report.OwnerUserId != actorId)
             throw new UnauthorizedAccessException("Você só pode exportar relatórios da sua própria autoria.");
 
+        var brandName = brandResolver is null
+            ? BrandResolver.DefaultBrandName
+            : (await brandResolver.ResolveAsync(cancellationToken)).BrandName;
+
         var slug = $"{report.Kind.ToLowerInvariant()}-report-{report.ReportDate:yyyy-MM-dd}";
         return format switch
         {
-            "pdf" => (CommercialReportExportRenderer.RenderPdf(report), $"{slug}.pdf"),
+            "pdf" => (CommercialReportExportRenderer.RenderPdf(report, brandName), $"{slug}.pdf"),
             "docx" => (CommercialReportExportRenderer.RenderDocx(report), $"{slug}.docx"),
             _ => throw new CommercialReportValidationException("Formato inválido.")
         };

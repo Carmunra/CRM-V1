@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Renaissance.Api.Company;
 using Renaissance.Api.Data;
 
 namespace Renaissance.Api.Ai;
@@ -25,7 +26,7 @@ public sealed record DailyClosingAiResponse(string ImprovementPoints, string Ass
 
 public sealed class CrmAiValidationException(string message) : Exception(message);
 
-public sealed class CrmAiService(CrmDbContext db, IGeminiClient gemini)
+public sealed class CrmAiService(CrmDbContext db, IGeminiClient gemini, BrandResolver brandResolver)
 {
     public object GetStatus() => new
     {
@@ -42,9 +43,10 @@ public sealed class CrmAiService(CrmDbContext db, IGeminiClient gemini)
 
         var refDate = request.ReferenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var suggestedDue = refDate.AddDays(2).ToString("MM/dd", CultureInfo.InvariantCulture);
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
 
-        const string systemPrompt = """
-You are a senior LATAM wholesale export sales assistant for Renaissance Bio (Korean aesthetic/medical injectables: toxins, HA fillers, skin boosters, exosomes).
+        var systemPrompt = $"""
+You are a senior wholesale export sales assistant for {brand.BrandName} ({brand.AiBusinessContext}).
 Write ONLY the concise next-step plan for the Weekly Report "PLAN" column in English (matching the company's commercial style).
 Format: start with "MM/DD - " followed by 1 to 3 concrete, actionable sentences referencing the contact name, products, pricing/logistics/payment next steps mentioned in Situation/Item.
 Do NOT include markdown, bullet points, or extra commentary — output only the plain plan paragraph.
@@ -68,9 +70,10 @@ Recent Situation:
         CancellationToken cancellationToken)
     {
         var refDate = request.ReportDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
 
-        const string systemPrompt = """
-You are an export sales operations assistant for Renaissance Bio.
+        var systemPrompt = $"""
+You are an export sales operations assistant for {brand.BrandName} ({brand.AiBusinessContext}).
 Given today's daily prospect report notes, draft two short, practical closing sections in English:
 1. "improvementPoints": 1 to 3 concise action points to improve conversion, response speed, or follow-up discipline.
 2. "assistanceNeeded": specific internal blockers or requests formatted strictly as:
@@ -172,8 +175,9 @@ Country Contacts:
             ctx.AppendLine($"- {p.Name} {p.Presentation ?? ""} ({p.Category ?? "-"}): 1st=${p.FirstOffer ?? p.ReferencePrice:0.00}, 2nd=${p.SecondOffer?.ToString("0.00") ?? "-"}, 3rd/Min=${p.SpecialOffer ?? p.MinimumPrice:0.00} | {p.Note ?? ""}");
         }
 
-        const string systemPrompt = """
-You are the built-in AI assistant for Renaissance Bio CRM (LATAM aesthetic/medical wholesale export).
+        var brand = await brandResolver.ResolveAsync(cancellationToken);
+        var systemPrompt = $"""
+You are the built-in AI assistant for {brand.BrandName} CRM ({brand.AiBusinessContext}).
 Answer in the same language as the user's question (Portuguese, English, or Spanish).
 Use ONLY the provided CRM context for company/price facts; never invent prices or client commitments. Be concise, practical and commercial.
 """;

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security;
 using System.Text;
 using System.Text.Json;
+using Renaissance.Api.Company;
 
 namespace Renaissance.Api.Reports;
 
@@ -10,8 +11,9 @@ public static class CommercialReportExportRenderer
 {
     private sealed record PdfLine(string Text, int Size = 10, bool Bold = false, bool Muted = false, int Indent = 0, int SpaceBefore = 0);
 
-    public static byte[] RenderPdf(CommercialReport report)
+    public static byte[] RenderPdf(CommercialReport report, string? brandName = null)
     {
+        var brand = string.IsNullOrWhiteSpace(brandName) ? BrandResolver.DefaultBrandName : brandName.Trim();
         var pdfLines = BuildPdfLines(report);
 
         // Paginate dynamically with A4 (595 x 842), top margin 785, bottom margin 64
@@ -62,9 +64,9 @@ public static class CommercialReportExportRenderer
                 stream.AppendLine($"BT {color} {font} {line.Size} Tf {x} {lineY} Td ({safe}) Tj ET");
             }
 
-            // Footer separator line + Renaissance Bio footer (exact match to reference PDF)
+            // Footer separator line + dynamic brand footer
             stream.AppendLine("0.85 0.87 0.89 RG 0.6 w 52 46 m 543 46 l S");
-            var leftFooter = EscapePdfText(ToAsciiSafe($"Renaissance Bio | {footerTitle} | {footerDate}"));
+            var leftFooter = EscapePdfText(ToAsciiSafe($"{brand} | {footerTitle} | {footerDate}"));
             var rightFooter = EscapePdfText($"Page {pIdx + 1}");
             stream.AppendLine($"BT 0.45 0.48 0.52 rg /F1 8 Tf 52 34 Td ({leftFooter}) Tj ET");
             stream.AppendLine($"BT 0.45 0.48 0.52 rg /F1 8 Tf 508 34 Td ({rightFooter}) Tj ET");

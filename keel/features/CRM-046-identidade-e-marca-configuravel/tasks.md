@@ -41,10 +41,10 @@ Review: revisado diff de `BrandConfiguration.cs`, `CompanySettingsEndpoints.cs`,
 
 ### T2
 
-Status: pendente
-RED: não executado
-GREEN: não executado
-Review: pendente
+Status: concluída
+RED: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter BrandingApiTests` — falha de compilação (`GetLegendTitleAsync` ausente)
+GREEN: `dotnet test Renaissance.Crm.sln --no-restore -m:1 --filter BrandingApiTests` — 4 aprovados, 0 falhas
+Review: verificado com busca global que nenhum artefato backend (PDFs, IA, WhatsApp, Gamificação) mantém `"Renaissance Bio"` fixo
 
 ### T3
 
@@ -59,5 +59,5 @@ Review: pendente
 | --- | --- | --- |
 | R1 | `BrandingApiTests` (default, env config, CompanySettings override) | aprovado |
 | R2 | `BrandingApiTests` (`/api/branding` público sem dados sensíveis, `/api/health`) | aprovado |
-| R3 | pendente | pendente |
+| R3 | `BrandingApiTests` (datasheet PDF, report PDF, WhatsApp digest/instance, AI prompt, Gamification) | aprovado |
 | R4 | pendente | pendente |

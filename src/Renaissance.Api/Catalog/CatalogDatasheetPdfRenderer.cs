@@ -1,19 +1,21 @@
 using System.Globalization;
 using System.Text;
+using Renaissance.Api.Company;
 
 namespace Renaissance.Api.Catalog;
 
 public static class CatalogDatasheetPdfRenderer
 {
-    public static byte[] Render(CatalogProductView product)
+    public static byte[] Render(CatalogProductView product, string? brandName = null)
     {
+        var brand = string.IsNullOrWhiteSpace(brandName) ? BrandResolver.DefaultBrandName : brandName.Trim();
         var title = string.IsNullOrWhiteSpace(product.Presentation)
             ? product.Name
             : $"{product.Name} {product.Presentation}";
 
         var lines = new List<(string Text, int Size, bool Bold, bool Muted, int Space)>
         {
-            ("RENAISSANCE BIO · TECHNICAL DATASHEET", 9, true, true, 0),
+            ($"{brand.ToUpperInvariant()} · TECHNICAL DATASHEET", 9, true, true, 0),
             (title, 20, true, false, 6),
             ($"Category: {product.Category ?? "General"}   |   Status: {(product.IsActive ? "Active" : "Discontinued")}", 10, false, true, 6),
             ("--------------------------------------------------------------------------------", 9, false, true, 6),
@@ -57,7 +59,7 @@ public static class CatalogDatasheetPdfRenderer
         }
 
         stream.AppendLine("0.85 0.87 0.89 RG 0.6 w 52 46 m 543 46 l S");
-        var footer = Escape(ToAscii($"Renaissance Bio | Technical Datasheet | {title}"));
+        var footer = Escape(ToAscii($"{brand} | Technical Datasheet | {title}"));
         stream.AppendLine($"BT 0.45 0.48 0.52 rg /F1 8 Tf 52 34 Td ({footer}) Tj ET");
         stream.AppendLine("BT 0.45 0.48 0.52 rg /F1 8 Tf 510 34 Td (Page 1) Tj ET");
 
