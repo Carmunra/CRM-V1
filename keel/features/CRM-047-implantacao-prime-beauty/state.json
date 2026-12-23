@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "CRM-047",
+  "level": "standard",
+  "approvals": {
+    "requirements": {
+      "by": "usuario",
+      "at": "2026-12-23T15:49:03.408Z",
+      "hash": "31391f6a915aae122075f759bdea4169fa366feed89588f709b8923f0f2f819b"
+    },
+    "tasks": {
+      "by": "usuario",
+      "at": "2026-12-23T15:49:03.531Z",
+      "hash": "191d9891655ba886cf037915884924682c78544efd688fdfdaad11e4f07913a5"
+    }
+  },
+  "createdAt": "2026-12-23T15:37:57.321Z"
+}
