@@ -6,6 +6,27 @@ CRM comercial para equipes de vendas internacionais. Reúne clientes, oportunida
 
 [Funcionalidades](#funcionalidades) · [Execução local](#execução-local) · [Testes](#compilar-e-testar) · [Backup e restauração](#backup-e-restauração) · [Documentação](#documentação)
 
+## Engineering walkthrough · Quote approval
+
+A sales rep needs an exception to a minimum price. The manager should approve the exact terms the customer will receive. The API calculates totals and checks the revision so two edits cannot silently overwrite each other.
+
+```mermaid
+flowchart TD
+ A[Draft quote] --> B{Below price floor?}
+ B -->|Yes| C[Manager review]
+ B -->|No| D[Eligible for issue]
+ C -->|Approved| D
+ C -->|Revise| A
+ D -->|Edit draft| A
+ D -->|Issue| E[Issued quote]
+```
+
+**Try this locally** · Create a draft with one item below its floor, approve it, then change the quantity while keeping the unit price below the floor. Verify that the old approval no longer authorizes issuance. For a concurrency check, open the same revision twice and save both edits in sequence. The second stale update should fail.
+
+[API tests](src/Renaissance.Api.Tests/) · [Build and test](#compilar-e-testar) · [Local setup](#execução-local)
+
+The in-memory test suite exercises application behavior. Use PostgreSQL separately to verify migrations and database-specific behavior.
+
 ## Funcionalidades
 
 | Área | O que o MVP entrega |
