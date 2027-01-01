@@ -1,0 +1,69 @@
+services:
+  - type: web
+    name: prime-beauty-crm
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "8080"
+      - key: Database__AutoMigrate
+        value: "true"
+      - key: AllowedHosts
+        value: "*.onrender.com"
+      - key: DATABASE_URL
+        sync: false
+      - key: Auth__JwtSigningKey
+        generateValue: true
+      - key: BootstrapAdmin__Name
+        value: Jonathan Dantas
+      - key: BootstrapAdmin__Email
+        value: jonathan.oliveira.da@gmail.com
+      - key: BootstrapAdmin__Password
+        sync: false
+      - key: Branding__BrandName
+        value: Prime Beauty
+      - key: Branding__ShortName
+        value: PRIME BEAUTY
+      - key: Branding__Tagline
+        value: ESTHETIC PRODUCTS WHOLESALE
+      - key: Branding__EmailPlaceholder
+        value: contato@primebeauty.store
+      - key: Branding__LogoUrl
+        value: https://primebeauty.store/assets/prime-beauty-lotus.png
+      - key: Branding__AiBusinessContext
+        value: Korean aesthetic and dermatology wholesale export in Latin America from Ciudad del Este, Paraguay (botulinum toxins, dermal & body HA fillers, skinboosters/regenerators, and Korean clinical/daily skincare)
+      - key: Branding__Theme__SidebarBg
+        value: "#102743"
+      - key: Branding__Theme__SidebarActive
+        value: "#1749b5"
+      - key: Branding__Theme__SidebarHover
+        value: "#183862"
+      - key: Branding__Theme__SidebarText
+        value: "#c1d2eb"
+      - key: Branding__Theme__SidebarMuted
+        value: "#8aa8d6"
+      - key: Branding__Theme__Primary
+        value: "#1749b5"
+      - key: Branding__Theme__PrimaryHover
+        value: "#10398e"
+      - key: Branding__Theme__Banner
+        value: "#102743"
+      - key: Branding__Theme__Accent
+        value: "#285799"
+      - key: Branding__Theme__Ink
+        value: "#102743"
+      - key: Branding__Theme__Muted
+        value: "#46607e"
+      - key: Branding__Theme__Line
+        value: "#d6e1ef"
+      - key: Branding__Theme__LineStrong
+        value: "#b9cce5"
+      - key: Branding__Theme__Background
+        value: "#f6f9fd"
+      - key: Branding__Theme__SurfaceSoft
+        value: "#eaf1fa"

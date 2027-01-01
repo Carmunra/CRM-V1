@@ -45,3 +45,21 @@ Nunca versione valores reais de segredos ou senhas no Git. Configure-as diretame
    - Cadastrar os produtos iniciais no **Catálogo**;
    - Cadastrar os **Scripts de Venda** da equipe;
    - Criar as contas dos vendedores (se houver outros usuários) e iniciar o cadastro de leads/prospecção.
+
+## Alternativa gratuita permanente: Render + Neon
+
+Para rodar sem limite de trial de 30 dias, use o Blueprint [render.yaml](../render.yaml) combinado com **Neon PostgreSQL**:
+
+1. **Banco no Neon (`https://neon.tech`):**
+   - Faça login com GitHub, crie um projeto gratuito (ex.: `prime-beauty-crm`) e copie a **Connection string** (`postgresql://...?sslmode=require`).
+2. **Aplicação no Render (`https://render.com`):**
+   - Faça login com GitHub → clique em **New → Blueprint** → selecione o repositório `Carmunra/CRM-V1`.
+   - O Render lerá `render.yaml` automaticamente (com o `Dockerfile`, health check `/api/health`, `Auth__JwtSigningKey` gerado automaticamente e toda a paleta visual/logo da Prime Beauty).
+   - Preencha apenas os 2 campos solicitados:
+     - `DATABASE_URL`: cole a connection string do Neon.
+     - `BootstrapAdmin__Password`: defina uma senha forte com pelo menos 12 caracteres para a conta Master inicial.
+   - Clique em **Apply** e aguarde o deploy ficar **Live**.
+3. **Pós-deploy:**
+   - Opcionalmente, restrinja `AllowedHosts` nas variáveis do Render para o hostname exato gerado (ex.: `prime-beauty-crm.onrender.com`).
+   - Acesse `https://<seu-app>.onrender.com`, valide `/api/health`, `/api/ready` e `/api/branding` e importe/cadastre o catálogo.
+
